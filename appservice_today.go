@@ -1,0 +1,114 @@
+package main
+
+import (
+	"time"
+
+	"persona/internal/app"
+	"persona/internal/modules/habits"
+	"persona/internal/modules/projects"
+	"persona/internal/modules/schedule"
+	"persona/internal/modules/todos"
+)
+
+// TodayService builds the Today dashboard payload.
+type TodayService struct {
+	rt *app.Runtime
+}
+
+func NewTodayService(rt *app.Runtime) *TodayService {
+	return &TodayService{rt: rt}
+}
+
+// TodayView is the Today screen data.
+type TodayView struct {
+	Today          string                     `json:"today"`
+	ActiveProjects int                        `json:"activeProjects"`
+	PausedProjects int                        `json:"pausedProjects"`
+	DueToday       int                        `json:"dueToday"`
+	Overdue        int                        `json:"overdue"`
+	OpenTodos      int                        `json:"openTodos"`
+	CompletedToday int                        `json:"completedToday"`
+	Focus          []todos.Task               `json:"focus"`
+	Projects       []projects.Project         `json:"projects"`
+	BestStreak     int                        `json:"bestStreak"`
+	Habits         []habits.TodayEntry        `json:"habits"`
+	HabitsDone     int                        `json:"habitsDone"`
+	HabitsTotal    int                        `json:"habitsTotal"`
+	Events         []schedule.EventOccurrence `json:"events"`
+}
+
+// GetToday returns the KPI numbers, today's focus tasks and active projects.
+// today is the local date of the UI as YYYY-MM-DD; empty means the local date
+// of the backend.
+func (s *TodayService) GetToday(today string) (TodayView, error) {
+	if today == "" {
+		today = time.Now().Format("2006-01-02")
+	}
+	counts, err := s.rt.Todos.TodayCounts(today)
+	if err != nil {
+		return TodayView{}, err
+	}
+	focus, err := s.rt.Todos.ListTasks(todos.TaskFilter{View: "today", Today: today})
+	if err != nil {
+		return TodayView{}, err
+	}
+	if focus == nil {
+		focus = []todos.Task{}
+	}
+	active, err := s.rt.Projects.ListProjects(projects.ProjectFilter{Status: "active"})
+	if err != nil {
+		return TodayView{}, err
+	}
+	stats, err := s.rt.Todos.ProjectStats()
+	if err != nil {
+		return TodayView{}, err
+	}
+	active = applyProjectStats(stats, active)
+	if len(active) > 4 {
+		active = active[:4]
+	}
+	if active == nil {
+		active = []projects.Project{}
+	}
+	byStatus, err := s.rt.Projects.CountByStatus()
+	if err != nil {
+		return TodayView{}, err
+	}
+	habitBoard, err := s.rt.Habits.TodayBoard(today)
+	if err != nil {
+		return TodayView{}, err
+	}
+	if habitBoard.Entries == nil {
+		habitBoard.Entries = []habits.TodayEntry{}
+	}
+	dayStart, err := time.ParseInLocation("2006-01-02", today, time.Local)
+	if err != nil {
+		return TodayView{}, err
+	}
+	events, err := s.rt.Schedule.ListEvents(schedule.EventFilter{
+		Start: dayStart.UTC().Format(time.RFC3339),
+		End:   dayStart.AddDate(0, 0, 1).UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		return TodayView{}, err
+	}
+	if events == nil {
+		events = []schedule.EventOccurrence{}
+	}
+	return TodayView{
+		Today:          today,
+		ActiveProjects: byStatus["active"],
+		PausedProjects: byStatus["paused"],
+		DueToday:       counts.DueToday,
+		Overdue:        counts.Overdue,
+		OpenTodos:      counts.Open,
+		CompletedToday: counts.CompletedToday,
+		Focus:          focus,
+		Projects:       active,
+		BestStreak:     habitBoard.BestStreak,
+		Habits:         habitBoard.Entries,
+		HabitsDone:     habitBoard.DoneCount,
+		HabitsTotal:    habitBoard.Total,
+		Events:         events,
+	}, nil
+}

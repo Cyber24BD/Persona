@@ -1,0 +1,45 @@
+version: '3'
+
+# Frontend tasks use npm. Use Node 22 (for example `nvm use 22`) or newer,
+# because Vite 8 does not support Node 18.
+# Run tasks with `task <name>` or `wails3 task <name>`.
+
+vars:
+  APP_NAME: "persona"
+  APP_DISPLAY_NAME: "Persona"
+  BIN_DIR: "bin"
+  PACKAGE_MANAGER: '{{.PACKAGE_MANAGER | default "npm"}}'
+  VITE_PORT: '{{.WAILS_VITE_PORT | default 9246}}'
+  GOOS: '{{.GOOS | default OS}}'
+  CGO_ENABLED: '{{.CGO_ENABLED | default "1"}}'
+
+includes:
+  common: ./build/Taskfile.yml
+  windows: ./build/windows/Taskfile.yml
+  linux: ./build/linux/Taskfile.yml
+
+tasks:
+  build:
+    summary: Builds the desktop application for the host OS
+    cmds:
+      - task: "{{.GOOS}}:build"
+
+  run:
+    summary: Runs the built desktop application
+    cmds:
+      - task: "{{.GOOS}}:run"
+
+  package:
+    summary: Packages the application for the host OS
+    cmds:
+      - task: "{{.GOOS}}:package"
+
+  dev:
+    summary: Runs the application in development mode
+    cmds:
+      - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}
+
+  test:
+    summary: Runs Go tests
+    cmds:
+      - go test ./internal/...

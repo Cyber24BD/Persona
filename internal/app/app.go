@@ -1,0 +1,212 @@
+package app
+
+import (
+	"context"
+	"strconv"
+	"sync"
+	"time"
+
+	"persona/internal/modules"
+	"persona/internal/modules/habits"
+	"persona/internal/modules/notes"
+	"persona/internal/modules/projects"
+	"persona/internal/modules/schedule"
+	"persona/internal/modules/skills"
+	"persona/internal/modules/todos"
+	"persona/internal/server"
+	"persona/internal/store"
+)
+
+// Version is the application version shown in the UI and logs.
+const Version = "0.1.0"
+
+// DefaultPort is Persona's fixed local server port (MCP endpoint).
+const DefaultPort = 11436
+
+// Config controls how the runtime is created.
+type Config struct {
+	PortOverride    int
+	DataDirOverride string
+}
+
+// Runtime bundles all long-lived Persona services.
+type Runtime struct {
+	Paths    Paths
+	Store    *store.Store
+	Registry *modules.Registry
+	Server   *server.Server
+	Projects *projects.Service
+	Todos    *todos.Service
+	Habits   *habits.Service
+	Notes    *notes.Service
+	Skills   *skills.Service
+	Schedule *schedule.Service
+
+	closeOnce sync.Once
+	closeErr  error
+}
+
+// Start resolves paths, opens the database, runs migrations, starts modules
+// and prepares the local server. Call Server.Start to actually listen.
+func Start(cfg Config) (*Runtime, error) {
+	paths, err := ResolvePaths(cfg.DataDirOverride)
+	if err != nil {
+		return nil, err
+	}
+
+	st, err := store.Open(paths.Database)
+	if err != nil {
+		return nil, err
+	}
+	if err := st.MigrateCore(); err != nil {
+		_ = st.Close()
+		return nil, err
+	}
+
+	projectsSvc := projects.NewService(st)
+	todosSvc := todos.NewService(st)
+	habitsSvc := habits.NewService(st)
+	notesSvc := notes.NewService(st, paths.DataDir)
+	skillsSvc := skills.NewService(st, paths.DataDir)
+	scheduleSvc := schedule.NewService(st)
+	todosSvc.SetProjectDirectory(projectsSvc)
+	projectsSvc.SetCardStore(todosSvc)
+	notesSvc.SetTaskCreator(noteTaskCreator{svc: todosSvc})
+	notesSvc.SetProjectCreator(noteProjectCreator{svc: projectsSvc})
+	notesSvc.SetSkillCreator(noteSkillCreator{svc: skillsSvc})
+	scheduleSvc.SetLinkDirectory(scheduleLinkDirectory{projects: projectsSvc, todos: todosSvc, notes: notesSvc, skills: skillsSvc})
+
+	registry := modules.NewRegistry(
+		projects.NewModule(projectsSvc),
+		todos.NewModule(todosSvc),
+		habits.NewModule(habitsSvc),
+		notes.NewModule(notesSvc),
+		skills.NewModule(skillsSvc),
+		schedule.NewModule(scheduleSvc),
+	)
+	if err := registry.ApplyMigrations(st); err != nil {
+		_ = st.Close()
+		return nil, err
+	}
+
+	port := cfg.PortOverride
+	if port <= 0 {
+		if raw, ok, _ := st.GetSetting("mcp_port"); ok {
+			if n, convErr := strconv.Atoi(raw); convErr == nil && n >= 1024 && n <= 65535 {
+				port = n
+			}
+		}
+	}
+	if port <= 0 {
+		port = DefaultPort
+	}
+
+	srv := server.New(server.Options{
+		Host:    "127.0.0.1",
+		Port:    port,
+		Version: Version,
+		Modules: registry.Names(),
+	})
+
+	if err := registry.StartAll(context.Background()); err != nil {
+		_ = st.Close()
+		return nil, err
+	}
+
+	return &Runtime{
+		Paths:    paths,
+		Store:    st,
+		Registry: registry,
+		Server:   srv,
+		Projects: projectsSvc,
+		Todos:    todosSvc,
+		Habits:   habitsSvc,
+		Notes:    notesSvc,
+		Skills:   skillsSvc,
+		Schedule: scheduleSvc,
+	}, nil
+}
+
+// noteTaskCreator adapts the todos service for idea-to-task conversion.
+type noteTaskCreator struct{ svc *todos.Service }
+
+func (a noteTaskCreator) CreateTaskFromIdea(title, description string) (int64, error) {
+	t, err := a.svc.CreateTask(todos.TaskInput{Title: title, DescriptionMD: description, Status: "open"})
+	if err != nil {
+		return 0, err
+	}
+	return t.ID, nil
+}
+
+// noteProjectCreator adapts the projects service for idea-to-project conversion.
+type noteProjectCreator struct{ svc *projects.Service }
+
+func (a noteProjectCreator) CreateProjectFromIdea(name, description string) (int64, error) {
+	p, err := a.svc.CreateProject(projects.ProjectInput{Name: name, DescriptionMD: description})
+	if err != nil {
+		return 0, err
+	}
+	return p.ID, nil
+}
+
+// noteSkillCreator adapts the skills service for idea-to-skill conversion.
+type noteSkillCreator struct{ svc *skills.Service }
+
+func (a noteSkillCreator) CreateSkillFromIdea(name, description string) (int64, error) {
+	return a.svc.CreateSkillFromIdea(name, description)
+}
+
+// scheduleLinkDirectory resolves event link labels using the owning modules.
+type scheduleLinkDirectory struct {
+	projects *projects.Service
+	todos    *todos.Service
+	notes    *notes.Service
+	skills   *skills.Service
+}
+
+func (d scheduleLinkDirectory) DescribeLink(module string, id int64) (string, bool) {
+	switch module {
+	case "projects":
+		if p, err := d.projects.GetProject(id); err == nil {
+			return p.Name, true
+		}
+	case "todos":
+		if t, err := d.todos.GetTask(id); err == nil {
+			return t.Title, true
+		}
+	case "notes":
+		if d, err := d.notes.GetNote(id); err == nil {
+			title := d.Note.Title
+			if title == "" {
+				title = "Untitled note"
+			}
+			return title, true
+		}
+	case "skills":
+		if sk, err := d.skills.GetSkill(id); err == nil {
+			return sk.Skill.Name, true
+		}
+	}
+	return "", false
+}
+
+// Close releases resources held by the runtime. It is safe to call twice.
+func (r *Runtime) Close() error {
+	if r == nil {
+		return nil
+	}
+	r.closeOnce.Do(func() {
+		if r.Registry != nil {
+			_ = r.Registry.StopAll(context.Background())
+		}
+		if r.Server != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			_ = r.Server.Shutdown(ctx)
+			cancel()
+		}
+		if r.Store != nil {
+			r.closeErr = r.Store.Close()
+		}
+	})
+	return r.closeErr
+}

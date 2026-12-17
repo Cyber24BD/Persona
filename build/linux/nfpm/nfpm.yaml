@@ -1,0 +1,22 @@
+name: "persona"
+arch: "amd64"
+platform: "linux"
+version: "v0.1.0"
+section: "utils"
+priority: "optional"
+maintainer: "Persona"
+description: |
+  AI Personal Management Software.
+  Local-first projects, todos, habits, skills, notes, business, schedule, AI and MCP.
+vendor: "Persona"
+license: "MIT"
+depends:
+  - libgtk-3-0
+  - libwebkit2gtk-4.1-0
+contents:
+  - src: ./bin/persona
+    dst: /usr/bin/persona
+  - src: ./build/appicon.png
+    dst: /usr/share/icons/hicolor/512x512/apps/persona.png
+  - src: ./build/linux/persona.desktop
+    dst: /usr/share/applications/persona.desktop

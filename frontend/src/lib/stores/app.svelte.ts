@@ -1,0 +1,99 @@
+import * as AppService from "../../../bindings/persona/appservice";
+import type { Status } from "../../../bindings/persona/models";
+import type { ScreenId } from "../nav";
+import { errorMessage } from "../format";
+
+class AppState {
+  screen = $state<ScreenId>("today");
+  dark = $state(false);
+  paletteOpen = $state(false);
+  status = $state<Status | null>(null);
+  statusLoading = $state(false);
+  statusError = $state("");
+  // The open project detail, or null for the projects list.
+  projectId = $state<number | null>(null);
+  // The open habit detail, or null for the habits list.
+  habitId = $state<number | null>(null);
+  // The open skill detail, or null for the skills list.
+  skillId = $state<number | null>(null);
+  // Optional starting date / new-event intent passed to the Schedule screen.
+  scheduleAnchor = $state<string | null>(null);
+  scheduleNew = $state(false);
+
+  navigate(id: ScreenId) {
+    if (id === "projects") this.projectId = null;
+    if (id === "habits") this.habitId = null;
+    if (id === "skills") this.skillId = null;
+    if (id === "schedule") {
+      this.scheduleAnchor = null;
+      this.scheduleNew = false;
+    }
+    this.screen = id;
+    this.paletteOpen = false;
+  }
+
+  openSchedule(dateKey?: string, newEvent = false) {
+    this.screen = "schedule";
+    this.scheduleAnchor = dateKey ?? null;
+    this.scheduleNew = newEvent;
+    this.paletteOpen = false;
+  }
+
+  openProject(id: number) {
+    this.screen = "projects";
+    this.projectId = id;
+    this.paletteOpen = false;
+  }
+
+  closeProject() {
+    this.projectId = null;
+  }
+
+  openHabit(id: number) {
+    this.screen = "habits";
+    this.habitId = id;
+    this.paletteOpen = false;
+  }
+
+  closeHabit() {
+    this.habitId = null;
+  }
+
+  openSkill(id: number) {
+    this.screen = "skills";
+    this.skillId = id;
+    this.paletteOpen = false;
+  }
+
+  closeSkill() {
+    this.skillId = null;
+  }
+
+  applyTheme(isDark: boolean) {
+    this.dark = isDark;
+    document.documentElement.classList.toggle("dark", isDark);
+    try {
+      localStorage.setItem("persona-theme", isDark ? "dark" : "light");
+    } catch {
+      // ignore storage failures
+    }
+  }
+
+  toggleTheme() {
+    this.applyTheme(!this.dark);
+  }
+
+  async loadStatus() {
+    this.statusLoading = true;
+    this.statusError = "";
+    try {
+      this.status = await AppService.GetStatus();
+    } catch (e) {
+      this.statusError = errorMessage(e);
+    } finally {
+      this.statusLoading = false;
+    }
+  }
+}
+
+export const app = new AppState();

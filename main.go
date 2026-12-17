@@ -1,0 +1,98 @@
+package main
+
+import (
+	"embed"
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"persona/internal/app"
+	"persona/internal/modules/habits"
+	"persona/internal/modules/schedule"
+	"persona/internal/modules/todos"
+)
+
+//go:embed all:frontend/dist
+var assets embed.FS
+
+func main() {
+	rt, err := app.Start(app.Config{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer rt.Close()
+
+	// Start the local server before the window opens so the UI always sees
+	// a live service.
+	serverErr := make(chan error, 1)
+	go func() {
+		if err := rt.Server.Start(); err != nil {
+			log.Printf("server error: %v", err)
+			serverErr <- err
+		}
+	}()
+	log.Printf("Persona %s", app.Version)
+	log.Printf("Local endpoint: %s", rt.Server.BaseURL())
+	log.Printf("Data directory: %s", rt.Paths.DataDir)
+
+	rt.Todos.SetReminderHook(func(t todos.Task) {
+		emit("reminder:fired", ReminderEvent{Module: "todos", EntityID: t.ID, Title: t.Title, DueDate: t.DueDate, DueTime: t.DueTime})
+	})
+	rt.Habits.SetReminderHook(func(h habits.Habit) {
+		emit("reminder:fired", ReminderEvent{Module: "habits", EntityID: h.ID, Title: h.Name, DueDate: time.Now().Format("2006-01-02"), DueTime: h.ReminderTime})
+	})
+	rt.Schedule.SetReminderHook(func(r schedule.Reminder) {
+		dueDate := r.StartAt
+		dueTime := ""
+		if t, err := time.Parse(time.RFC3339, r.StartAt); err == nil {
+			l := t.In(time.Local)
+			dueDate = l.Format("2006-01-02")
+			dueTime = l.Format("15:04")
+		}
+		emit("reminder:fired", ReminderEvent{Module: "schedule", EntityID: r.EventID, Title: r.Title, DueDate: dueDate, DueTime: dueTime})
+	})
+
+	wailsApp := application.New(application.Options{
+		Name:        "Persona",
+		Description: "AI Personal Management Software",
+		Services: []application.Service{
+			application.NewService(NewAppService(rt)),
+			application.NewService(NewProjectsService(rt)),
+			application.NewService(NewTodosService(rt)),
+			application.NewService(NewHabitsService(rt)),
+			application.NewService(NewNotesService(rt)),
+			application.NewService(NewSkillsService(rt)),
+			application.NewService(NewScheduleService(rt)),
+			application.NewService(NewTodayService(rt)),
+		},
+		Assets: application.AssetOptions{
+			Handler: application.AssetFileServerFS(assets),
+		},
+		OnShutdown: func() {
+			_ = rt.Close()
+		},
+	})
+
+	wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title:            "Persona",
+		Width:            1360,
+		Height:           860,
+		MinWidth:         960,
+		MinHeight:        640,
+		BackgroundColour: application.NewRGB(246, 245, 241),
+		URL:              "/",
+	})
+
+	if err := wailsApp.Run(); err != nil {
+		fmt.Println("Error:", err)
+	}
+	select {
+	case err := <-serverErr:
+		if err != nil {
+			log.Printf("server error: %v", err)
+		}
+	default:
+	}
+}

@@ -1,0 +1,162 @@
+# =============================================================================
+# Persona .gitignore
+# Local secrets, personal credentials, runtime data and build artifacts must
+# never enter git.
+# =============================================================================
+
+# --- Local secrets, credentials & environment ------------------------------------
+
+.env
+.env.*
+!.env.example
+.envrc
+.direnv/
+
+# Private keys, certificates and credential stores
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.kdbx
+*.secret
+*.secrets
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+id_ecdsa
+id_ecdsa.*
+id_dsa
+id_dsa.*
+/.ssh/
+
+# Common credential files / folders
+secrets/
+.secrets/
+credentials.json
+service-account*.json
+client_secret*.json
+
+# Persona keychain fallback file (when PERSONA_DATA_DIR points into the repo)
+secrets.fallback
+secrets.fallback.*
+
+# --- Local runtime data ----------------------------------------------------------
+
+*.db
+*.db-*
+*.db3
+*.db3-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+*.log
+*.log.*
+/logs/
+/data/
+/tmp/
+/attachments/
+/backups/
+/exports/
+
+# --- Go / Wails build output -----------------------------------------------------
+
+/bin/
+build/bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+*.syso
+*.a
+wails_windows_*.syso
+/persona
+
+# Packaging artifacts
+*.AppImage
+*.deb
+*.rpm
+*.snap
+*.msi
+*.dmg
+*.pkg
+
+# AppImage staging leftovers
+build/linux/appimage/persona
+build/linux/appimage/persona.png
+build/linux/appimage/*.AppDir/
+build/linux/appimage/linuxdeploy-*.AppImage
+build/linux/appimage/build/
+build/linux/persona.desktop.tmp
+
+# --- Frontend --------------------------------------------------------------------
+
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/bindings/
+frontend/.svelte-kit/
+frontend/.vite/
+frontend/coverage/
+.pnpm-store/
+*.tsbuildinfo
+
+# --- Wails / task caches ---------------------------------------------------------
+
+.task/
+.wails/
+
+# --- Coverage & profiling --------------------------------------------------------
+
+coverage.out
+coverage.html
+coverage/
+*.prof
+*.coverprofile
+
+# --- Backup / patch / temp leftovers ---------------------------------------------
+
+*.bak
+*.bak-*
+*.orig
+*.rej
+*.swp
+*.swo
+*.tmp
+*.temp
+*~
+
+# --- AI / editor tooling ---------------------------------------------------------
+
+# May contain local API keys, provider configs or personal paths.
+opencode.json
+opencode.jsonc
+.opencode/
+.freebuff/
+.claude/
+.cursor/
+.windsurf/
+.aider*
+.continue/
+.codex/
+.gemini/
+.mcp.json
+
+# --- IDE / OS --------------------------------------------------------------------
+
+.idea/
+.vscode/
+.history/
+.DS_Store
+.AppleDouble
+._*
+Thumbs.db
+desktop.ini

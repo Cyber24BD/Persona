@@ -1,0 +1,86 @@
+package main
+
+import (
+	"errors"
+	"strconv"
+
+	"persona/internal/app"
+)
+
+// AppService exposes Persona's backend operations to the Wails frontend.
+type AppService struct {
+	runtime *app.Runtime
+}
+
+func NewAppService(rt *app.Runtime) *AppService {
+	return &AppService{runtime: rt}
+}
+
+// Status is the Today screen and shell header payload.
+type Status struct {
+	AppName       string            `json:"appName"`
+	Version       string            `json:"version"`
+	ServerURL     string            `json:"serverUrl"`
+	MCPServerURL  string            `json:"mcpServerUrl"`
+	Host          string            `json:"host"`
+	Port          int               `json:"port"`
+	ServerRunning bool              `json:"serverRunning"`
+	DataDir       string            `json:"dataDir"`
+	Database      string            `json:"database"`
+	Attachments   string            `json:"attachmentsDir"`
+	SchemaVersion int               `json:"schemaVersion"`
+	Modules       []string          `json:"modules"`
+	Settings      map[string]string `json:"settings"`
+}
+
+func (s *AppService) GetStatus() (Status, error) {
+	rt := s.runtime
+	schema, _ := rt.Store.AppliedMigrations()
+	settings, _ := rt.Store.AllSettings()
+	if settings == nil {
+		settings = map[string]string{}
+	}
+	mods := rt.Registry.Names()
+	if mods == nil {
+		mods = []string{}
+	}
+	return Status{
+		AppName:       "Persona",
+		Version:       app.Version,
+		ServerURL:     rt.Server.BaseURL(),
+		MCPServerURL:  rt.Server.BaseURL() + "/mcp",
+		Host:          rt.Server.Host(),
+		Port:          rt.Server.Port(),
+		ServerRunning: rt.Server.Running(),
+		DataDir:       rt.Paths.DataDir,
+		Database:      rt.Paths.Database,
+		Attachments:   rt.Paths.Attachments,
+		SchemaVersion: schema,
+		Modules:       mods,
+		Settings:      settings,
+	}, nil
+}
+
+func (s *AppService) GetSettings() (map[string]string, error) {
+	settings, err := s.runtime.Store.AllSettings()
+	if err != nil {
+		return nil, err
+	}
+	if settings == nil {
+		settings = map[string]string{}
+	}
+	return settings, nil
+}
+
+func (s *AppService) SetSetting(key, value string) error {
+	if key == "" {
+		return errors.New("setting key is required")
+	}
+	if key == "mcp_port" {
+		p, err := strconv.Atoi(value)
+		if err != nil || p < 1024 || p > 65535 {
+			return errors.New("port must be a number between 1024 and 65535")
+		}
+	}
+	return s.runtime.Store.SetSetting(key, value)
+}

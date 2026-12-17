@@ -1,0 +1,662 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import PageHeader from "../components/PageHeader.svelte";
+  import StatCard from "../components/StatCard.svelte";
+  import EmptyState from "../components/EmptyState.svelte";
+  import TaskModal from "../components/TaskModal.svelte";
+  import * as TodayService from "../../../bindings/persona/todayservice";
+  import * as TodosService from "../../../bindings/persona/todosservice";
+  import * as ProjectsService from "../../../bindings/persona/projectsservice";
+  import * as HabitsService from "../../../bindings/persona/habitsservice";
+  import type { TodayView } from "../../../bindings/persona/models";
+  import type { Task, TaskInput } from "../../../bindings/persona/internal/modules/todos/models";
+  import type { TodayEntry } from "../../../bindings/persona/internal/modules/habits/models";
+  import type { Project } from "../../../bindings/persona/internal/modules/projects/models";
+  import { app } from "../stores/app.svelte";
+  import { toneTiles } from "../nav";
+  import { onChanged } from "../api/events";
+  import { errorMessage } from "../format";
+  import { toasts } from "../toast.svelte";
+  import { todayISO, addDays, dueInfo, dueChipClass, priorityMeta, emptyTaskInput, formatDay } from "../tasks";
+  import { projectIcon, tint } from "../projectStyle";
+  import { habitIcon, habitTint, habitTargetText, habitValueText, habitProgress, habitStep, dayTargetValue } from "../habits";
+  import { occurrenceColor, formatTimeShort } from "../schedule";
+  import {
+    FolderKanban,
+    ListChecks,
+    Flame,
+    Wallet,
+    RefreshCw,
+    Database,
+    Server,
+    HardDrive,
+    ArrowUpRight,
+    Activity,
+    CircleDot,
+    CircleAlert,
+    Check,
+    Calendar,
+    CalendarDays,
+    Plus,
+    Minus,
+    Sparkles,
+  } from "lucide-svelte";
+
+  interface FocusGroup {
+    key: string;
+    name: string;
+    color: string;
+    tasks: Task[];
+  }
+
+  function isoWeek(d: Date): number {
+    const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    const day = date.getUTCDay() || 7;
+    date.setUTCDate(date.getUTCDate() + 4 - day);
+    const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+    return Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  }
+
+  const now = new Date();
+  const dateLine = `${new Intl.DateTimeFormat("en-US", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(now)} · week ${isoWeek(now)}`;
+  const status = $derived(app.status);
+
+  let view = $state<TodayView | null>(null);
+  let loading = $state(true);
+  let refreshing = $state(false);
+  let error = $state("");
+  let today = $state(todayISO());
+  let quickTitle = $state("");
+  let quickBusy = $state(false);
+  let modal = $state<{ taskId: number | null; defaults: Partial<TaskInput> } | null>(null);
+  let allProjects = $state<Project[]>([]);
+  let knownTags = $state<string[]>([]);
+  let habitBusy = $state<number | null>(null);
+
+  const focusGroups = $derived.by<FocusGroup[]>(() => {
+    const out: FocusGroup[] = [];
+    for (const t of view?.focus ?? []) {
+      const key = t.projectId > 0 ? `p-${t.projectId}` : "none";
+      let g = out.find((x) => x.key === key);
+      if (!g) {
+        g = {
+          key,
+          name: t.projectId > 0 ? t.projectName || "Project" : "No project",
+          color: t.projectId > 0 ? t.projectColor || "#4f46e5" : "#777a80",
+          tasks: [],
+        };
+        out.push(g);
+      }
+      g.tasks.push(t);
+    }
+    return out;
+  });
+
+  onMount(() => {
+    void load();
+    void loadLists();
+    if (!app.status && !app.statusLoading) void app.loadStatus();
+    const off = onChanged((e) => {
+      if (e.module === "todos" || e.module === "projects" || e.module === "habits" || e.module === "schedule") {
+        void load(true);
+        void loadLists();
+      }
+    });
+    return off;
+  });
+
+  async function load(silent = false) {
+    if (silent) refreshing = true;
+    else loading = true;
+    error = "";
+    today = todayISO();
+    try {
+      view = await TodayService.GetToday(today);
+    } catch (e) {
+      error = errorMessage(e);
+      if (!silent) view = null;
+    } finally {
+      loading = false;
+      refreshing = false;
+    }
+  }
+
+  async function loadLists() {
+    try {
+      allProjects = (await ProjectsService.ListProjects({ status: "all", search: "" })) ?? [];
+    } catch {
+      // keep the previous list
+    }
+    try {
+      knownTags = (await TodosService.ListTags()) ?? [];
+    } catch {
+      // keep the previous list
+    }
+  }
+
+  async function quickAdd() {
+    const title = quickTitle.trim();
+    if (!title || quickBusy) return;
+    quickBusy = true;
+    try {
+      await TodosService.CreateTask(emptyTaskInput({ title, dueDate: todayISO() }));
+      quickTitle = "";
+      await load(true);
+    } catch (e) {
+      toasts.error(errorMessage(e));
+    } finally {
+      quickBusy = false;
+    }
+  }
+
+  async function toggleComplete(t: Task) {
+    try {
+      await TodosService.CompleteTask(t.id);
+      toasts.success(t.repeatRule && t.repeatRule !== "none" ? "Task completed; next one added" : "Task completed");
+      await load(true);
+    } catch (e) {
+      toasts.error(errorMessage(e));
+    }
+  }
+
+  function openCreate() {
+    modal = { taskId: null, defaults: { dueDate: todayISO() } };
+  }
+
+  function openTask(id: number) {
+    modal = { taskId: id, defaults: {} };
+  }
+
+  async function toggleHabit(e: TodayEntry) {
+    const h = e.habit;
+    if (habitBusy != null) return;
+    habitBusy = h.id;
+    const date = todayISO();
+    try {
+      if (h.kind === "avoid") {
+        const clean = e.logged && e.log.value >= 1;
+        if (clean) await HabitsService.DeleteHabitLog(h.id, date);
+        else await HabitsService.SetHabitLog({ habitId: h.id, date, value: 1, note: e.log?.note ?? "", mood: e.log?.mood ?? 0 });
+      } else if (h.targetType === "weekly") {
+        const doneToday = e.logged && e.log.value >= 1;
+        if (doneToday) await HabitsService.DeleteHabitLog(h.id, date);
+        else await HabitsService.SetHabitLog({ habitId: h.id, date, value: 1, note: "", mood: 0 });
+      } else {
+        if (e.done) await HabitsService.DeleteHabitLog(h.id, date);
+        else await HabitsService.SetHabitLog({ habitId: h.id, date, value: 1, note: e.log?.note ?? "", mood: e.log?.mood ?? 0 });
+      }
+      await load(true);
+    } catch (err) {
+      toasts.error(errorMessage(err));
+    } finally {
+      habitBusy = null;
+    }
+  }
+
+  async function markHabitSlipped(e: TodayEntry) {
+    const h = e.habit;
+    if (habitBusy != null) return;
+    habitBusy = h.id;
+    const date = todayISO();
+    try {
+      if (e.stats.todaySlipped) await HabitsService.DeleteHabitLog(h.id, date);
+      else await HabitsService.SetHabitLog({ habitId: h.id, date, value: 0, note: "", mood: 0 });
+      await load(true);
+    } catch (err) {
+      toasts.error(errorMessage(err));
+    } finally {
+      habitBusy = null;
+    }
+  }
+
+  async function habitInc(e: TodayEntry, delta: number) {
+    const h = e.habit;
+    if (habitBusy != null) return;
+    habitBusy = h.id;
+    try {
+      const l = await HabitsService.IncrementHabitLog(h.id, todayISO(), delta);
+      if (delta > 0 && !e.done && l && l.value >= dayTargetValue(h)) {
+        toasts.success(`${h.name} done for today`);
+      }
+      await load(true);
+    } catch (err) {
+      toasts.error(errorMessage(err));
+    } finally {
+      habitBusy = null;
+    }
+  }
+</script>
+
+<PageHeader eyebrow="Overview" title="Today" subtitle="{dateLine} · Tasks, projects and progress in one place.">
+  {#snippet actions()}
+    <button class="btn-secondary" onclick={() => load(true)} disabled={refreshing}>
+      <RefreshCw size={15} class={refreshing ? "animate-spin" : ""} /> Refresh
+    </button>
+    <button class="btn-accent" onclick={openCreate}>
+      <Plus size={15} /> Quick add
+    </button>
+  {/snippet}
+</PageHeader>
+
+<div class="space-y-5">
+  <!-- Quick add bar -->
+  <div class="card flex items-center gap-2 p-2.5">
+    <span class="chip-info ml-1.5"><ListChecks size={12} /> Task</span>
+    <input
+      class="flex-1 bg-transparent px-1 text-[13px] text-ink outline-none placeholder:text-muted/70"
+      bind:value={quickTitle}
+      placeholder="Add a task for today… (Enter)"
+      aria-label="Add a task for today"
+      onkeydown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          void quickAdd();
+        }
+      }}
+    />
+    <button class="btn-accent btn-sm" disabled={!quickTitle.trim() || quickBusy} onclick={quickAdd}>Add</button>
+  </div>
+
+  <!-- KPI grid -->
+  <section class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <StatCard eyebrow="Active projects" icon={FolderKanban} value={view?.activeProjects ?? 0} tone="accent">
+      {#snippet sub()}
+        {#if (view?.pausedProjects ?? 0) > 0}{view?.pausedProjects} paused{/if}{#if (view?.pausedProjects ?? 0) > 0 && (view?.openTodos ?? 0) > 0} · {/if}{#if (view?.openTodos ?? 0) > 0}{view?.openTodos} open todos{/if}{#if !(view?.pausedProjects ?? 0) && !(view?.openTodos ?? 0)}No open work yet{/if}
+      {/snippet}
+    </StatCard>
+    <StatCard eyebrow="Todos due today" icon={ListChecks} value={view?.dueToday ?? 0} tone="info">
+      {#snippet sub()}
+        {#if (view?.overdue ?? 0) > 0}
+          <span class="font-medium text-bad">{view?.overdue} overdue</span>
+        {:else}
+          No overdue items
+        {/if}
+        · {view?.completedToday ?? 0} done today
+      {/snippet}
+    </StatCard>
+    <StatCard eyebrow="Best habit streak" icon={Flame} value={view?.bestStreak ?? 0} tone="ok">
+      {#snippet sub()}
+        {#if (view?.habitsTotal ?? 0) > 0}{view?.habitsDone} of {view?.habitsTotal} done today{:else}No habits yet{/if}
+      {/snippet}
+    </StatCard>
+    <StatCard eyebrow="Income this month" icon={Wallet} value="$0" tone="warn">
+      {#snippet sub()}Business arrives in M7{/snippet}
+    </StatCard>
+  </section>
+
+  <div class="grid gap-5 lg:grid-cols-5">
+    <!-- Today's focus -->
+    <section class="card lg:col-span-3">
+      <div class="flex items-center justify-between border-b border-line px-5 py-3.5">
+        <div class="flex items-center gap-2">
+          <span class="flex h-7 w-7 items-center justify-center rounded-lg {toneTiles.info}"><ListChecks size={15} /></span>
+          <h2 class="text-sm font-semibold tracking-[-0.01em]">Today's focus</h2>
+          {#if (view?.focus ?? []).length > 0}<span class="chip-neutral num">{(view?.focus ?? []).length}</span>{/if}
+        </div>
+        <button class="btn-ghost" onclick={() => app.navigate("todos")}>All todos <ArrowUpRight size={13} /></button>
+      </div>
+
+      {#if loading && !view}
+        <div class="space-y-2 p-5">
+          {#each Array(3) as _, i (i)}
+            <div class="h-7 w-full animate-pulse rounded bg-surface2"></div>
+          {/each}
+        </div>
+      {:else if error && !view}
+        <div class="flex flex-wrap items-center justify-between gap-3 p-5">
+          <p class="text-[13px] text-ink">Could not load today: {error}</p>
+          <button class="btn-secondary btn-sm" onclick={() => load()}>Try again</button>
+        </div>
+      {:else if (view?.focus ?? []).length === 0}
+        <EmptyState icon={ListChecks} title="Nothing due today" hint="Tasks due today and overdue items show here. Add one, or check the Todos screen." tone={toneTiles.info}>
+          {#snippet action()}
+            <button class="btn-accent btn-sm" onclick={openCreate}><Plus size={14} /> Add task</button>
+          {/snippet}
+        </EmptyState>
+      {:else}
+        <div>
+          {#each focusGroups as g (g.key)}
+            <div class="flex items-center gap-2 border-b border-line bg-surface2/40 px-5 py-2">
+              <span class="h-2 w-2 rounded-full" style="background:{g.color}"></span>
+              <span class="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{g.name}</span>
+              <span class="text-[11px] text-muted/80">{g.tasks.length}</span>
+            </div>
+            {#each g.tasks as t (t.id)}
+              {@const di = dueInfo(t.dueDate, today)}
+              {@const pm = priorityMeta(t.priority)}
+              <div class="group flex items-center gap-3 border-b border-line px-5 py-2.5 hover:bg-surface2/40 last:border-b-0">
+                <span class="flex w-4 shrink-0 justify-center">
+                  {#if di.late}<span class="h-3.5 w-1 rounded-full bg-bad" title="Overdue"></span>{/if}
+                </span>
+                <button
+                  class="flex h-[17px] w-[17px] shrink-0 items-center justify-center rounded-full border border-linestrong text-transparent transition hover:border-ok hover:text-ok"
+                  aria-label={`Complete ${t.title}`}
+                  onclick={() => toggleComplete(t)}
+                >
+                  <Check size={11} />
+                </button>
+                <button class="min-w-0 flex-1 truncate text-left text-[13px] font-medium text-ink transition hover:text-accent" onclick={() => openTask(t.id)}>
+                  {t.title}
+                </button>
+                <div class="flex shrink-0 items-center gap-1.5">
+                  {#if t.priority > 0}<span class={pm.chip}>{pm.label}</span>{/if}
+                  {#if t.dueDate}<span class={dueChipClass(di)}><Calendar size={11} /> {di.label}</span>{/if}
+                  <button class="btn-ghost !h-7 !w-7 !px-0 opacity-0 transition focus-within:opacity-100 group-hover:opacity-100" title="Open task" aria-label={`Open ${t.title}`} onclick={() => openTask(t.id)}>
+                    <ArrowUpRight size={13} />
+                  </button>
+                </div>
+              </div>
+            {/each}
+          {/each}
+          <button class="flex w-full items-center gap-1.5 px-5 py-3 text-left text-[12px] font-medium text-muted transition hover:bg-surface2/40 hover:text-ink" onclick={openCreate}>
+            <Plus size={13} /> Add task
+          </button>
+        </div>
+      {/if}
+    </section>
+
+    <!-- Today's habits -->
+    <section class="card lg:col-span-2">
+      <div class="flex items-center justify-between border-b border-line px-5 py-3.5">
+        <div class="flex items-center gap-2">
+          <span class="flex h-7 w-7 items-center justify-center rounded-lg {toneTiles.ok}"><Flame size={15} /></span>
+          <h2 class="text-sm font-semibold tracking-[-0.01em]">Habits</h2>
+          {#if (view?.habitsTotal ?? 0) > 0}<span class="chip-neutral num">{view?.habitsDone}/{view?.habitsTotal}</span>{/if}
+        </div>
+        <button class="btn-ghost" onclick={() => app.navigate("habits")}>Habits <ArrowUpRight size={13} /></button>
+      </div>
+
+      {#if loading && !view}
+        <div class="space-y-2 p-5">
+          {#each Array(3) as _, i (i)}
+            <div class="h-7 w-full animate-pulse rounded bg-surface2"></div>
+          {/each}
+        </div>
+      {:else if (view?.habits ?? []).length === 0}
+        <EmptyState icon={Flame} title="No habits yet" hint="Add daily check-ins, count or duration targets, weekly goals and habits to avoid." tone={toneTiles.ok}>
+          {#snippet action()}
+            <button class="btn-accent btn-sm" onclick={() => app.navigate("habits")}><Plus size={14} /> Go to Habits</button>
+          {/snippet}
+        </EmptyState>
+      {:else}
+        <div>
+          {#each view?.habits ?? [] as e (e.habit.id)}
+            {@const h = e.habit}
+            {@const HIcon = habitIcon(h.icon)}
+            {@const slipped = h.kind === "avoid" && e.stats.todaySlipped}
+            {@const clean = h.kind === "avoid" && e.logged && e.log.value >= 1}
+            {@const weeklyToday = h.targetType === "weekly" && e.logged && e.log.value >= 1}
+            <div class="flex items-center gap-2.5 border-b border-line px-4 py-2.5 last:border-b-0">
+              <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style="background:{habitTint(h.color)};color:{h.color}">
+                <HIcon size={14} />
+              </span>
+              <div class="min-w-0 flex-1">
+                <button
+                  class="block max-w-full truncate text-left text-[13px] font-medium transition hover:text-accent {slipped ? 'text-ink underline decoration-bad decoration-2 underline-offset-4' : 'text-ink'}"
+                  onclick={() => app.openHabit(h.id)}
+                >
+                  {h.name}
+                </button>
+                <div class="mt-0.5 truncate text-[11px] text-muted">
+                  {#if h.kind === "avoid"}
+                    {#if slipped}<span class="font-medium text-bad">Slipped</span>{:else if clean}Stayed clean{:else}{habitTargetText(h)}{/if}
+                  {:else if h.targetType === "weekly"}
+                    {e.stats.thisWeek} / {h.timesPerWeek} {h.timesPerWeek === 1 ? "time" : "times"} this week
+                  {:else if h.targetType === "count" || h.targetType === "duration"}
+                    {habitValueText(h, e)}
+                  {:else}
+                    {habitTargetText(h)}
+                  {/if}
+                </div>
+              </div>
+              <div class="flex shrink-0 items-center gap-1.5">
+                {#if h.kind === "avoid"}
+                  <button
+                    class="flex h-7 w-7 items-center justify-center rounded-full border transition {clean ? 'border-transparent text-white' : 'border-linestrong text-transparent hover:border-ok hover:text-ok'}"
+                    style={clean ? `background:${h.color}` : ""}
+                    aria-label={clean ? `Undo stayed clean for ${h.name}` : `Mark ${h.name} stayed clean`}
+                    aria-pressed={clean}
+                    disabled={habitBusy === h.id}
+                    onclick={() => toggleHabit(e)}
+                  >
+                    <Check size={13} />
+                  </button>
+                  <button
+                    class="btn-ghost !h-7 !px-1.5 !text-[10px] {slipped ? 'text-bad' : 'hover:!bg-badsoft hover:!text-bad'}"
+                    disabled={habitBusy === h.id}
+                    onclick={() => markHabitSlipped(e)}
+                  >
+                    {slipped ? "Undo" : "Slipped"}
+                  </button>
+                {:else if h.targetType === "check"}
+                  <button
+                    class="flex h-7 w-7 items-center justify-center rounded-full border transition {e.done ? 'border-transparent text-white' : 'border-linestrong text-transparent hover:border-ok hover:text-ok'}"
+                    style={e.done ? `background:${h.color}` : ""}
+                    aria-label={e.done ? `Undo ${h.name} for today` : `Check in ${h.name} for today`}
+                    aria-pressed={e.done}
+                    disabled={habitBusy === h.id}
+                    onclick={() => toggleHabit(e)}
+                  >
+                    <Check size={13} />
+                  </button>
+                {:else if h.targetType === "weekly"}
+                  <div class="h-1.5 w-16 overflow-hidden rounded-full bg-surface2">
+                    <div class="h-full rounded-full transition-all" style="width:{Math.round(habitProgress(e) * 100)}%;background:{h.color}"></div>
+                  </div>
+                  <button
+                    class="flex h-7 w-7 items-center justify-center rounded-full border transition {weeklyToday ? 'border-transparent text-white' : 'border-linestrong text-transparent hover:border-ok hover:text-ok'}"
+                    style={weeklyToday ? `background:${h.color}` : ""}
+                    aria-label={weeklyToday ? `Undo ${h.name} for today` : `Check in ${h.name} for today`}
+                    aria-pressed={weeklyToday}
+                    disabled={habitBusy === h.id}
+                    onclick={() => toggleHabit(e)}
+                  >
+                    <Check size={13} />
+                  </button>
+                {:else}
+                  <button
+                    class="flex h-6 w-6 items-center justify-center rounded-[6px] border border-line bg-surface text-ink2 transition hover:border-linestrong hover:text-ink disabled:opacity-40"
+                    aria-label={`Decrease ${h.name}`}
+                    disabled={habitBusy === h.id || !e.logged || e.stats.todayValue <= 0}
+                    onclick={() => habitInc(e, -habitStep(h))}
+                  >
+                    <Minus size={12} />
+                  </button>
+                  <div class="h-1.5 w-14 overflow-hidden rounded-full bg-surface2">
+                    <div class="h-full rounded-full transition-all" style="width:{Math.round(habitProgress(e) * 100)}%;background:{h.color}"></div>
+                  </div>
+                  <button
+                    class="flex h-6 w-6 items-center justify-center rounded-[6px] border border-line bg-surface text-ink2 transition hover:border-linestrong hover:text-ink disabled:opacity-40"
+                    aria-label={`Add ${h.name}`}
+                    disabled={habitBusy === h.id}
+                    onclick={() => habitInc(e, habitStep(h))}
+                  >
+                    <Plus size={12} />
+                  </button>
+                {/if}
+              </div>
+            </div>
+          {/each}
+          <button class="flex w-full items-center justify-between px-4 py-3 text-left text-[12px] font-medium text-muted transition hover:bg-surface2/40 hover:text-ink" onclick={() => app.navigate("habits")}>
+            <span>Manage habits</span>
+            <ArrowUpRight size={13} />
+          </button>
+        </div>
+      {/if}
+    </section>
+  </div>
+
+  <div class="grid gap-5 lg:grid-cols-5">
+    <!-- Active projects -->
+    <section class="card lg:col-span-3">
+      <div class="flex items-center justify-between border-b border-line px-5 py-3.5">
+        <div class="flex items-center gap-2">
+          <span class="flex h-7 w-7 items-center justify-center rounded-lg {toneTiles.accent}"><FolderKanban size={15} /></span>
+          <h2 class="text-sm font-semibold tracking-[-0.01em]">Active projects</h2>
+        </div>
+        <button class="btn-ghost" onclick={() => app.navigate("projects")}>All projects <ArrowUpRight size={13} /></button>
+      </div>
+
+      {#if (view?.projects ?? []).length === 0}
+        <EmptyState icon={FolderKanban} title="No active projects" hint="Create a project with boards and cards to see progress here." tone={toneTiles.accent}>
+          {#snippet action()}
+            <button class="btn-secondary btn-sm" onclick={() => app.navigate("projects")}>Go to Projects <ArrowUpRight size={13} /></button>
+          {/snippet}
+        </EmptyState>
+      {:else}
+        <div>
+          {#each view?.projects ?? [] as p (p.id)}
+            {@const PIcon = projectIcon(p.icon)}
+            {@const di = dueInfo(p.dueDate, today)}
+            <div class="flex items-center gap-3 border-b border-line px-5 py-3 last:border-b-0">
+              <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style="background:{tint(p.color)};color:{p.color}">
+                <PIcon size={15} />
+              </span>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                  <button class="truncate text-left text-[13px] font-medium text-ink transition hover:text-accent" onclick={() => app.openProject(p.id)}>
+                    {p.name}
+                  </button>
+                  <span class="flex shrink-0 items-center gap-2">
+                    {#if p.dueDate}
+                      <span class="text-[11px] {di.late ? 'font-medium text-bad' : 'text-muted'}">{di.late ? di.label : `Due ${formatDay(p.dueDate)}`}</span>
+                    {/if}
+                    <span class="num text-[11px] font-semibold text-ink2">{p.progress}%</span>
+                  </span>
+                </div>
+                <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface2">
+                  <div class="h-full rounded-full transition-all" style="width:{p.progress}%;background:{p.color}"></div>
+                </div>
+                <div class="mt-1.5 flex items-center gap-3 text-[11px] text-muted">
+                  <span>{p.openCount} open</span>
+                  <span>{p.doneCount} done</span>
+                  {#if p.taskCount === 0}<span>No tasks yet</span>{/if}
+                </div>
+              </div>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </section>
+
+    <!-- Schedule -->
+    <section class="card lg:col-span-2">
+      <div class="flex items-center justify-between border-b border-line px-5 py-3.5">
+        <div class="flex items-center gap-2">
+          <span class="flex h-7 w-7 items-center justify-center rounded-lg {toneTiles.teal}"><CalendarDays size={15} /></span>
+          <h2 class="text-sm font-semibold tracking-[-0.01em]">Schedule</h2>
+        </div>
+        <button class="btn-ghost" onclick={() => app.navigate("schedule")}>Open <ArrowUpRight size={13} /></button>
+      </div>
+      {#if (view?.events ?? []).length === 0}
+        <EmptyState icon={CalendarDays} title="Nothing scheduled today" hint="Add an event or connect an ICS calendar to see it here." tone={toneTiles.teal}>
+          {#snippet action()}
+            <button class="btn-secondary btn-sm" onclick={() => app.openSchedule(today, true)}>
+              <Plus size={13} /> Add event
+            </button>
+          {/snippet}
+        </EmptyState>
+      {:else}
+        <div>
+          {#each (view?.events ?? []).slice(0, 5) as ev (ev.key)}
+            <button
+              class="flex w-full items-center gap-2.5 border-b border-line px-5 py-2.5 text-left transition last:border-b-0 hover:bg-surface2/50"
+              onclick={() => app.navigate("schedule")}
+            >
+              <span class="w-[62px] shrink-0 text-[11px] font-medium tabular-nums text-muted">
+                {ev.allDay ? "All day" : formatTimeShort(ev.startAt)}
+              </span>
+              <span class="h-2 w-2 shrink-0 rounded-full" style="background:{occurrenceColor(ev)}"></span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-[13px] font-medium text-ink">{ev.title}</span>
+                <span class="flex items-center gap-1.5 text-[11px] text-muted">
+                  <span class="truncate">{ev.bookName}</span>
+                  {#if ev.source === "ics"}<span class="chip-teal !px-1 !py-0 !text-[10px]">ICS</span>{/if}
+                </span>
+              </span>
+            </button>
+          {/each}
+          {#if (view?.events ?? []).length > 5}
+            <button
+              class="w-full px-5 py-2 text-left text-[11.5px] font-medium text-teal hover:underline"
+              onclick={() => app.navigate("schedule")}
+            >
+              +{(view?.events ?? []).length - 5} more today
+            </button>
+          {/if}
+        </div>
+      {/if}
+    </section>
+  </div>
+
+  <!-- Next steps -->
+  <section class="card p-5">
+    <h2 class="text-sm font-semibold tracking-[-0.01em]">Next steps</h2>
+    <div class="mt-3 grid gap-1.5 sm:grid-cols-3">
+      <button class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-medium text-ink2 transition hover:bg-surface2 hover:text-ink" onclick={() => app.navigate("notes")}>
+        <span class="flex h-8 w-8 items-center justify-center rounded-lg {toneTiles.rose}"><Sparkles size={15} /></span>
+        <span class="flex-1">Notes &amp; Brainstorm</span>
+        <span class="chip-neutral">M4</span>
+      </button>
+      <button class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-medium text-ink2 transition hover:bg-surface2 hover:text-ink" onclick={() => app.navigate("business")}>
+        <span class="flex h-8 w-8 items-center justify-center rounded-lg {toneTiles.warn}"><Wallet size={15} /></span>
+        <span class="flex-1">Business</span>
+        <span class="chip-neutral">M7</span>
+      </button>
+      <button class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-medium text-ink2 transition hover:bg-surface2 hover:text-ink" onclick={() => app.navigate("ai")}>
+        <span class="flex h-8 w-8 items-center justify-center rounded-lg {toneTiles.violet}"><Sparkles size={15} /></span>
+        <span class="flex-1">AI workspace</span>
+        <span class="chip-neutral">M8</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- System strip -->
+  {#if app.statusError}
+    <section class="card flex flex-wrap items-center justify-between gap-3 border-bad/30 p-5">
+      <div class="flex items-center gap-2.5 text-[13px] text-ink">
+        <CircleAlert size={17} class="shrink-0 text-bad" />
+        <span>Could not read app status: {app.statusError}</span>
+      </div>
+      <button class="btn-secondary btn-sm" onclick={() => app.loadStatus()}>Try again</button>
+    </section>
+  {:else if status}
+    <section class="card grid gap-px overflow-hidden bg-line sm:grid-cols-2 lg:grid-cols-4">
+      <div class="bg-surface px-5 py-4">
+        <div class="flex items-center gap-1.5 eyebrow"><Activity size={12} /> Version</div>
+        <div class="mt-1.5 font-mono text-[13px] text-ink2">{status.version} · {status.modules?.join(", ") || "no modules"}</div>
+      </div>
+      <div class="bg-surface px-5 py-4">
+        <div class="flex items-center gap-1.5 eyebrow"><Database size={12} /> Database</div>
+        <div class="mt-1.5 font-mono text-[13px] text-ink2">schema {status.schemaVersion} · SQLite</div>
+      </div>
+      <div class="bg-surface px-5 py-4">
+        <div class="flex items-center gap-1.5 eyebrow"><Server size={12} /> Local server</div>
+        <div class="mt-1.5 flex items-center gap-1.5 font-mono text-[13px] text-ink2">
+          <CircleDot size={13} class={status.serverRunning ? "text-ok" : "text-warn"} />
+          {status.host}:{status.port} · {status.serverRunning ? "listening" : "not listening"}
+        </div>
+      </div>
+      <div class="bg-surface px-5 py-4">
+        <div class="flex items-center gap-1.5 eyebrow"><HardDrive size={12} /> Data folder</div>
+        <div class="mt-1.5 truncate font-mono text-[12px] text-ink2" title={status.dataDir}>{status.dataDir}</div>
+      </div>
+    </section>
+  {:else}
+    <section class="card p-10 text-center text-sm text-muted">Loading app status…</section>
+  {/if}
+</div>
+
+{#if modal}
+  <TaskModal
+    taskId={modal.taskId}
+    defaults={modal.defaults}
+    projects={allProjects}
+    knownTags={knownTags}
+    onclose={() => (modal = null)}
+    onchanged={() => {
+      void load(true);
+      void loadLists();
+    }}
+  />
+{/if}

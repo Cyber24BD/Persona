@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Persona
+Exec=persona
+Icon=persona
+Categories=Office;Utility;
+Comment=AI Personal Management Software
+Terminal=false
+Keywords=personal;habits;skills;projects;todo;notes;business;calendar;ai;
+Version=1.0
+StartupNotify=false
