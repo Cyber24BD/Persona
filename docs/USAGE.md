@@ -73,6 +73,14 @@ Tabs inside one screen:
 
 The base currency comes from Settings.
 
+### Whiteboards
+- Start from a blank board or a template such as **Project flow tree** (project → SEO/SMM → nested work) or **Decision flowchart** (start, process, decisions with YES/NO paths and review loops).
+- Press `W` (or pick **Flow** in the left toolbar) to open the flow builder. Choose a block preset, pick top-to-bottom or left-to-right growth, then click the canvas to place it.
+- Select any block and click its **+** handle to add a connected child branch. The new block opens ready for typing its name — just type and click away. Repeat on any child to build nested trees as deep as you need.
+- On a **Decision** (`diamond`) block, the **+** handle becomes **+ YES** and **+ NO** buttons that create color-coded labeled branches and open the child for naming.
+- Use **Arrange** / **Tidy flow** to automatically lay out the selected branch or the whole flow, and **Flip** to switch direction. Use the Connector tool (`C`) to draw extra links or review loops.
+- Double-click any block to rename it in place, or edit the label and details in the inspector. Drag to move, resize from the corner, and use undo/redo as usual.
+
 ### Schedule
 - Calendar books (local or ICS) with colors and visibility toggles.
 - Events with date, time, all-day flag, location, description, repeat (daily, weekly, monthly with interval, weekdays, count or until), reminders and links to other records.

@@ -358,12 +358,36 @@ func TestRichShapesChartsAndEmbeds(t *testing.T) {
 	if flow.NodeCount == 0 || flow.EdgeCount == 0 {
 		t.Fatalf("flowchart template should seed nodes and edges: nodes=%d edges=%d", flow.NodeCount, flow.EdgeCount)
 	}
+	flowDetail, err := svc.GetWhiteboard(flow.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	branchColors := map[string]string{}
+	for _, edge := range flowDetail.Edges {
+		if edge.Label == "YES" || edge.Label == "NO" {
+			branchColors[edge.Label] = edge.Color
+		}
+	}
+	if branchColors["YES"] != "#157f52" || branchColors["NO"] != "#b83a6b" {
+		t.Fatalf("flowchart branches should be color-coded: %+v", branchColors)
+	}
+	tree, err := svc.CreateWhiteboard(whiteboards.WhiteboardInput{Title: "Project tree", Template: "project-tree"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	treeDetail, err := svc.GetWhiteboard(tree.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if treeDetail.NodeCount < 12 || treeDetail.EdgeCount < 10 {
+		t.Fatalf("project-tree template should seed nested branches: nodes=%d edges=%d", treeDetail.NodeCount, treeDetail.EdgeCount)
+	}
 	foundTemplates := map[string]bool{}
 	for _, tpl := range svc.ListWhiteboardTemplates() {
 		foundTemplates[tpl.ID] = true
 	}
-	if !foundTemplates["flowchart"] || !foundTemplates["kpi-dashboard"] {
-		t.Fatalf("new templates missing: %+v", foundTemplates)
+	if !foundTemplates["project-tree"] || !foundTemplates["flowchart"] || !foundTemplates["kpi-dashboard"] {
+		t.Fatalf("flow templates missing: %+v", foundTemplates)
 	}
 
 	arrow, err := svc.CreateNode(whiteboards.NodeInput{

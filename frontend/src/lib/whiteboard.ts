@@ -756,5 +756,6 @@ export const templateIcons: Record<string, string> = {
   "weekly-plan": "calendar-days",
   "strategy-page": "target",
   flowchart: "workflow",
+  "project-tree": "list-tree",
   "kpi-dashboard": "chart-column",
 };

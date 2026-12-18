@@ -54,6 +54,10 @@ func arrow(from, to int64, label string) templateEdge {
 	return templateEdge{From: from, To: to, Label: label, Color: "#64748b", Style: "solid", ArrowEnd: true}
 }
 
+func flowEdge(from, to int64, label, color, style string) templateEdge {
+	return templateEdge{From: from, To: to, Label: label, Color: color, Style: style, ArrowEnd: true}
+}
+
 var templateDefs = []templateDef{
 	{
 		Info: TemplateInfo{
@@ -210,23 +214,60 @@ var templateDefs = []templateDef{
 	},
 	{
 		Info: TemplateInfo{
-			ID: "flowchart", Name: "Process flowchart", Category: "Process",
-			Description: "Terminators, process steps and a decision diamond for mapping how work flows.",
+			ID: "project-tree", Name: "Project flow tree", Category: "Flow",
+			Description: "A project root with SEO, SMM and nested workstreams. Grow any branch with the + handles.",
+			Background:  "dots", Accent: "#6d3fc0",
+		},
+		Nodes: []templateNode{
+			frame(1, 40, 40, 1320, 740, "#f5f3ff", "Project flow"),
+			shapeAs(2, "round", 560, 110, 280, 96, "#ede9fe", "Project name", "Search growth · Social growth"),
+			shapeAs(3, "process", 230, 310, 240, 88, "#dbeafe", "SEO", "Search engine growth"),
+			shapeAs(4, "process", 950, 310, 240, 88, "#d1fae5", "SMM", "Social media growth"),
+			shapeAs(5, "process", 64, 500, 180, 84, "#dbeafe", "Keyword research", "Search intent"),
+			shapeAs(6, "process", 260, 500, 180, 84, "#dbeafe", "On-page SEO", "Content & technical"),
+			shapeAs(7, "process", 456, 500, 180, 84, "#dbeafe", "Content plan", "Topics & briefs"),
+			shapeAs(8, "process", 784, 500, 180, 84, "#d1fae5", "Content calendar", "Monthly schedule"),
+			shapeAs(9, "process", 980, 500, 180, 84, "#d1fae5", "Paid campaigns", "Acquisition"),
+			shapeAs(10, "process", 1176, 500, 180, 84, "#d1fae5", "Community", "Engagement"),
+			shapeAs(11, "process", 200, 648, 140, 76, "#e6dcff", "Technical audit", "Crawl & speed"),
+			shapeAs(12, "process", 356, 648, 140, 76, "#e6dcff", "Internal links", "Site structure"),
+			shapeAs(13, "process", 924, 648, 140, 76, "#e6dcff", "Ad creatives", "Hooks & visuals"),
+			shapeAs(14, "process", 1080, 648, 140, 76, "#e6dcff", "Retargeting", "Warm audiences"),
+		},
+		Edges: []templateEdge{
+			arrow(2, 3, "SEO"), arrow(2, 4, "SMM"),
+			arrow(3, 5, ""), arrow(3, 6, ""), arrow(3, 7, ""),
+			arrow(4, 8, ""), arrow(4, 9, ""), arrow(4, 10, ""),
+			arrow(6, 11, ""), arrow(6, 12, ""),
+			arrow(9, 13, ""), arrow(9, 14, ""),
+		},
+	},
+	{
+		Info: TemplateInfo{
+			ID: "flowchart", Name: "Decision flowchart", Category: "Flow",
+			Description: "Start, process and decision branches with YES/NO paths and review loops.",
 			Background:  "grid", Accent: "#2856b8",
 		},
 		Nodes: []templateNode{
-			frame(1, 40, 40, 1120, 760, "#eff6ff", "Process flow"),
-			shapeAs(2, "terminator", 470, 100, 260, 72, "#d1fae5", "Start", "Request submitted"),
-			shapeAs(3, "process", 430, 224, 340, 92, "#dbeafe", "Review request", "Check details and impact"),
-			shapeAs(4, "diamond", 430, 372, 340, 170, "#fef3c7", "Approved?", "Decision point"),
-			shapeAs(5, "process", 120, 620, 310, 96, "#ffe0cc", "Revise & resubmit", "Fix the feedback"),
-			shapeAs(6, "process", 710, 620, 310, 96, "#e6dcff", "Schedule work", "Assign owner and date"),
-			shapeAs(7, "document", 440, 610, 320, 104, "#ecfccb", "Record outcome", "Update the team"),
+			frame(1, 40, 40, 1320, 840, "#eff6ff", "SEO growth flow"),
+			shapeAs(2, "terminator", 580, 96, 200, 64, "#d1fae5", "Start", "Audit request"),
+			shapeAs(3, "process", 500, 204, 360, 84, "#dbeafe", "Check Google rankings", "Current position and keywords"),
+			shapeAs(4, "diamond", 480, 332, 400, 170, "#fef3c7", "Ranked in top 5?", "Decision point"),
+			shapeAs(5, "process", 116, 590, 300, 92, "#d1fae5", "Promote & build brand", "PR, links, content and social proof"),
+			shapeAs(6, "diamond", 920, 332, 360, 170, "#fef3c7", "Can we compete?", "Decision point"),
+			shapeAs(7, "process", 500, 590, 300, 92, "#dbeafe", "Build authority content", "Helpful content, links and digital PR"),
+			shapeAs(8, "process", 990, 590, 280, 92, "#ffe0cc", "Pick new keywords", "Reposition offers and profiles"),
+			shapeAs(9, "terminator", 580, 764, 200, 64, "#d1fae5", "End", "Review again next month"),
 		},
 		Edges: []templateEdge{
-			arrow(2, 3, "submit"), arrow(3, 4, ""), arrow(4, 5, "no"), arrow(4, 6, "yes"),
-			{From: 5, To: 3, Label: "resubmit", Color: "#b45309", Style: "dashed", ArrowEnd: true},
-			arrow(6, 7, "log"),
+			arrow(2, 3, ""), arrow(3, 4, ""),
+			flowEdge(4, 5, "YES", "#157f52", "solid"),
+			flowEdge(4, 6, "NO", "#b83a6b", "solid"),
+			flowEdge(6, 7, "YES", "#157f52", "solid"),
+			flowEdge(6, 8, "NO", "#b83a6b", "solid"),
+			arrow(5, 9, "launch"),
+			flowEdge(7, 3, "recheck", "#4f46e5", "dashed"),
+			arrow(8, 9, "pivot"),
 		},
 	},
 	{

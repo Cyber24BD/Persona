@@ -19,6 +19,16 @@
   import { errorMessage } from "../format";
   import type { IconComponent } from "../nav";
   import {
+    branchEdgeColor,
+    flowPreset,
+    flowPresets,
+    isDecisionNode,
+    isFlowCapable,
+    layoutFlowGraph,
+    placeFlowChild,
+    type FlowDirection,
+  } from "../whiteboardFlow";
+  import {
     arrowHead,
     chartTypeLabel,
     chartTypes,
@@ -81,6 +91,11 @@
     Briefcase,
     ChartColumn,
     Image as ImageIcon,
+    Workflow,
+    MoveDown,
+    MoveRight,
+    WandSparkles,
+    GitBranchPlus,
   } from "lucide-svelte";
 
   let {
@@ -93,7 +108,7 @@
     onchanged?: () => void;
   } = $props();
 
-  type Tool = "select" | "hand" | "sticky" | "text" | "shape" | "frame" | "chart" | "embed" | "connect";
+  type Tool = "select" | "hand" | "sticky" | "text" | "shape" | "flow" | "frame" | "chart" | "embed" | "connect";
   type PickerState = { mode: "add" } | { mode: "link"; nodeId: number };
 
   interface Snapshot {
@@ -146,6 +161,8 @@
 
   let tool = $state<Tool>("select");
   let shapeToolShape = $state("round");
+  let flowToolPreset = $state("topic");
+  let flowDirection = $state<FlowDirection>("TB");
   let chartToolType = $state("bar");
   let embedToolType = $state("image");
   let interactiveEmbedId = $state<number | null>(null);
@@ -607,6 +624,12 @@
   });
 
   onMount(() => {
+    try {
+      const savedDirection = localStorage.getItem("persona.wb.flowDirection");
+      if (savedDirection === "TB" || savedDirection === "LR") flowDirection = savedDirection;
+    } catch {
+      // localStorage may be unavailable in tests or restricted contexts
+    }
     void loadBoard();
   });
 
@@ -1090,6 +1113,137 @@
     afterChange();
   }
 
+  function setFlowDirection(direction: FlowDirection) {
+    flowDirection = direction;
+    try {
+      localStorage.setItem("persona.wb.flowDirection", direction);
+    } catch {
+      // ignore persistence failure
+    }
+  }
+
+  function flowNodeInput(presetId: string, x: number, y: number): NodeInput {
+    const preset = flowPreset(presetId);
+    return {
+      id: 0,
+      boardId,
+      kind: "shape",
+      shape: preset.shape,
+      x,
+      y,
+      w: preset.w,
+      h: preset.h,
+      color: preset.color,
+      title: "",
+      body: "",
+      linkedModule: "",
+      linkedId: 0,
+      linkedLabel: "",
+      linkedSubtitle: "",
+      z: 2,
+    };
+  }
+
+  async function createFlowNodeAt(presetId: string, wx: number, wy: number, keepTool: boolean) {
+    const preset = flowPreset(presetId);
+    const x = snapValue(wx - preset.w / 2);
+    const y = snapValue(wy - preset.h / 2);
+    const snap = snapshot();
+    const created = await track(() => Wb.CreateNode(flowNodeInput(presetId, x, y)));
+    if (!created) return;
+    pushPast(snap);
+    nodes = [...nodes, cloneNode(created)];
+    selectedNodeIds = [created.id];
+    selectedEdgeId = null;
+    interactiveEmbedId = null;
+    if (keepTool) {
+      tool = "flow";
+    } else {
+      tool = "select";
+      void startEditing(created.id, "title");
+    }
+    afterChange();
+  }
+
+  // addFlowChild creates a connected child block for a flow node and opens its
+  // label for editing immediately. Decision blocks pass a YES/NO branch label.
+  async function addFlowChild(parent: Node, opts: { label?: string; presetId?: string } = {}) {
+    if (!isFlowCapable(parent)) return;
+    if (editingNodeId != null) await finishEditing();
+    const label = (opts.label ?? "").trim();
+    const preset = flowPreset(opts.presetId ?? "process");
+    const pos = placeFlowChild(
+      nodes,
+      edges,
+      parent,
+      { w: preset.w, h: preset.h },
+      { label, direction: flowDirection },
+    );
+    const snap = snapshot();
+    const created = await track(() => Wb.CreateNode(flowNodeInput(opts.presetId ?? "process", pos.x, pos.y)));
+    if (!created) return;
+    let savedEdge: Edge | null = null;
+    if (typeof parent.id === "number" && parent.id > 0) {
+      savedEdge = await track(() =>
+        Wb.CreateEdge({
+          id: 0,
+          boardId,
+          fromNodeId: parent.id,
+          toNodeId: created.id,
+          label,
+          color: label ? branchEdgeColor(label) : "#64748b",
+          style: "solid",
+          arrowStart: false,
+          arrowEnd: true,
+        }),
+      );
+    }
+    pushPast(snap);
+    nodes = [...nodes, cloneNode(created)];
+    if (savedEdge) edges = [...edges, cloneEdge(savedEdge)];
+    selectedNodeIds = [created.id];
+    selectedEdgeId = null;
+    tool = "select";
+    afterChange();
+    void startEditing(created.id, "title");
+  }
+
+  async function arrangeFlow(direction: FlowDirection = flowDirection) {
+    if (editingNodeId != null) await finishEditing();
+    setFlowDirection(direction);
+    const moves = layoutFlowGraph(nodes, edges, {
+      direction,
+      selectedIds: selectedNodeIds,
+    });
+    if (!moves.length) {
+      toasts.info("Add connected flow blocks to arrange them");
+      return;
+    }
+    const snap = snapshot();
+    const moveMap = new Map(moves.map((m) => [m.id, m]));
+    const nextNodes = nodes.map((n) => {
+      const move = moveMap.get(n.id);
+      if (!move) return cloneNode(n);
+      return { ...cloneNode(n), x: move.x, y: move.y, w: move.w, h: move.h };
+    });
+    if (encodeSnapshot({ nodes: nextNodes, edges }) === encodeSnapshot(snap)) {
+      toasts.info("Flow is already arranged");
+      return;
+    }
+    pushPast(snap);
+    const arranged = await track(async () => {
+      await Wb.MoveNodes(boardId, moves);
+      return true;
+    });
+    if (!arranged) {
+      await reloadContent();
+      return;
+    }
+    nodes = nextNodes;
+    afterChange();
+    toasts.success("Flow arranged");
+  }
+
   function handleConnectClick(n: Node) {
     if (connectFrom == null) {
       connectFrom = n.id;
@@ -1235,6 +1389,11 @@
     if (tool === "sticky" || tool === "text" || tool === "shape" || tool === "frame" || tool === "chart" || tool === "embed") {
       const w = clientToWorld(e.clientX, e.clientY);
       void createNodeAt(tool, w.x, w.y, e.shiftKey);
+      return;
+    }
+    if (tool === "flow") {
+      const w = clientToWorld(e.clientX, e.clientY);
+      void createFlowNodeAt(flowToolPreset, w.x, w.y, e.shiftKey);
     }
   }
 
@@ -1498,6 +1657,7 @@
       else if (k === "n") tool = "sticky";
       else if (k === "t") tool = "text";
       else if (k === "s") tool = "shape";
+      else if (k === "w") tool = "flow";
       else if (k === "f") tool = "frame";
       else if (k === "b") tool = "chart";
       else if (k === "i") tool = "embed";
@@ -1544,6 +1704,7 @@
     { id: "sticky", label: "Sticky", hint: "Sticky note (N)", icon: StickyNote },
     { id: "text", label: "Text", hint: "Text block (T)", icon: Type },
     { id: "shape", label: "Shape", hint: "Shapes & arrows (S)", icon: Shapes },
+    { id: "flow", label: "Flow", hint: "Flow builder — add branches with + (W)", icon: Workflow },
     { id: "chart", label: "Chart", hint: "Charts & data blocks (B)", icon: ChartColumn },
     { id: "embed", label: "Embed", hint: "Image or website embed (I)", icon: ImageIcon },
     { id: "frame", label: "Frame", hint: "Frame (F)", icon: Frame },
@@ -2013,6 +2174,101 @@
                   {/if}
                 {/if}
 
+                {#if isFlowCapable(n) && tool === "select" && !isEditing && !isConnectSource}
+                  {@const handleVisibility = isSelected ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"}
+                  {#if isDecisionNode(n)}
+                    {#if flowDirection === "TB"}
+                      <div
+                        class="absolute -bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 transition {handleVisibility} {isSelected ? '' : 'pointer-events-none group-hover:pointer-events-auto'}"
+                      >
+                        <button
+                          type="button"
+                          class="flex h-7 items-center justify-center rounded-full border border-white px-2.5 text-[9.5px] font-bold uppercase tracking-[0.06em] text-white shadow-md transition hover:scale-105"
+                          style="background:#157f52;"
+                          title="Add YES branch"
+                          aria-label="Add YES branch"
+                          data-flow-add="YES"
+                          onpointerdown={(e) => e.stopPropagation()}
+                          onclick={(e) => {
+                            e.stopPropagation();
+                            void addFlowChild(n, { label: "YES" });
+                          }}
+                        >
+                          + YES
+                        </button>
+                        <button
+                          type="button"
+                          class="flex h-7 items-center justify-center rounded-full border border-white px-2.5 text-[9.5px] font-bold uppercase tracking-[0.06em] text-white shadow-md transition hover:scale-105"
+                          style="background:#b83a6b;"
+                          title="Add NO branch"
+                          aria-label="Add NO branch"
+                          data-flow-add="NO"
+                          onpointerdown={(e) => e.stopPropagation()}
+                          onclick={(e) => {
+                            e.stopPropagation();
+                            void addFlowChild(n, { label: "NO" });
+                          }}
+                        >
+                          + NO
+                        </button>
+                      </div>
+                    {:else}
+                      <div
+                        class="absolute -right-5 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-1.5 transition {handleVisibility} {isSelected ? '' : 'pointer-events-none group-hover:pointer-events-auto'}"
+                      >
+                        <button
+                          type="button"
+                          class="flex h-7 w-[58px] items-center justify-center rounded-full border border-white text-[9.5px] font-bold uppercase tracking-[0.06em] text-white shadow-md transition hover:scale-105"
+                          style="background:#157f52;"
+                          title="Add YES branch"
+                          aria-label="Add YES branch"
+                          data-flow-add="YES"
+                          onpointerdown={(e) => e.stopPropagation()}
+                          onclick={(e) => {
+                            e.stopPropagation();
+                            void addFlowChild(n, { label: "YES" });
+                          }}
+                        >
+                          + YES
+                        </button>
+                        <button
+                          type="button"
+                          class="flex h-7 w-[58px] items-center justify-center rounded-full border border-white text-[9.5px] font-bold uppercase tracking-[0.06em] text-white shadow-md transition hover:scale-105"
+                          style="background:#b83a6b;"
+                          title="Add NO branch"
+                          aria-label="Add NO branch"
+                          data-flow-add="NO"
+                          onpointerdown={(e) => e.stopPropagation()}
+                          onclick={(e) => {
+                            e.stopPropagation();
+                            void addFlowChild(n, { label: "NO" });
+                          }}
+                        >
+                          + NO
+                        </button>
+                      </div>
+                    {/if}
+                  {:else}
+                    <button
+                      type="button"
+                      class="absolute z-30 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white text-white shadow-md transition hover:scale-110 {handleVisibility} {flowDirection === 'LR'
+                        ? '-right-4 top-1/2 -translate-y-1/2'
+                        : '-bottom-4 left-1/2 -translate-x-1/2'}"
+                      style="background:{detail.accent};"
+                      title="Add child block — type its name right away"
+                      aria-label="Add child block"
+                      data-flow-add="child"
+                      onpointerdown={(e) => e.stopPropagation()}
+                      onclick={(e) => {
+                        e.stopPropagation();
+                        void addFlowChild(n);
+                      }}
+                    >
+                      <Plus size={16} strokeWidth={2.7} />
+                    </button>
+                  {/if}
+                {/if}
+
                 {#if showResize}
                   <!-- svelte-ignore a11y_no_static_element_interactions -->
                   <div
@@ -2175,6 +2431,104 @@
             </div>
             <div class="mt-2 border-t border-black/[0.06] pt-2 text-[10px] leading-snug text-[#64748b]">
               Hold <span class="kbd">Shift</span> while placing to keep the shape tool active.
+            </div>
+          </div>
+        {:else if tool === "flow"}
+          <div class="absolute left-[64px] top-4 z-20 w-[316px] rounded-xl border border-black/10 bg-white/95 p-3 text-[#334155] shadow-lg backdrop-blur">
+            <div class="mb-2.5 flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-1.5 text-[12px] font-semibold text-[#1f2937]">
+                  <Workflow size={14} style="color:{detail.accent}" /> Flow builder
+                </div>
+                <div class="mt-0.5 text-[10.5px] leading-snug text-[#64748b]">
+                  Place a block, then grow branches with the <span class="font-semibold text-[#475569]">+</span> handle
+                </div>
+              </div>
+            </div>
+
+            <div class="mb-2.5 flex items-center justify-between gap-2 rounded-lg border border-black/[0.06] bg-[#faf9f6] px-2 py-1.5">
+              <span class="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#94a3b8]">Direction</span>
+              <div class="flex items-center gap-1">
+                <button
+                  type="button"
+                  class="flex h-7 items-center gap-1 rounded-md border px-2 text-[10.5px] font-semibold transition {flowDirection === 'TB'
+                    ? 'border-accent/50 bg-accentsoft text-accent'
+                    : 'border-black/[0.07] bg-white text-[#64748b] hover:border-black/20 hover:text-[#1f2937]'}"
+                  aria-pressed={flowDirection === "TB"}
+                  onclick={() => setFlowDirection("TB")}
+                  title="Branches grow top to bottom"
+                >
+                  <MoveDown size={12} /> Top to bottom
+                </button>
+                <button
+                  type="button"
+                  class="flex h-7 items-center gap-1 rounded-md border px-2 text-[10.5px] font-semibold transition {flowDirection === 'LR'
+                    ? 'border-accent/50 bg-accentsoft text-accent'
+                    : 'border-black/[0.07] bg-white text-[#64748b] hover:border-black/20 hover:text-[#1f2937]'}"
+                  aria-pressed={flowDirection === "LR"}
+                  onclick={() => setFlowDirection("LR")}
+                  title="Branches grow left to right"
+                >
+                  <MoveRight size={12} /> Left to right
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5">
+              {#each flowPresets as fp (fp.id)}
+                {@const active = flowToolPreset === fp.id}
+                <button
+                  type="button"
+                  class="flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition {active
+                    ? 'border-accent/55 bg-accentsoft'
+                    : 'border-black/[0.07] bg-[#faf9f6] hover:border-black/20 hover:bg-white'}"
+                  title={fp.hint}
+                  aria-label={fp.label}
+                  aria-pressed={active}
+                  onclick={() => (flowToolPreset = fp.id)}
+                >
+                  <span class="relative block h-7 w-8 shrink-0">
+                    <WhiteboardShape
+                      shape={fp.shape}
+                      color={active ? withAlpha(detail.accent, 0.22) : fp.color}
+                      stroke={active ? detail.accent : "rgba(71,85,105,0.42)"}
+                      strokeWidth={1.5}
+                    />
+                  </span>
+                  <span class="min-w-0">
+                    <span class="block truncate text-[10.5px] font-semibold {active ? 'text-accent' : 'text-[#334155]'}">{fp.label}</span>
+                  </span>
+                </button>
+              {/each}
+            </div>
+
+            <div class="mt-2.5 flex items-center justify-between gap-2 border-t border-black/[0.06] pt-2.5">
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  class="flex h-7 items-center gap-1 rounded-md border border-black/[0.08] bg-white px-2 text-[10.5px] font-semibold text-[#475569] transition hover:border-black/20 hover:text-[#1f2937]"
+                  onclick={() => void arrangeFlow("TB")}
+                  title="Tidy the selected branch or the whole flow top to bottom"
+                >
+                  <WandSparkles size={12} style="color:{detail.accent}" /> Arrange
+                </button>
+                <button
+                  type="button"
+                  class="flex h-7 items-center gap-1 rounded-md border border-black/[0.08] bg-white px-2 text-[10.5px] font-semibold text-[#475569] transition hover:border-black/20 hover:text-[#1f2937]"
+                  onclick={() => void arrangeFlow(flowDirection === "TB" ? "LR" : "TB")}
+                  title="Arrange the flow in the other direction"
+                >
+                  <MoveRight size={12} /> Flip
+                </button>
+              </div>
+              <span class="flex items-center gap-1 text-[9.5px] text-[#94a3b8]">
+                <GitBranchPlus size={12} /> + adds child
+              </span>
+            </div>
+
+            <div class="mt-2 rounded-lg bg-[#f8f7f3] px-2.5 py-2 text-[10px] leading-snug text-[#64748b]">
+              Click the canvas to place a block. On a decision block, use <span class="font-semibold text-[#157f52]">+ YES</span> and
+              <span class="font-semibold text-[#b83a6b]">+ NO</span> branches. Every new child opens ready to rename.
             </div>
           </div>
         {:else if tool === "chart"}
@@ -2604,6 +2958,43 @@
                 </div>
               {/if}
 
+              {#if isFlowCapable(n)}
+                <div class="rounded-[10px] border border-line bg-surface2/40 p-3">
+                  <div class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">
+                    <GitBranchPlus size={13} style="color:{detail.accent}" /> Flow branches
+                  </div>
+                  <div class="mt-2 flex flex-wrap gap-1.5">
+                    {#if isDecisionNode(n)}
+                      <button
+                        type="button"
+                        class="btn-secondary btn-sm !border-[#157f52]/30 !text-[#157f52] hover:!bg-[#157f52]/10"
+                        onclick={() => void addFlowChild(n, { label: "YES" })}
+                      >
+                        + YES branch
+                      </button>
+                      <button
+                        type="button"
+                        class="btn-secondary btn-sm !border-[#b83a6b]/30 !text-[#b83a6b] hover:!bg-[#b83a6b]/10"
+                        onclick={() => void addFlowChild(n, { label: "NO" })}
+                      >
+                        + NO branch
+                      </button>
+                    {:else}
+                      <button type="button" class="btn-secondary btn-sm" onclick={() => void addFlowChild(n)}>
+                        <Plus size={13} /> Add child
+                      </button>
+                    {/if}
+                    <button type="button" class="btn-secondary btn-sm" onclick={() => void arrangeFlow(flowDirection)}>
+                      <WandSparkles size={13} /> Tidy flow
+                    </button>
+                  </div>
+                  <p class="mt-2 text-[10.5px] leading-snug text-muted">
+                    The <span class="font-semibold">+</span> handle on the block adds a connected child and lets you type its name
+                    right away. Use the Connector tool to add review loops.
+                  </p>
+                </div>
+              {/if}
+
               <div>
                 <span class="label">Layout</span>
                 <div class="grid grid-cols-2 gap-2">
@@ -2918,6 +3309,7 @@
                   <li class="flex items-center justify-between gap-2"><span>Pan canvas</span><span class="kbd">Space + drag</span></li>
                   <li class="flex items-center justify-between gap-2"><span>Zoom</span><span class="kbd">Ctrl + wheel</span></li>
                   <li class="flex items-center justify-between gap-2"><span>Sticky / Text / Shape / Frame</span><span class="kbd">N T S F</span></li>
+                  <li class="flex items-center justify-between gap-2"><span>Flow builder</span><span class="kbd">W</span></li>
                   <li class="flex items-center justify-between gap-2"><span>Connector</span><span class="kbd">C</span></li>
                   <li class="flex items-center justify-between gap-2"><span>Undo / Redo</span><span class="kbd">Ctrl + Z</span></li>
                   <li class="flex items-center justify-between gap-2"><span>Duplicate</span><span class="kbd">Ctrl + D</span></li>

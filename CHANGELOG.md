@@ -11,6 +11,7 @@ All notable changes to Persona are documented here. The format follows
 - Birthday category with yearly recurrence defaults, upcoming birthdays list, and dedicated Birthdays view.
 - Project categories, tags, clients, collaborators, updates, and a rich article editor with image uploads, image URLs, and video embeds.
 - Rich whiteboard shapes, charts, and embeds.
+- Whiteboard flow builder: Flow tool with project, process, decision, terminator, I/O, document, database and note presets; one-click `+` child branches with instant rename; YES/NO branches and color-coded connectors on decision blocks; top-to-bottom or left-to-right growth; automatic flow arrangement; and new Project flow tree and Decision flowchart templates.
 - Community health files: README refresh, MIT license, contributing guide, code of conduct, security policy, changelog, and GitHub issue/PR templates.
 
 ### Changed

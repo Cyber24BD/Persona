@@ -84,15 +84,26 @@
     <rect x="106" y="56" width="34" height="21" rx="4" fill="#ffe0cc" />
     <rect x="69" y="44" width="22" height="3" rx="1.5" fill="#1f2937" fill-opacity="0.35" />
     <rect x="72" y="50" width="16" height="2.5" rx="1.25" fill="#1f2937" fill-opacity="0.22" />
+  {:else if id === "project-tree"}
+    <rect x="8" y="8" width="144" height="80" rx="6" fill="#f5f3ff" stroke="#c4b5fd" />
+    <rect x="59" y="15" width="42" height="15" rx="7" fill="#ede9fe" stroke="#a78bfa" stroke-width="0.8" />
+    <rect x="22" y="39" width="34" height="12" rx="4" fill="#dbeafe" stroke="#93b4ea" stroke-width="0.8" />
+    <rect x="104" y="39" width="34" height="12" rx="4" fill="#d1fae5" stroke="#7cc4a0" stroke-width="0.8" />
+    {#each [14, 44, 74] as x}
+      <rect x={x} y="74" width="24" height="9" rx="3" fill="#dbeafe" stroke="#93b4ea" stroke-width="0.7" />
+      <rect x={x + 86} y="74" width="24" height="9" rx="3" fill="#d1fae5" stroke="#7cc4a0" stroke-width="0.7" />
+    {/each}
+    <path d="M80 30v9M80 39h-39v10M80 39h39v10M26 56v6M39 51v21M56 51v23M120 56v6M107 51v21M88 51v23" stroke={accent} stroke-width="1.2" fill="none" stroke-linecap="round" />
   {:else if id === "flowchart"}
     <rect x="8" y="8" width="144" height="80" rx="6" fill="#eff6ff" stroke="#b9cff1" />
-    <rect x="58" y="13" width="44" height="14" rx="7" fill="#d1fae5" stroke="#7cc4a0" stroke-width="0.8" />
-    <rect x="52" y="33" width="56" height="14" rx="3" fill="#dbeafe" stroke="#93b4ea" stroke-width="0.8" />
-    <polygon points="80,51 101,64 80,77 59,64" fill="#fef3c7" stroke="#d6b56b" stroke-width="0.8" />
-    <rect x="18" y="58" width="32" height="14" rx="3" fill="#ffe0cc" stroke="#dfb08f" stroke-width="0.8" />
-    <rect x="112" y="58" width="30" height="14" rx="3" fill="#e6dcff" stroke="#b7a5ea" stroke-width="0.8" />
-    <path d="M80 27v6M80 47v4M76 70l-26 2M84 70l28-2" stroke={accent} stroke-width="1.2" fill="none" />
-    <path d="M77 44l3 3 3-3M48 70l3 3-3 3M114 70l-3 3 3 3" fill="none" stroke={accent} stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" />
+    <rect x="60" y="13" width="40" height="11" rx="5.5" fill="#d1fae5" stroke="#7cc4a0" stroke-width="0.7" />
+    <rect x="52" y="30" width="56" height="12" rx="3" fill="#dbeafe" stroke="#93b4ea" stroke-width="0.8" />
+    <polygon points="80,47 102,60 80,73 58,60" fill="#fef3c7" stroke="#d6b56b" stroke-width="0.8" />
+    <rect x="18" y="55" width="32" height="11" rx="4" fill="#ffe0cc" stroke="#dfb08f" stroke-width="0.8" />
+    <polygon points="115,49 133,60 115,71 97,60" fill="#fef3c7" stroke="#d6b56b" stroke-width="0.7" />
+    <rect x="108" y="76" width="24" height="8" rx="3" fill="#e6dcff" stroke="#b7a5ea" stroke-width="0.7" />
+    <path d="M80 24v6M80 42v5M58 60h-8M102 60h-5M97 60l-9 16M115 71v5" stroke={accent} stroke-width="1.1" fill="none" />
+    <path d="M77 42l3 3 3-3M50 57l3 3-3 3" fill="none" stroke={accent} stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
   {:else if id === "kpi-dashboard"}
     <rect x="6" y="8" width="148" height="80" rx="6" fill="#f1f5f9" stroke="#cbd5e1" />
     <rect x="14" y="15" width="62" height="30" rx="4" fill="#ffffff" stroke="#e2e8f0" />

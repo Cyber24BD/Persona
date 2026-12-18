@@ -68,6 +68,7 @@ Persona is a **local-first AI personal manager for one person**. It runs as a na
 | **Habits** | Track check, count, duration, weekly, and avoid habits with streaks, heatmaps, notes, moods, and reminders. |
 | **Skills** | Log progress, set goals, collect resources, and attach certificates to the skills you are building. |
 | **Notes & Brainstorm** | Write Markdown notes in notebooks with live preview, autosave, FTS5 search, wiki links, backlinks, attachments, `.md` import/export, and idea boards. |
+| **Whiteboards** | Plan on an infinite canvas with templates, a flow builder with `+` child branches and YES/NO decisions, rich shapes, charts, embeds, and linked Persona cards. |
 | **Business** | Run clients, deals pipeline, products and services, invoices and payments, money entries, categories, and time tracking from one overview. |
 | **Schedule** | Plan with calendar books, categories, birthdays, repeating events, reminders, read-only ICS subscriptions, and Month/Week/Day/Agenda/Plan/Birthdays views. |
 | **AI Chat** | Chat with OpenAI-compatible providers (including a KeyRoute preset), stream replies, call tools across every module, approve writes, audit actions, and undo changes. |
@@ -82,7 +83,7 @@ Persona is a **local-first AI personal manager for one person**. It runs as a na
 - **Projects** now include categories, tags, clients, collaborators, project updates, and a rich article editor with image uploads, image URLs, and video embeds.
 - **Schedule** now includes event categories, a dedicated Birthday category and yearly birthdays, upcoming birthday lists, category filters, and category-grouped planning views.
 - **Habits** uses a calmer daily check-in layout with clearer progress and multi-habit management.
-- **Whiteboards** support rich shapes, charts, and embeds.
+- **Whiteboards** include a flow builder with `+` child branches, YES/NO decision paths, auto-arrange, rich shapes, charts, and embeds.
 
 </details>
 

@@ -605,7 +605,7 @@ func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *not
 				return wb.GetWhiteboard(id)
 			})
 		addCreate(reg, "whiteboards_create", "whiteboards",
-			"Create a planning whiteboard. Optional template: blank, mindmap, business-model, project-roadmap, skill-roadmap, retrospective, swot, weekly-plan, strategy-page, flowchart, kpi-dashboard.",
+			"Create a planning whiteboard. Optional template: blank, mindmap, business-model, project-roadmap, skill-roadmap, retrospective, swot, weekly-plan, strategy-page, project-tree, flowchart, kpi-dashboard.",
 			s(map[string]string{"title": tString, "description": tString, "background": tString, "accent": tString, "pinned": tBool, "template": tString}, "title"),
 			wb.CreateWhiteboard, func(after json.RawMessage) error {
 				id := idFrom(after)
