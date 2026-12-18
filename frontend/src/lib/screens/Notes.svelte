@@ -219,6 +219,21 @@
     }
   }
 
+  // A brainstorm board takes over the note-list column. Clicking the library
+  // sidebar must still leave the board and reveal the matching note list.
+  async function leaveBoardView() {
+    if (!boardMode) return;
+    const id = selectedId;
+    await flushAutosave();
+    if (selectedId !== id || !boardMode) return;
+    clearSaveTimer();
+    detailReq++;
+    detailLoading = false;
+    detailError = "";
+    detail = null;
+    selectedId = null;
+  }
+
   function setSmartView(next: View) {
     view = next;
     notebookFilter = null;
@@ -230,6 +245,7 @@
       searchTimer = null;
     }
     openMenu = null;
+    void leaveBoardView();
     void loadLists(true);
   }
 
@@ -243,6 +259,7 @@
       clearTimeout(searchTimer);
       searchTimer = null;
     }
+    void leaveBoardView();
     void loadLists(true);
   }
 
@@ -256,6 +273,7 @@
       clearTimeout(searchTimer);
       searchTimer = null;
     }
+    void leaveBoardView();
     void loadLists(true);
   }
 
@@ -269,6 +287,7 @@
       clearTimeout(searchTimer);
       searchTimer = null;
     }
+    void leaveBoardView();
     void loadLists(true);
   }
 

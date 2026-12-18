@@ -2,17 +2,24 @@ package app
 
 import (
 	"context"
+	"path/filepath"
 	"strconv"
 	"sync"
 	"time"
 
+	"persona/internal/ai"
+	"persona/internal/analysis"
+	"persona/internal/backup"
+	"persona/internal/mcp"
 	"persona/internal/modules"
+	"persona/internal/modules/business"
 	"persona/internal/modules/habits"
 	"persona/internal/modules/notes"
 	"persona/internal/modules/projects"
 	"persona/internal/modules/schedule"
 	"persona/internal/modules/skills"
 	"persona/internal/modules/todos"
+	"persona/internal/secrets"
 	"persona/internal/server"
 	"persona/internal/store"
 )
@@ -41,6 +48,12 @@ type Runtime struct {
 	Notes    *notes.Service
 	Skills   *skills.Service
 	Schedule *schedule.Service
+	Business *business.Service
+	Secrets  *secrets.Store
+	AI       *ai.Service
+	MCP      *mcp.Service
+	Analysis *analysis.Service
+	Backup   *backup.Service
 
 	closeOnce sync.Once
 	closeErr  error
@@ -69,12 +82,30 @@ func Start(cfg Config) (*Runtime, error) {
 	notesSvc := notes.NewService(st, paths.DataDir)
 	skillsSvc := skills.NewService(st, paths.DataDir)
 	scheduleSvc := schedule.NewService(st)
+	businessSvc := business.NewService(st, paths.DataDir)
 	todosSvc.SetProjectDirectory(projectsSvc)
 	projectsSvc.SetCardStore(todosSvc)
 	notesSvc.SetTaskCreator(noteTaskCreator{svc: todosSvc})
 	notesSvc.SetProjectCreator(noteProjectCreator{svc: projectsSvc})
 	notesSvc.SetSkillCreator(noteSkillCreator{svc: skillsSvc})
 	scheduleSvc.SetLinkDirectory(scheduleLinkDirectory{projects: projectsSvc, todos: todosSvc, notes: notesSvc, skills: skillsSvc})
+	businessSvc.SetDirectory(businessDirectory{projects: projectsSvc, todos: todosSvc})
+
+	secretsStore := secrets.New(paths.Fallback)
+	aiSvc := ai.NewService(st, secretsStore)
+	aiSvc.SetRegistry(BuildTools(projectsSvc, todosSvc, habitsSvc, notesSvc, skillsSvc, scheduleSvc, businessSvc))
+	mcpSvc := mcp.NewService(st, secretsStore, aiSvc, Version)
+	analysisSvc := analysis.NewService(st, aiSvc, filepath.Join(paths.DataDir, "exports"))
+	rtCtx := context.Background()
+	backupSvc := backup.NewService(st, nil, paths.DataDir, Version)
+	backupSvc.SetContext(rtCtx)
+	backupSvc.SetNoteExporter(func() (string, string, int, error) {
+		res, err := notesSvc.ExportAllMarkdown()
+		if err != nil {
+			return "", "", 0, err
+		}
+		return res.Path, res.FileName, res.Count, nil
+	})
 
 	registry := modules.NewRegistry(
 		projects.NewModule(projectsSvc),
@@ -83,7 +114,13 @@ func Start(cfg Config) (*Runtime, error) {
 		notes.NewModule(notesSvc),
 		skills.NewModule(skillsSvc),
 		schedule.NewModule(scheduleSvc),
+		business.NewModule(businessSvc),
+		ai.NewModule(aiSvc),
+		mcp.NewModule(mcpSvc),
+		analysis.NewModule(analysisSvc),
+		backup.NewModule(backupSvc),
 	)
+	backupSvc.SetRegistry(registry)
 	if err := registry.ApplyMigrations(st); err != nil {
 		_ = st.Close()
 		return nil, err
@@ -106,7 +143,9 @@ func Start(cfg Config) (*Runtime, error) {
 		Port:    port,
 		Version: Version,
 		Modules: registry.Names(),
+		MCP:     mcpSvc.Handler(),
 	})
+	mcpSvc.SetBaseURL(srv.BaseURL)
 
 	if err := registry.StartAll(context.Background()); err != nil {
 		_ = st.Close()
@@ -124,6 +163,12 @@ func Start(cfg Config) (*Runtime, error) {
 		Notes:    notesSvc,
 		Skills:   skillsSvc,
 		Schedule: scheduleSvc,
+		Business: businessSvc,
+		Secrets:  secretsStore,
+		AI:       aiSvc,
+		MCP:      mcpSvc,
+		Analysis: analysisSvc,
+		Backup:   backupSvc,
 	}, nil
 }
 
@@ -186,6 +231,27 @@ func (d scheduleLinkDirectory) DescribeLink(module string, id int64) (string, bo
 		if sk, err := d.skills.GetSkill(id); err == nil {
 			return sk.Skill.Name, true
 		}
+	}
+	return "", false
+}
+
+// businessDirectory resolves soft links from business records to projects and
+// tasks without importing other modules.
+type businessDirectory struct {
+	projects *projects.Service
+	todos    *todos.Service
+}
+
+func (d businessDirectory) ProjectName(id int64) (string, bool) {
+	if p, err := d.projects.GetProject(id); err == nil {
+		return p.Name, true
+	}
+	return "", false
+}
+
+func (d businessDirectory) TaskTitle(id int64) (string, bool) {
+	if t, err := d.todos.GetTask(id); err == nil {
+		return t.Title, true
 	}
 	return "", false
 }

@@ -1,0 +1,453 @@
+<script lang="ts">
+  import PageHeader from "../components/PageHeader.svelte";
+  import ConfirmDialog from "../components/ConfirmDialog.svelte";
+  import ProviderFormModal from "../components/ProviderFormModal.svelte";
+  import AiChatPanel from "../components/AiChatPanel.svelte";
+  import * as AIService from "../../../bindings/persona/aiservice";
+  import type { AuditEntry, Model, Provider } from "../../../bindings/persona/internal/ai/models";
+  import { ai, type AiTab } from "../stores/ai.svelte";
+  import { errorMessage } from "../format";
+  import { toasts } from "../toast.svelte";
+  import {
+    Activity,
+    Check,
+    ChevronDown,
+    ChevronRight,
+    KeyRound,
+    MessageSquarePlus,
+    Plug,
+    Plus,
+    RefreshCw,
+    Settings2,
+    ShieldCheck,
+    Sparkles,
+    Trash2,
+    Undo2,
+    Wrench,
+  } from "lucide-svelte";
+
+  const tabs: { id: AiTab; label: string; icon: typeof Sparkles }[] = [
+    { id: "chat", label: "Chat", icon: Sparkles },
+    { id: "providers", label: "Providers", icon: KeyRound },
+    { id: "activity", label: "Activity & tools", icon: Activity },
+  ];
+
+  // --- Provider tab state ---
+  let formOpen = $state(false);
+  let editing = $state<Provider | null>(null);
+  let deleteTarget = $state<Provider | null>(null);
+  let deleting = $state(false);
+  let busyId = $state<number | null>(null);
+  let msgByProvider = $state<Record<number, string>>({});
+  let msgBad = $state<Record<number, boolean>>({});
+  let modelsByProvider = $state<Record<number, Model[]>>({});
+  let expanded = $state<number | null>(null);
+  let presetBusy = $state(false);
+
+  function openAdd() {
+    editing = null;
+    formOpen = true;
+  }
+
+  function openEdit(p: Provider) {
+    editing = p;
+    formOpen = true;
+  }
+
+  async function useKeyRoute() {
+    if (presetBusy) return;
+    presetBusy = true;
+    try {
+      const p = await AIService.KeyRoutePreset();
+      toasts.success(`KeyRoute preset ready (${p.baseUrl})`);
+      await ai.loadProviders();
+    } catch (e) {
+      toasts.error(errorMessage(e));
+    } finally {
+      presetBusy = false;
+    }
+  }
+
+  async function testProvider(p: Provider) {
+    busyId = p.id;
+    try {
+      const msg = await AIService.TestConnection(p.id);
+      msgByProvider = { ...msgByProvider, [p.id]: msg };
+      msgBad = { ...msgBad, [p.id]: false };
+    } catch (e) {
+      msgByProvider = { ...msgByProvider, [p.id]: errorMessage(e) };
+      msgBad = { ...msgBad, [p.id]: true };
+    } finally {
+      busyId = null;
+    }
+  }
+
+  async function fetchModels(p: Provider) {
+    busyId = p.id;
+    try {
+      const list = (await AIService.FetchModels(p.id)) ?? [];
+      modelsByProvider = { ...modelsByProvider, [p.id]: list };
+      expanded = p.id;
+      msgByProvider = { ...msgByProvider, [p.id]: `Fetched ${list.length} models.` };
+      msgBad = { ...msgBad, [p.id]: false };
+      await ai.loadProviders();
+    } catch (e) {
+      msgByProvider = { ...msgByProvider, [p.id]: errorMessage(e) };
+      msgBad = { ...msgBad, [p.id]: true };
+    } finally {
+      busyId = null;
+    }
+  }
+
+  async function toggleModels(p: Provider) {
+    if (expanded === p.id) {
+      expanded = null;
+      return;
+    }
+    try {
+      const list = (await AIService.ListModels(p.id)) ?? [];
+      modelsByProvider = { ...modelsByProvider, [p.id]: list };
+      expanded = p.id;
+    } catch (e) {
+      toasts.error(errorMessage(e));
+    }
+  }
+
+  async function toggleModel(p: Provider, m: Model, enabled: boolean) {
+    try {
+      await AIService.SetModelEnabled(p.id, m.modelId, enabled, m.supportsTools);
+      const list = modelsByProvider[p.id] ?? [];
+      modelsByProvider = {
+        ...modelsByProvider,
+        [p.id]: list.map((x) => (x.modelId === m.modelId ? { ...x, enabled } : x)),
+      };
+    } catch (e) {
+      toasts.error(errorMessage(e));
+    }
+  }
+
+  async function confirmDeleteProvider() {
+    const target = deleteTarget;
+    if (!target || deleting) return;
+    deleting = true;
+    try {
+      await AIService.DeleteProvider(target.id);
+      toasts.success("Provider deleted");
+      deleteTarget = null;
+      await ai.loadProviders();
+    } catch (e) {
+      toasts.error(errorMessage(e));
+    } finally {
+      deleting = false;
+    }
+  }
+
+  // --- Activity tab helpers ---
+  function kindChip(kind: string): string {
+    if (kind === "delete") return "chip-bad";
+    if (kind === "write") return "chip-warn";
+    return "chip-neutral";
+  }
+
+  function statusChip(a: AuditEntry): string {
+    if (a.undoneAt) return "chip-warn";
+    if (a.status === "ok") return "chip-ok";
+    if (a.status === "rejected") return "chip-neutral";
+    return "chip-bad";
+  }
+
+  function statusLabel(a: AuditEntry): string {
+    if (a.undoneAt) return "undone";
+    if (a.status === "ok") return "done";
+    if (a.status === "rejected") return "rejected";
+    return a.status || "error";
+  }
+
+  function shortJson(raw: string): string {
+    if (!raw) return "—";
+    const flat = raw.replace(/\s+/g, " ").trim();
+    return flat.length > 140 ? flat.slice(0, 140) + "…" : flat;
+  }
+
+  function when(iso: string): string {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return iso;
+    return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  }
+
+  const moduleGroups = $derived.by(() => {
+    const map = new Map<string, typeof ai.tools>();
+    for (const t of ai.tools) {
+      const list = map.get(t.module) ?? [];
+      list.push(t);
+      map.set(t.module, list);
+    }
+    return Array.from(map.entries()).map(([module, tools]) => ({ module, tools }));
+  });
+</script>
+
+<PageHeader eyebrow="Intelligence" title="AI Chat" subtitle="Ask Persona to do anything. Reads run at once, writes wait for your OK, and deletes always ask.">
+  {#snippet actions()}
+    <button class="btn-secondary" onclick={() => (ai.tab = "providers")}>
+      <KeyRound size={15} /> Providers
+    </button>
+    <button class="btn-accent" onclick={() => void ai.newChat()}>
+      <MessageSquarePlus size={15} /> New chat
+    </button>
+  {/snippet}
+</PageHeader>
+
+<!-- Tabs -->
+<div class="mb-4 flex w-fit items-center gap-1 rounded-[9px] border border-line bg-surface2/70 p-1">
+  {#each tabs as t (t.id)}
+    {@const Icon = t.icon}
+    <button
+      class="inline-flex items-center gap-1.5 rounded-[7px] px-3 py-1.5 text-[12px] font-medium transition {ai.tab === t.id
+        ? 'bg-surface text-ink shadow-sm'
+        : 'text-muted hover:text-ink'}"
+      onclick={() => (ai.tab = t.id)}
+    >
+      <Icon size={14} /> {t.label}
+      {#if t.id === "providers" && ai.providers.length > 0}
+        <span class="chip-neutral !px-1 !py-0 !text-[10px]">{ai.providers.length}</span>
+      {/if}
+    </button>
+  {/each}
+</div>
+
+{#if ai.tab === "chat"}
+  <div class="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+    <!-- Sessions -->
+    <aside class="card flex max-h-[640px] flex-col overflow-hidden">
+      <div class="flex items-center justify-between border-b border-line px-3 py-2.5">
+        <span class="eyebrow">Chats</span>
+        <button class="btn-ghost !h-7 !px-2" onclick={() => void ai.newChat()} title="New chat">
+          <Plus size={14} />
+        </button>
+      </div>
+      <div class="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-1.5">
+        {#if ai.sessions.length === 0}
+          <p class="px-2 py-4 text-xs leading-relaxed text-muted">No chats yet. Send a message to start one.</p>
+        {/if}
+        {#each ai.sessions as s (s.id)}
+          <div
+            class="group flex items-center gap-1 rounded-lg px-2 py-2 transition {ai.activeId === s.id ? 'bg-accentsoft' : 'hover:bg-surface2'}"
+          >
+            <button class="min-w-0 flex-1 text-left" onclick={() => void ai.selectSession(s.id)}>
+              <div class="truncate text-[12.5px] font-medium {ai.activeId === s.id ? 'text-accent' : 'text-ink'}">{s.title || "New chat"}</div>
+              <div class="mt-0.5 text-[10.5px] text-muted">{s.messageCount} messages</div>
+            </button>
+            <button class="btn-ghost !h-6 !w-6 !px-0 opacity-0 transition group-hover:opacity-100" onclick={() => void ai.deleteSession(s.id)} title="Delete chat" aria-label="Delete chat">
+              <Trash2 size={12} />
+            </button>
+          </div>
+        {/each}
+      </div>
+    </aside>
+
+    <!-- Conversation -->
+    <div class="card flex h-[600px] min-w-0 flex-col p-4">
+      {#if ai.activeSession}
+        <div class="mb-2 flex items-start justify-between gap-3 border-b border-line pb-2.5">
+          <div class="min-w-0">
+            <h2 class="truncate text-[14px] font-semibold text-ink">{ai.activeSession.title || "New chat"}</h2>
+            <p class="mt-0.5 text-[11px] text-muted">
+              Provider #{ai.activeSession.providerId} {ai.providerName(ai.activeSession.providerId)} · {ai.activeSession.model || "default model"}
+            </p>
+          </div>
+          <span class="chip-accent shrink-0"><ShieldCheck size={11} /> approval guarded</span>
+        </div>
+      {/if}
+      <AiChatPanel onopenproviders={() => (ai.tab = "providers")} />
+    </div>
+  </div>
+{:else if ai.tab === "providers"}
+  <div class="space-y-3">
+    <div class="card flex flex-wrap items-center justify-between gap-3 p-4">
+      <div>
+        <div class="text-[13px] font-semibold text-ink">KeyRoute preset</div>
+        <p class="mt-0.5 text-xs text-muted">
+          One click adds the local KeyRoute gateway at <span class="font-mono">http://127.0.0.1:11435/v1</span> with model <span class="font-mono">auto</span>.
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button class="btn-primary" onclick={() => void useKeyRoute()} disabled={presetBusy}>
+          <Sparkles size={14} /> {presetBusy ? "Adding…" : "Use KeyRoute preset"}
+        </button>
+        <button class="btn-accent" onclick={openAdd}>
+          <Plus size={14} /> Add provider
+        </button>
+      </div>
+    </div>
+
+    {#if ai.providers.length === 0}
+      <div class="card p-8 text-center">
+        <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-accentsoft text-accent"><KeyRound size={20} /></div>
+        <h3 class="mt-3 text-sm font-semibold text-ink">No providers yet</h3>
+        <p class="mx-auto mt-1 max-w-md text-xs leading-relaxed text-muted">
+          Add any OpenAI-compatible provider, or use the KeyRoute preset above. API keys stay in your OS keychain (with a local 0600 fallback file when the keychain is not available) and never enter the database or logs.
+        </p>
+      </div>
+    {/if}
+
+    {#each ai.providers as p (p.id)}
+      <div class="card p-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-[14px] font-semibold text-ink">{p.name || "Provider"}</h3>
+              {#if p.isKeyRoutePreset}<span class="chip-accent">KeyRoute preset</span>{/if}
+              {#if p.enabled}<span class="chip-ok">Enabled</span>{:else}<span class="chip-neutral">Disabled</span>{/if}
+              {#if p.hasKey}
+                <span class="chip-teal inline-flex items-center gap-1"><KeyRound size={10} /> Key in keychain</span>
+              {:else}
+                <span class="chip-neutral">No key</span>
+              {/if}
+            </div>
+            <div class="mt-1 truncate font-mono text-[11.5px] text-muted">{p.baseUrl}</div>
+            <div class="mt-0.5 text-[11.5px] text-muted">Default model: <span class="font-mono text-ink2">{p.defaultModel || "—"}</span></div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button class="btn-secondary !h-8 !px-2.5 !text-xs" onclick={() => void testProvider(p)} disabled={busyId === p.id}>
+              <ShieldCheck size={13} /> Test
+            </button>
+            <button class="btn-secondary !h-8 !px-2.5 !text-xs" onclick={() => void fetchModels(p)} disabled={busyId === p.id}>
+              <RefreshCw size={13} class={busyId === p.id ? "animate-spin" : ""} /> Fetch models
+            </button>
+            <button class="btn-secondary !h-8 !px-2.5 !text-xs" onclick={() => openEdit(p)}>
+              <Settings2 size={13} /> Edit
+            </button>
+            <button class="btn-danger !h-8" onclick={() => (deleteTarget = p)}>
+              <Trash2 size={13} /> Delete
+            </button>
+          </div>
+        </div>
+
+        {#if msgByProvider[p.id]}
+          <div class="mt-2.5 rounded-lg border px-3 py-2 text-xs {msgBad[p.id] ? 'border-bad/25 bg-badsoft text-bad' : 'border-ok/25 bg-oksoft text-ok'}">
+            {msgByProvider[p.id]}
+          </div>
+        {/if}
+
+        <div class="mt-3 border-t border-line pt-2.5">
+          <button class="btn-ghost !h-7 !px-1.5" onclick={() => void toggleModels(p)}>
+            {#if expanded === p.id}<ChevronDown size={14} />{:else}<ChevronRight size={14} />{/if}
+            Models {#if modelsByProvider[p.id]}({(modelsByProvider[p.id] ?? []).length}){/if}
+          </button>
+          {#if expanded === p.id}
+            {@const list = modelsByProvider[p.id] ?? []}
+            {#if list.length === 0}
+              <p class="mt-1.5 px-1.5 text-xs text-muted">No models cached yet. Click “Fetch models” to load the list from the provider.</p>
+            {:else}
+              <div class="mt-1.5 grid gap-1 sm:grid-cols-2">
+                {#each list as m (m.modelId)}
+                  <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-xs hover:bg-surface2/60">
+                    <input type="checkbox" checked={m.enabled} onchange={(e) => void toggleModel(p, m, (e.currentTarget as HTMLInputElement).checked)} />
+                    <span class="min-w-0 flex-1 truncate font-mono text-[11.5px] text-ink">{m.modelId}</span>
+                    {#if m.contextLimit > 0}<span class="shrink-0 text-[10px] text-muted">{Math.round(m.contextLimit / 1000)}k</span>{/if}
+                  </label>
+                {/each}
+              </div>
+            {/if}
+          {/if}
+        </div>
+      </div>
+    {/each}
+  </div>
+
+{#if deleteTarget}
+  <ConfirmDialog
+    title="Delete provider?"
+    message={`Remove “${deleteTarget.name}” and its saved API key? Chats that used this provider will need a different one.`}
+    confirmLabel="Delete provider"
+    busy={deleting}
+    onconfirm={() => void confirmDeleteProvider()}
+    onclose={() => (deleteTarget = null)}
+  />
+{/if}
+{:else}
+  <div class="space-y-4">
+    <div class="card overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+        <div>
+          <h3 class="text-[13px] font-semibold text-ink">Audit log</h3>
+          <p class="mt-0.5 text-xs text-muted">Every AI write, update and delete is recorded here. Undo applies the inverse change.</p>
+        </div>
+        <button class="btn-secondary !h-8 !px-2.5 !text-xs" onclick={() => void ai.loadAudit()}>
+          <RefreshCw size={13} /> Refresh
+        </button>
+      </div>
+      {#if ai.audit.length === 0}
+        <p class="px-4 py-8 text-center text-xs text-muted">No AI actions yet. Ask the assistant to change something to see it here.</p>
+      {:else}
+        <div class="divide-y divide-line">
+          {#each ai.audit as a (a.id)}
+            <div class="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[12.5px] font-medium text-ink">{a.toolName}</span>
+                  <span class={kindChip(a.kind)}>{a.kind}</span>
+                  <span class={statusChip(a)}>{statusLabel(a)}</span>
+                  <span class="chip-neutral">{a.module}</span>
+                  {#if a.entityId > 0}<span class="text-[11px] text-muted">#{a.entityId}</span>{/if}
+                  <span class="text-[11px] text-muted">{when(a.createdAt)}</span>
+                </div>
+                <div class="mt-1 truncate font-mono text-[11px] text-muted" title={a.argsJson}>{shortJson(a.argsJson)}</div>
+                {#if a.error}
+                  <div class="mt-1 text-[11px] text-bad">{a.error}</div>
+                {/if}
+                {#if a.undoneAt}
+                  <div class="mt-1 text-[11px] text-warn">Undone {when(a.undoneAt)}</div>
+                {/if}
+              </div>
+              <div class="shrink-0">
+                {#if a.canUndo}
+                  <button class="btn-secondary !h-8 !px-2.5 !text-xs" onclick={() => void ai.undoAudit(a.id)}>
+                    <Undo2 size={13} /> Undo
+                  </button>
+                {:else if a.status === "ok" && !a.undoneAt}
+                  <span class="text-[11px] text-muted">No undo</span>
+                {/if}
+              </div>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+
+    <div class="card overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+        <div>
+          <h3 class="text-[13px] font-semibold text-ink">Tool registry</h3>
+          <p class="mt-0.5 text-xs text-muted">
+            {ai.tools.length} tools from all modules, shared with MCP later. Max {ai.maxSteps} tool steps per message.
+          </p>
+        </div>
+        <span class="chip-neutral"><Plug size={11} /> shared registry</span>
+      </div>
+      <div class="space-y-2 p-4">
+        {#each moduleGroups as g (g.module)}
+          <details class="rounded-lg border border-line">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-medium text-ink">
+              <span class="inline-flex items-center gap-1.5"><Wrench size={12} class="text-muted" /> {g.module}</span>
+              <span class="text-[11px] text-muted">{g.tools.length} tools</span>
+            </summary>
+            <div class="flex flex-wrap gap-1.5 border-t border-line px-3 py-2.5">
+              {#each g.tools as t (t.name)}
+                <span class="inline-flex items-center gap-1 rounded-md border border-line bg-surface2/50 px-1.5 py-0.5 font-mono text-[10.5px] text-ink2" title={t.description}>
+                  {#if t.kind === "read"}<Check size={10} class="text-ok" />{:else if t.kind === "delete"}<Trash2 size={10} class="text-bad" />{:else}<Settings2 size={10} class="text-warn" />{/if}
+                  {t.name}
+                </span>
+              {/each}
+            </div>
+          </details>
+        {/each}
+      </div>
+    </div>
+  </div>
+{/if}
+
+{#if formOpen}
+  <ProviderFormModal provider={editing} onclose={() => (formOpen = false)} onsaved={() => void ai.loadProviders()} />
+{/if}

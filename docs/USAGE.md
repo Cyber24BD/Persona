@@ -1,0 +1,135 @@
+# Persona — Usage Guide
+
+Persona is a local-first desktop app for one person. It keeps projects, tasks, habits, skills, notes, business records, a calendar, AI chat, MCP tools and backups in one place.
+
+## First start
+
+1. Start Persona. It creates its data folder and database on first run:
+   - Windows: `%APPDATA%\Persona`
+   - Linux: `$XDG_DATA_HOME/persona` or `~/.local/share/persona`
+2. Open **Settings** and set your name, timezone, week start and currency.
+3. (Optional) Open **AI Chat → Providers** and add an OpenAI-compatible provider, or use the **KeyRoute preset** (`http://127.0.0.1:11435/v1`) when KeyRoute is running.
+4. (Optional) Open **Backup & Data** and choose a backup folder, for example a Google Drive, Dropbox or OneDrive folder.
+
+All screens except AI chat and ICS calendar sync work fully offline.
+
+## Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| `Ctrl+K` | Open the command palette (jump to a screen or toggle the theme) |
+| `/` | Open the command palette when you are not typing in a field |
+| `Ctrl+J` | Open or close the quick AI drawer on any screen |
+| `↑` / `↓` | Move through command palette results |
+| `Enter` | Run the selected command |
+| `Esc` | Close a modal, dialog, drawer or the command palette |
+
+The command palette lists every screen and action. Type to filter.
+
+## Screens
+
+### Today
+The first screen. It shows active projects, tasks due today and overdue tasks, the habit checklist, today's events, and shortcuts to create a task, note or event. Tick a task or check a habit right on the screen.
+
+### Projects & Kanban
+- Create a project with name, description, color, status, dates and optional client.
+- Each project has boards with editable columns (add, rename, reorder, delete, WIP limit, done column).
+- Cards are tasks. Drag cards between columns or use the keyboard move actions in the card menu.
+- Open a project to switch between the board and the list view. Archive projects to hide them without deleting data.
+
+### Todos
+- One list for project cards and standalone todos.
+- Views: Today, Upcoming (next 7 days), Inbox (no date), All and Completed. Filter by project, tag or priority.
+- Quick add: type a title and press Enter. Open a task for notes, due date and time, reminder, priority, repeat, checklist items and comments.
+- Overdue tasks are highlighted. Completing a repeating task creates the next occurrence.
+
+### Habits
+- Habit types: check, count (with unit and target), duration (minutes) and weekly frequency; build or avoid.
+- Check in from the Today checklist or the habit detail screen. Each check-in can have a note and a mood.
+- See the current streak, best streak, month heatmap and full history.
+- Reminders show as an in-app notification at the set time while Persona is running.
+
+### Skills
+- Track a skill with category, status, progress (0–100 %) and level.
+- Log practice sessions (minutes, progress change, note) to build a timeline and chart.
+- Add goals, resources and certificates. Certificates can store an image or PDF.
+- Use the AI quick actions to suggest next steps or a learning path.
+
+### Notes & Brainstorm
+- Notebooks hold notes. Notes are Markdown with a toolbar, live preview and autosave.
+- Search notes with the search box (SQLite FTS5). `[[Note title]]` creates wiki links; backlinks show on the note.
+- Attach files to a note, import `.md` files and export a single note or all notes.
+- Brainstorm notes open a board of idea cards. Convert a card into a note, task, project or skill.
+
+### Business
+Tabs inside one screen:
+- **Overview**: revenue, expenses, profit, outstanding invoices, pipeline value, top clients and monthly bars.
+- **Clients**: people and companies with contact data, status, tags and notes.
+- **Deals**: pipeline board by editable stages (won and lost stages are marked).
+- **Products**: products and services with price, unit and active flag.
+- **Invoices**: auto numbers (`INV-YYYY-NNNN`), line items, tax, discount, payments and computed status (draft, sent, partially paid, paid, overdue, void).
+- **Money**: income and expense entries with categories and optional receipts.
+- **Time**: start/stop timer or manual entries with billable flags, hourly rate and invoiced state.
+
+The base currency comes from Settings.
+
+### Schedule
+- Calendar books (local or ICS) with colors and visibility toggles.
+- Events with date, time, all-day flag, location, description, repeat (daily, weekly, monthly with interval, weekdays, count or until), reminders and links to other records.
+- Views: Day, Week, Month and Agenda.
+- Add an ICS subscription URL to read events from Google Calendar, Outlook and similar tools. ICS events are read-only. Sync now or wait for the refresh interval.
+
+### AI Chat
+- **Providers**: add an OpenAI-compatible provider with name, base URL, API key and default model. Fetch models from `GET {base}/models`. Test the connection. Use the KeyRoute preset for `http://127.0.0.1:11435/v1`.
+- **Chat**: pick a model, send a message and watch the streamed answer. Stop a message or regenerate the last answer. Delete old sessions.
+- **Tools**: the AI can read and change data in every module through the shared tool registry.
+  - Read tools run at once.
+  - Create and update tools ask for approval, unless "Auto-approve this chat" is on.
+  - Delete tools always ask, even with auto-approve on.
+- **Audit & undo**: every write or delete is stored in the audit log with before and after snapshots. Undo an action from the Activity tab or the chat panel.
+- **AI drawer**: press `Ctrl+J` on any screen for a quick chat with the current screen as context.
+
+API keys are stored in the OS keychain and never go to the database, logs or backups.
+
+### MCP & Tools
+- **Server**: Persona exposes an MCP server at `http://127.0.0.1:11436/mcp`. Turn it on or off, turn on read-only mode, copy the bearer token, rotate the token and copy ready-made client config snippets. Tools are the same registry as AI chat.
+- **Client**: add outside MCP servers over `stdio` (command, arguments, environment, working folder) or `http` (URL, headers). Test the connection, discover tools and enable each tool. Enabled tools become available to Persona's AI chat as `mcp_<server>_<tool>`.
+- **Call log**: recent calls with tool, status, duration and source.
+
+### Analysis
+Pick a date range: last 7, 30 or 90 days, this month, this year, all time or custom. See task flow, habit completion and heatmap, income and expenses by month, project progress, business totals, skill practice and time distribution.
+
+### Updates
+- Generate a daily or weekly report now, with an optional AI summary.
+- Reports are stored and shown in a timeline. Export any report as Markdown.
+- Set the daily and weekly report schedule or turn each one off.
+- Scheduled reports are created while Persona is running; a missed report is created on the next launch.
+
+### Backup & Data
+- **Backup folder**: choose any folder. A synced Google Drive, Dropbox or OneDrive folder works for cloud copies. Save the path manually or pick it with the native folder picker.
+- **Backup now**: writes `persona-backup-YYYYMMDD-HHmmss.zip` to the folder. The zip contains `manifest.json`, `persona.db` (consistent snapshot), `attachments/` and non-secret `settings.json`.
+- **Schedule**: off, on app start (if the last backup is older than 24 hours), daily at a set time, or weekly on a set day and time. Retention keeps the newest N backups (default 10) and deletes only older `persona-backup-` files.
+- **Restore**: pick a backup from the list or choose a zip file. Persona checks the manifest, the database checksum and the schema version (a newer schema is refused), then shows exactly what will be replaced. After you confirm, Persona makes a safety backup (`persona-safety-YYYYMMDD-HHmmss.zip`) first, swaps the data, runs migrations and reloads the window.
+- **Export notes**: writes all active notes to one zip of `.md` files in `<data folder>/exports/`.
+
+### Settings
+- General: name, timezone, week start (Monday or Sunday), base currency and theme.
+- Local server: status and URLs, with copy buttons.
+- Data: data folder, database path, attachments folder and schema version.
+- Keyboard shortcuts table.
+- About: version and module list.
+
+## Backup and restore tips
+
+- Copy the backup zip to another disk or cloud folder to keep it safe.
+- Test a restore from time to time. The restore confirmation shows the backup date, app version, schema, attachment count and row counts before you commit.
+- If a restore reports an error, your data from before the restore is in the safety backup file named in the message.
+- A backup made in a newer app version can be opened after you update Persona. Restoring an older backup runs the missing migrations automatically.
+
+## Troubleshooting
+
+- **Port 11436 is in use**: another program uses the port. Close it, or change `mcp_port` in the store (port must be 1024–65535) and start Persona again.
+- **AI provider errors**: check the base URL, API key and model. Provider errors appear in the chat and audit log. API keys never go to logs.
+- **Keychain errors**: Persona falls back to `<data folder>/secrets.fallback` (mode 0600). Keep this file private.
+- **Backup folder not set**: choose a folder in Backup & Data before you use Backup now or a schedule.
+- **Calendar ICS sync fails**: check the URL and your network. An error is kept in the calendar manager and cached events stay visible.

@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"strconv"
+	"strings"
 
 	"persona/internal/app"
 )
@@ -76,10 +77,25 @@ func (s *AppService) SetSetting(key, value string) error {
 	if key == "" {
 		return errors.New("setting key is required")
 	}
-	if key == "mcp_port" {
+	switch key {
+	case "mcp_port":
 		p, err := strconv.Atoi(value)
 		if err != nil || p < 1024 || p > 65535 {
 			return errors.New("port must be a number between 1024 and 65535")
+		}
+	case "week_start":
+		if value != "monday" && value != "sunday" {
+			return errors.New("week start must be monday or sunday")
+		}
+	case "currency":
+		value = strings.ToUpper(strings.TrimSpace(value))
+		if len(value) != 3 {
+			return errors.New("currency must be a 3-letter code")
+		}
+		for _, r := range value {
+			if r < 'A' || r > 'Z' {
+				return errors.New("currency must be a 3-letter code")
+			}
 		}
 	}
 	return s.runtime.Store.SetSetting(key, value)

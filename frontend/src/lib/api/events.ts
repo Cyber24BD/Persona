@@ -37,3 +37,85 @@ export function onReminder(cb: (e: ReminderEvent) => void): () => void {
     return () => {};
   }
 }
+
+// --- AI events ---
+
+export interface AiDeltaEvent {
+  sessionId: number;
+  delta: string;
+  kind: string;
+}
+
+export interface AiDoneEvent {
+  sessionId: number;
+  stopped: boolean;
+  error: string;
+}
+
+export interface AiToolEvent {
+  sessionId: number;
+  toolName: string;
+  status: string;
+  message: string;
+}
+
+export interface AiApprovalEvent {
+  callId: string;
+  sessionId: number;
+  toolName: string;
+  module: string;
+  kind: string;
+  summary: string;
+  args: unknown;
+  before: unknown;
+}
+
+function onAiEvent<T>(name: string, cb: (data: T) => void): () => void {
+  try {
+    return Events.On(name, (ev) => {
+      const data = ev?.data as T | null | undefined;
+      if (data !== null && data !== undefined) cb(data);
+    });
+  } catch {
+    return () => {};
+  }
+}
+
+export function onAiDelta(cb: (e: AiDeltaEvent) => void): () => void {
+  return onAiEvent<AiDeltaEvent>("ai:delta", (e) => {
+    if (e && typeof e.delta === "string") cb(e);
+  });
+}
+
+export function onAiDone(cb: (e: AiDoneEvent) => void): () => void {
+  return onAiEvent<AiDoneEvent>("ai:done", (e) => {
+    if (e && typeof e.sessionId === "number") cb(e);
+  });
+}
+
+export function onAiTool(cb: (e: AiToolEvent) => void): () => void {
+  return onAiEvent<AiToolEvent>("ai:tool", (e) => {
+    if (e && typeof e.toolName === "string") cb(e);
+  });
+}
+
+export function onAiApproval(cb: (e: AiApprovalEvent) => void): () => void {
+  return onAiEvent<AiApprovalEvent>("ai:approval", (e) => {
+    if (e && typeof e.callId === "string") cb(e);
+  });
+}
+
+// onAiSignal fires when providers, sessions, tools or the audit log change.
+export function onAiSignal(name: "ai:providers" | "ai:sessions" | "ai:audit" | "ai:tools", cb: () => void): () => void {
+  return onAiEvent<unknown>(name, () => cb());
+}
+
+// onMcpSignal fires when MCP servers or the call log change.
+export function onMcpSignal(name: "mcp:servers" | "mcp:calls", cb: () => void): () => void {
+  return onAiEvent<unknown>(name, () => cb());
+}
+
+// onAnalysisSignal fires when reports or the report schedule change.
+export function onAnalysisSignal(name: "analysis:reports", cb: () => void): () => void {
+  return onAiEvent<unknown>(name, () => cb());
+}

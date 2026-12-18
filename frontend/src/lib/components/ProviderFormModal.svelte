@@ -1,0 +1,125 @@
+<script lang="ts">
+  import { untrack } from "svelte";
+  import Modal from "./Modal.svelte";
+  import * as AIService from "../../../bindings/persona/aiservice";
+  import type { Provider, ProviderInput } from "../../../bindings/persona/internal/ai/models";
+  import { errorMessage } from "../format";
+  import { toasts } from "../toast.svelte";
+
+  let {
+    provider = null,
+    onclose,
+    onsaved,
+  }: {
+    provider?: Provider | null;
+    onclose: () => void;
+    onsaved?: (p: Provider) => void;
+  } = $props();
+
+  const initial = untrack(() => provider);
+  const isEdit = initial != null;
+  const preset = untrack(() => initial?.isKeyRoutePreset ?? false);
+
+  let name = $state(initial?.name ?? "");
+  let baseUrl = $state(initial?.baseUrl ?? "");
+  let apiKey = $state("");
+  let defaultModel = $state(initial?.defaultModel ?? "");
+  let enabled = $state(initial?.enabled ?? true);
+  let clearKey = $state(false);
+  let busy = $state(false);
+  let error = $state("");
+
+  async function save(e?: Event) {
+    e?.preventDefault();
+    if (busy) return;
+    if (!name.trim()) {
+      error = "Give the provider a name.";
+      return;
+    }
+    if (!baseUrl.trim()) {
+      error = "Base URL is required.";
+      return;
+    }
+    busy = true;
+    error = "";
+    const payload: ProviderInput = {
+      id: initial?.id ?? 0,
+      name: name.trim(),
+      baseUrl: baseUrl.trim(),
+      apiKey: apiKey.trim(),
+      defaultModel: defaultModel.trim(),
+      enabled,
+      isKeyRoutePreset: preset,
+      clearKey,
+    };
+    try {
+      const saved = isEdit ? await AIService.UpdateProvider(payload) : await AIService.CreateProvider(payload);
+      toasts.success(isEdit ? "Provider saved" : "Provider added");
+      onsaved?.(saved);
+      onclose();
+    } catch (err) {
+      error = errorMessage(err);
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<Modal
+  title={isEdit ? "Edit provider" : "Add provider"}
+  subtitle="Any OpenAI-compatible endpoint works. The API key goes to the OS keychain, never to the database."
+  onclose={busy ? () => {} : onclose}
+>
+  <form class="space-y-3.5" onsubmit={save}>
+    <div>
+      <label class="label" for="prov-name">Name</label>
+      <input id="prov-name" class="input" bind:value={name} placeholder="OpenAI, KeyRoute, local…" autocomplete="off" />
+    </div>
+    <div>
+      <label class="label" for="prov-url">Base URL</label>
+      <input id="prov-url" class="input font-mono text-[12px]" bind:value={baseUrl} placeholder="https://api.openai.com/v1" autocomplete="off" />
+      <p class="mt-1 text-[11px] text-muted">Persona calls <span class="font-mono">{baseUrl.trim() || "…"}/chat/completions</span> and <span class="font-mono">/models</span>.</p>
+    </div>
+    <div>
+      <label class="label" for="prov-key">API key</label>
+      <input
+        id="prov-key"
+        class="input font-mono text-[12px]"
+        type="password"
+        bind:value={apiKey}
+        placeholder={isEdit && initial?.hasKey ? "Saved in keychain — leave empty to keep it" : "Paste the key (optional for local endpoints)"}
+        autocomplete="off"
+        disabled={clearKey}
+      />
+      <p class="mt-1 text-[11px] text-muted">
+        {#if initial?.hasKey}
+          A key is stored for this provider.
+        {:else}
+          No key is stored yet.
+        {/if}
+      </p>
+    </div>
+    {#if isEdit && initial?.hasKey}
+      <label class="flex items-center gap-2 text-[13px] text-ink2">
+        <input type="checkbox" bind:checked={clearKey} />
+        Remove the stored key
+      </label>
+    {/if}
+    <div>
+      <label class="label" for="prov-model">Default model</label>
+      <input id="prov-model" class="input font-mono text-[12px]" bind:value={defaultModel} placeholder="auto" autocomplete="off" />
+      <p class="mt-1 text-[11px] text-muted">New chats start with this model. You can fetch the model list after saving.</p>
+    </div>
+    <label class="flex items-center gap-2 text-[13px] text-ink2">
+      <input type="checkbox" bind:checked={enabled} />
+      Enabled
+    </label>
+    {#if error}
+      <p class="rounded-lg border border-bad/25 bg-badsoft px-3 py-2 text-xs text-bad">{error}</p>
+    {/if}
+    <div class="flex items-center justify-end gap-2 border-t border-line pt-3">
+      <button type="button" class="btn-secondary" onclick={onclose} disabled={busy}>Cancel</button>
+      <button type="submit" class="btn-accent" disabled={busy}>{busy ? "Saving…" : isEdit ? "Save provider" : "Add provider"}</button>
+    </div>
+  </form>
+</Modal>

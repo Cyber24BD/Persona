@@ -54,6 +54,22 @@ func main() {
 		emit("reminder:fired", ReminderEvent{Module: "schedule", EntityID: r.EventID, Title: r.Title, DueDate: dueDate, DueTime: dueTime})
 	})
 
+	rt.AI.SetEmit(func(name string, payload any) {
+		emit(name, payload)
+	})
+	rt.AI.SetChangedHook(func(module, action string, id int64) {
+		emitChanged(module, action, id)
+	})
+	rt.MCP.SetEmit(func(name string, payload any) {
+		emit(name, payload)
+	})
+	rt.Analysis.SetEmit(func(name string, payload any) {
+		emit(name, payload)
+	})
+	rt.Backup.SetEmit(func(name string, payload any) {
+		emit(name, payload)
+	})
+
 	wailsApp := application.New(application.Options{
 		Name:        "Persona",
 		Description: "AI Personal Management Software",
@@ -65,7 +81,12 @@ func main() {
 			application.NewService(NewNotesService(rt)),
 			application.NewService(NewSkillsService(rt)),
 			application.NewService(NewScheduleService(rt)),
+			application.NewService(NewBusinessService(rt)),
 			application.NewService(NewTodayService(rt)),
+			application.NewService(NewAIService(rt)),
+			application.NewService(NewMCPService(rt)),
+			application.NewService(NewAnalysisService(rt)),
+			application.NewService(NewBackupService(rt)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

@@ -8,6 +8,7 @@
     CircleDot,
     Wifi,
     WifiOff,
+    Sparkles,
   } from "lucide-svelte";
   import Logo from "./lib/components/Logo.svelte";
   import ToastHost from "./lib/components/ToastHost.svelte";
@@ -20,7 +21,18 @@
   import Habits from "./lib/screens/Habits.svelte";
   import Skills from "./lib/screens/Skills.svelte";
   import Notes from "./lib/screens/Notes.svelte";
+  import Business from "./lib/screens/Business.svelte";
+  import Ai from "./lib/screens/Ai.svelte";
+  import Mcp from "./lib/screens/Mcp.svelte";
+  import Analysis from "./lib/screens/Analysis.svelte";
+  import Updates from "./lib/screens/Updates.svelte";
+  import Backup from "./lib/screens/Backup.svelte";
+  import Settings from "./lib/screens/Settings.svelte";
+  import AiDrawer from "./lib/components/AiDrawer.svelte";
   import { app } from "./lib/stores/app.svelte";
+  import { ai } from "./lib/stores/ai.svelte";
+  import { mcp } from "./lib/stores/mcp.svelte";
+  import { analysis } from "./lib/stores/analysis.svelte";
   import { onReminder } from "./lib/api/events";
   import { toasts } from "./lib/toast.svelte";
   import { navGroups, screenById } from "./lib/nav";
@@ -46,6 +58,19 @@
       e.preventDefault();
       app.paletteOpen = !app.paletteOpen;
     }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j") {
+      e.preventDefault();
+      app.toggleAiDrawer();
+    }
+    if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !app.paletteOpen) {
+      const el = e.target as HTMLElement | null;
+      const typing =
+        !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+      if (!typing) {
+        e.preventDefault();
+        app.paletteOpen = true;
+      }
+    }
   }
 
   onMount(() => {
@@ -65,10 +90,18 @@
     const offReminder = onReminder((e) => {
       toasts.info(`Reminder: ${e.title}`);
     });
+    const offAi = ai.attachEvents();
+    void ai.init();
+    const offMcp = mcp.attachEvents();
+    void mcp.init();
+    const offAnalysis = analysis.attachEvents();
     return () => {
       window.removeEventListener("online", updateNet);
       window.removeEventListener("offline", updateNet);
       offReminder();
+      offAi();
+      offMcp();
+      offAnalysis();
     };
   });
 </script>
@@ -149,6 +182,16 @@
         <span class="kbd">Ctrl K</span>
       </button>
       <div class="flex shrink-0 items-center gap-2 text-xs text-muted">
+        <button
+          class="inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-accent/30 bg-accentsoft px-2.5 text-xs font-medium text-ink transition hover:border-accent/60"
+          onclick={() => app.toggleAiDrawer()}
+          title="Open quick AI actions (Ctrl+J)"
+        >
+          <Sparkles size={13} class="text-accent" />
+          <span>Ask AI</span>
+          <span class="kbd">Ctrl J</span>
+        </button>
+        <span class="mx-1 h-4 w-px bg-line"></span>
         {#if netOnline}
           <Wifi size={14} class="text-ok" />
           <span class="hidden sm:inline">Internet reachable</span>
@@ -179,6 +222,20 @@
         <Skills />
       {:else if app.screen === "notes"}
         <Notes />
+      {:else if app.screen === "business"}
+        <Business />
+      {:else if app.screen === "ai"}
+        <Ai />
+      {:else if app.screen === "mcp"}
+        <Mcp />
+      {:else if app.screen === "analysis"}
+        <Analysis />
+      {:else if app.screen === "updates"}
+        <Updates />
+      {:else if app.screen === "backup"}
+        <Backup />
+      {:else if app.screen === "settings"}
+        <Settings />
       {:else}
         <ModulePlaceholder item={current} />
       {/if}
@@ -187,4 +244,5 @@
 </div>
 
 <CommandPalette />
+<AiDrawer />
 <ToastHost />

@@ -1,0 +1,81 @@
+package ai
+
+import "persona/internal/store"
+
+var migrations = []store.Migration{
+	{
+		Version: 1,
+		Name:    "ai: providers, models, chat sessions, messages, audit log",
+		SQL: `
+CREATE TABLE IF NOT EXISTS ai_providers (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	name TEXT NOT NULL,
+	base_url TEXT NOT NULL,
+	key_ref TEXT NOT NULL DEFAULT '',
+	default_model TEXT NOT NULL DEFAULT '',
+	enabled INTEGER NOT NULL DEFAULT 1,
+	is_keyroute_preset INTEGER NOT NULL DEFAULT 0,
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ai_models (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	provider_id INTEGER NOT NULL REFERENCES ai_providers(id) ON DELETE CASCADE,
+	model_id TEXT NOT NULL,
+	display_name TEXT NOT NULL DEFAULT '',
+	enabled INTEGER NOT NULL DEFAULT 1,
+	supports_tools INTEGER NOT NULL DEFAULT 1,
+	context_limit INTEGER NOT NULL DEFAULT 0,
+	fetched_at TEXT NOT NULL,
+	UNIQUE(provider_id, model_id)
+);
+
+CREATE TABLE IF NOT EXISTS ai_chat_sessions (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	title TEXT NOT NULL DEFAULT '',
+	provider_id INTEGER NOT NULL DEFAULT 0,
+	model TEXT NOT NULL DEFAULT '',
+	auto_approve INTEGER NOT NULL DEFAULT 0,
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ai_chat_messages (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	session_id INTEGER NOT NULL REFERENCES ai_chat_sessions(id) ON DELETE CASCADE,
+	role TEXT NOT NULL,
+	content TEXT NOT NULL DEFAULT '',
+	tool_calls_json TEXT NOT NULL DEFAULT '',
+	tool_call_id TEXT NOT NULL DEFAULT '',
+	tool_name TEXT NOT NULL DEFAULT '',
+	tool_args_json TEXT NOT NULL DEFAULT '',
+	tool_result_json TEXT NOT NULL DEFAULT '',
+	approval_status TEXT NOT NULL DEFAULT 'none',
+	status TEXT NOT NULL DEFAULT 'done',
+	created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_ai_messages_session ON ai_chat_messages(session_id, id);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	actor TEXT NOT NULL DEFAULT 'ai',
+	session_id INTEGER NOT NULL DEFAULT 0,
+	tool_name TEXT NOT NULL,
+	module TEXT NOT NULL DEFAULT '',
+	kind TEXT NOT NULL DEFAULT '',
+	entity_id INTEGER NOT NULL DEFAULT 0,
+	args_json TEXT NOT NULL DEFAULT '',
+	before_json TEXT NOT NULL DEFAULT '',
+	after_json TEXT NOT NULL DEFAULT '',
+	status TEXT NOT NULL DEFAULT 'ok',
+	error TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL,
+	undone_at TEXT NOT NULL DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_log(id DESC);
+`,
+	},
+}

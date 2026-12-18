@@ -19,6 +19,8 @@ class AppState {
   // Optional starting date / new-event intent passed to the Schedule screen.
   scheduleAnchor = $state<string | null>(null);
   scheduleNew = $state(false);
+  // The quick-action AI drawer (Ctrl+J).
+  aiDrawerOpen = $state(false);
 
   navigate(id: ScreenId) {
     if (id === "projects") this.projectId = null;
@@ -57,6 +59,10 @@ class AppState {
 
   closeHabit() {
     this.habitId = null;
+  }
+
+  toggleAiDrawer() {
+    this.aiDrawerOpen = !this.aiDrawerOpen;
   }
 
   openSkill(id: number) {

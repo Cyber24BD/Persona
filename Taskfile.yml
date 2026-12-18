@@ -2,7 +2,8 @@ version: '3'
 
 # Frontend tasks use npm. Use Node 22 (for example `nvm use 22`) or newer,
 # because Vite 8 does not support Node 18.
-# Run tasks with `task <name>` or `wails3 task <name>`.
+# Run tasks with `task <name>` (or `wails3 task <name>` when the task binary is
+# available).
 
 vars:
   APP_NAME: "persona"
@@ -40,6 +41,15 @@ tasks:
       - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}
 
   test:
-    summary: Runs Go tests
+    summary: Runs Go tests (plain and sqlite_fts5) and the frontend checks
     cmds:
       - go test ./internal/...
+      - go test -tags sqlite_fts5 ./internal/...
+      - task: check:frontend
+
+  check:frontend:
+    summary: Runs svelte-check and a production frontend build
+    dir: frontend
+    cmds:
+      - npm run check
+      - npm run build

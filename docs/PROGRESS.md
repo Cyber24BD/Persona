@@ -7,8 +7,8 @@ Last updated: 2026-12-17
 
 ## Current Status
 
-**Phase:** M6 complete — ready to begin M7 (Business)
-**Code written:** Yes (app shell, Projects + Kanban boards, Todos, Habits, Notes & Brainstorm, Skills, Schedule, real Today data)
+**Phase:** M12 code, checks and docs complete — Windows portable exe built; NSIS installer and Linux `.deb`/AppImage builds still need hosts with `makensis` / the Linux GTK3 + WebKit2GTK toolchain
+**Code written:** Yes (app shell, Projects + Kanban boards, Todos, Habits, Notes & Brainstorm, Skills, Schedule, Business, AI workspace, MCP server + client, Analysis & Updates, Backup & Data, Settings, real Today data)
 
 ---
 
@@ -66,45 +66,52 @@ Last updated: 2026-12-17
 - [x] Checks: `go test ./internal/...`, `go test -tags sqlite_fts5 ./internal/modules/notes/`, `go vet -tags gtk3,sqlite_fts5 ./...`, `svelte-check`, `npm run build`, `wails3 task build` pass
 
 ### M7 — Business
-- [ ] Clients & contacts
-- [ ] Deals pipeline kanban with editable stages
-- [ ] Products & services
-- [ ] Invoices, line items, payments, status logic
-- [ ] Money entries and categories
-- [ ] Time tracking (timer + manual), billable totals
-- [ ] Business overview
+- [x] Clients & contacts
+- [x] Deals pipeline kanban with editable stages
+- [x] Products & services
+- [x] Invoices, line items, payments, status logic
+- [x] Money entries and categories
+- [x] Time tracking (timer + manual), billable totals
+- [x] Business overview
+- [x] Checks: `go test ./internal/...`, `svelte-check`, `npm run build`, `go build .` pass
 
 ### M8 — AI workspace
-- [ ] Provider settings, keychain storage, model fetch, KeyRoute preset
-- [ ] Chat with streaming, sessions, model picker, stop/regenerate
-- [ ] Tool registry filled from all modules
-- [ ] Approval flow, auto-approve switch, delete-always-asks rule
-- [ ] Audit log and undo
-- [ ] Quick actions per screen, AI drawer, screen context
+- [x] Provider settings, keychain storage, model fetch, KeyRoute preset
+- [x] Chat with streaming, sessions, model picker, stop/regenerate
+- [x] Tool registry filled from all modules
+- [x] Approval flow, auto-approve switch, delete-always-asks rule
+- [x] Audit log and undo
+- [x] Quick actions per screen, AI drawer, screen context
+- [x] Checks: `go test ./internal/...`, `go vet ./internal/... .`, `svelte-check`, `npm run build`, `go build .` pass
 
 ### M9 — MCP
-- [ ] MCP server on port 11436 with token auth, read-only mode, snippets, call log
-- [ ] MCP client (stdio + http), tool discovery, per-tool enable
-- [ ] Same tool registry for AI and MCP
+- [x] MCP server on port 11436 with token auth, read-only mode, snippets, call log
+- [x] MCP client (stdio + http), tool discovery, per-tool enable
+- [x] Same tool registry for AI and MCP
+- [x] Checks: `go test ./internal/...`, `go vet ./internal/... .`, `svelte-check`, `npm run build`, `go build .` pass
 
 ### M10 — Analysis & Updates
-- [ ] Analysis screen with date range and cross-module charts
-- [ ] Daily/weekly reports with stats + optional AI summary
-- [ ] Report scheduler, timeline, Markdown export
+- [x] Analysis screen with date range and cross-module charts
+- [x] Daily/weekly reports with stats + optional AI summary
+- [x] Report scheduler, timeline, Markdown export
+- [x] Checks: `go test ./internal/...`, `go vet ./internal/... .`, `svelte-check`, `npm run build`, `go build .` pass
 
 ### M11 — Backup & Data
-- [ ] Zip backup (manifest, DB snapshot, attachments, non-secret settings)
-- [ ] Folder picker, manual/scheduled backup, retention
-- [ ] Restore with validation and safety backup
-- [ ] Notes `.md` export
-- [ ] `BackupTarget` interface for Drive/Dropbox modules
+- [x] Zip backup (manifest, DB snapshot, attachments, non-secret settings)
+- [x] Folder picker, manual/scheduled backup, retention
+- [x] Restore with validation and safety backup
+- [x] Notes `.md` export
+- [x] `BackupTarget` interface for Drive/Dropbox modules
+- [x] Checks: `go test ./internal/...`, `go vet ./internal/... .`, `svelte-check`, `npm run build`, `go build .` pass
 
 ### M12 — Polish, QA, packaging
-- [ ] Deepen each module; empty/loading/error states; keyboard shortcuts
-- [ ] Go tests + `svelte-check`
-- [ ] Linux `.deb` + AppImage
-- [ ] Windows portable `.exe` + NSIS installer
-- [ ] README, usage guide, release checklist
+- [x] Deepen each module; empty/loading/error states; keyboard shortcuts
+- [x] Go tests + `svelte-check`
+- [x] Windows portable `.exe` (`bin/persona.exe`, icon + version resources, `production,sqlite_fts5` tags)
+- [ ] Linux `.deb` + AppImage (assets in `build/linux` and `wails3 task linux:package` ready; build on a Linux host with GTK3 + WebKit2GTK 4.1 and the `gtk3` tag)
+- [ ] Windows NSIS installer (per-user `project.nsi` ready; needs `makensis` and `wails3 task windows:package`)
+- [x] README, usage guide, release checklist
+- [x] Checks: `go test ./internal/...`, `go test -tags sqlite_fts5 ./internal/...`, `go vet ./internal/... .`, `svelte-check`, `npm run build`, Windows portable build pass
 
 ---
 
@@ -161,3 +168,32 @@ Last updated: 2026-12-17
 | 2026-12-17 | M6: reminders scan every 30 s, skip occurrences that ended over an hour ago, and fire once per occurrence + minutes; changing start/end/repeat/reminders resets fired state, title-only edits do not |
 | 2026-12-17 | M6: ICS sync uses ETag/If-None-Match, a 20 s timeout and 10 MB cap, updates retained UIDs in place, deletes removed UIDs, and stores `last_error` without discarding cached events; hidden books are excluded from range queries unless `includeHidden` is set |
 | 2026-12-17 | M6: event links (projects, todos, notes, skills, business) resolve labels through an app-level `LinkDirectory`; Schedule has Month/Week/Day/Agenda plus a calendar sidebar/manager, and Today shows today's events from `TodayView.Events` |
+| 2026-12-17 | M7: business owns `clients`, `deal_stages`, `deals`, `products`, `invoices`, `invoice_items`, `payments`, `money_categories`, `money_entries`, `time_entries`; six pipeline stages seeded (Lead, Contacted, Proposal, Negotiation, Won, Lost) |
+| 2026-12-17 | M7: invoice status is stored as base (`draft`, `sent`, `void`) and computed on read as `paid`, `partially_paid` or `overdue` from payments and due date; invoice numbers auto-increment per issue year (`INV-YYYY-NNNN`) |
+| 2026-12-17 | M7: money entries store REAL amounts rounded to 2 decimals in Go; revenue/expenses come from money entries only, invoice payments are tracked separately so nothing is counted twice |
+| 2026-12-17 | M7: receipts reuse the core `attachments` table (`owner_module='business_money'`) under `<dataDir>/attachments/business/`, images and PDF only up to 25 MB; time tracking allows one running timer at a time |
+| 2026-12-17 | M7: deleting a client keeps deals, invoices, money and time rows and clears their client link; deleting a deal stage is refused while it still holds deals; uncategorized money entries are allowed |
+| 2026-12-17 | M8: providers, models, chat sessions, messages and `audit_log` live in `internal/ai` (module name `ai`); API keys go to the OS keychain via `go-keyring` under `persona` / `ai_provider_<id>`, with a local `secrets.fallback` file (mode 0600) only when the keychain fails; keys never enter the DB, logs or backups |
+| 2026-12-17 | M8: chat uses the OpenAI-compatible `/chat/completions` SSE stream with a non-stream JSON fallback; tool calls are replayed to the model with `tool_calls_json` and `tool_call_id`; one turn is limited by the `ai_max_steps` setting (default 8) |
+| 2026-12-17 | M8: one shared tool registry (`internal/ai.Registry`, filled in `internal/app/tools.go`) holds ~50 read/write/delete tools for all seven modules; read tools run at once, write tools ask unless the chat has `auto_approve`, delete tools always ask |
+| 2026-12-17 | M8: every tool call is written to `audit_log` with args, before/after JSON and status (`ok`, `rejected`, `error`); undo applies the tool's inverse (create → delete, update → restore snapshot, delete → re-create from snapshot). Limit: undo of a delete creates a record with a new id, and undo does not warn on later manual edits |
+| 2026-12-17 | M8: tool updates merge only the supplied fields over the current record, so the model can send partial updates; write/delete tool results emit `persona:changed` for the tool's real module so open screens reload |
+| 2026-12-17 | M8: UI has the AI screen (Chat / Providers / Activity & tools tabs), the Ctrl+J quick-action drawer with per-screen prompts, and inline approval cards in the chat panel; `ai:delta`, `ai:done`, `ai:tool`, `ai:approval`, `ai:providers`, `ai:sessions`, `ai:audit` events drive the UI |
+| 2026-12-17 | M9: local MCP server is Streamable HTTP (POST `/mcp`, JSON-RPC `initialize`, `tools/list`, `tools/call`, `ping`) on the existing 127.0.0.1:11436 server; bearer token (`mcp_token`, 64 hex chars) lives in the keychain/fallback store, generated on first start, rotatable; `mcp_enabled` and `mcp_readonly` settings block the endpoint and block/hide write+delete tools |
+| 2026-12-17 | M9: MCP server uses the same `internal/ai.Registry`; calls run through `ai.Service.Invoke` (actor `mcp`) so every call is in `audit_log` with before/after snapshots and can be undone; blocked read-only calls are logged in `mcp_call_log` only |
+| 2026-12-17 | M9: MCP client supports `http` (Streamable HTTP, session header, JSON or SSE response) and `stdio` (newline-delimited JSON, env, cwd, 30 s timeout); tools are discovered into `mcp_server_tools` with `readOnlyHint` mapping to read vs write kind |
+| 2026-12-17 | M9: enabled tools of enabled client servers are registered in the shared registry as `mcp_<server>_<tool>` via `Registry.ReplaceModule("mcp", …)`; client writes need chat approval, reads run at once, client calls are logged in `mcp_call_log` (source `client`), external tools have no undo |
+| 2026-12-17 | M9: UI adds the MCP & Tools screen with Server (on/off, read-only, URL/token copy, rotate, client config snippets for `mcpServers` and OpenCode), Client (servers, test, discover, per-tool enable, edit/delete) and Call log tabs; `mcp:servers`, `mcp:calls` and `ai:tools` events refresh the UI |
+| 2026-12-17 | M10: `internal/analysis` (module `analysis`) reads the other modules' tables read-only for cross-module analysis; ranges: 7d, 30d, 90d, this month, this year, all time, custom; task flow is weekly (up to 52 weeks), money series are monthly (up to 12 months), habit heatmap shows up to the last 120 days |
+| 2026-12-17 | M10: reports (`reports` table, unique `kind + period_start`) store stats JSON, currency and an optional AI summary; regenerating updates the same row and keeps the old summary unless a new AI summary is written; AI summary uses `ai.Service.Complete` (default provider, no tools); a summary error keeps the saved report |
+| 2026-12-17 | M10: report scheduler runs every 30 s while Persona is running; settings `report_daily_enabled` (on), `report_daily_time` (21:00), `report_weekly_enabled` (on), `report_weekly_time` (18:00), `report_weekly_day` (sunday), `report_auto_ai` (off); a missed report is created on the next check after its time; each period gets one report |
+| 2026-12-17 | M10: Markdown export writes `exports/update-<kind>-<periodStart>.md` in the data folder; the Analysis screen shows KPI cards, task flow bars, monthly money bars, habit heatmap, project progress, business totals, skill bars and a time donut using plain CSS/SVG (no chart library); the Updates screen has Generate now, Schedule and the report timeline with Markdown export |
+| 2026-12-17 | M11: `internal/backup` (module `backup`) writes `persona-backup-YYYYMMDD-HHmmss.zip` with `manifest.json` (app version, schema version = applied migration count, created time, row counts per module, attachment count, SHA-256 of `persona.db`), a `VACUUM INTO` snapshot `persona.db`, `attachments/` and non-secret `settings.json` (keys containing token/secret/password/api_key/etc. are excluded); zip is saved through the `Target` (BackupTarget) interface; the folder target writes through a temp file and rename |
+| 2026-12-17 | M11: settings `backup_folder`, `backup_schedule` (off/on_start/daily/weekly), `backup_time` (10:00), `backup_weekday` (sunday), `backup_retention` (10, 1..100), `backup_last_at`; scheduler checks every 60 s; on_start backs up when the last backup is missing or older than 24 h; daily/weekly back up once per day/week after the set local time; retention deletes only older `persona-backup-` zips, never safety backups or other files |
+| 2026-12-17 | M11: restore validates zip paths (no zip-slip), manifest, database SHA-256 and schema version (newer schema refused before any change), makes a `persona-safety-YYYYMMDD-HHmmss.zip` first (configured folder, else `<dataDir>/backups`), then swaps the DB (atomic copy + WAL/SHM clear + reopen on the same Store), runs module migrations, replaces attachments and settings; restore of a backup with no folder setting uses the restored settings; the UI reloads after restore |
+| 2026-12-17 | M11: folder picker uses the native Wails v3 OpenFile dialog (directories only for the backup folder, `*.zip` filter for restore) and stores the absolute path; notes Markdown export reuses `notes.Service.ExportAllMarkdown()` (zip in `<dataDir>/exports/`); Backup screen has folder card, schedule card, notes export card, backup list with Restore, restore-from-file, manifest confirmation dialog with data-replaced warning, and backup contents summary |
+| 2026-12-17 | M12: Settings screen replaces the last placeholder: General (`profile_name`, `timezone`, `week_start`, `currency`), Appearance, Local server, Data folder info, keyboard shortcuts table and About; `AppService.SetSetting` validates `week_start` (monday/sunday), `currency` (3-letter code, uppercased) and `mcp_port` (1024–65535) |
+| 2026-12-17 | M12: global `/` shortcut opens the command palette when focus is not in a field; `Ctrl+K`, `Ctrl+J`, `Esc`, arrows and Enter stay; shortcuts listed in Settings and `docs/USAGE.md` |
+| 2026-12-17 | M12: `internal/server` health and shutdown tests added; `Taskfile.yml` `test` runs plain + `sqlite_fts5` Go tests and `svelte-check` + frontend build |
+| 2026-12-17 | M12: Windows portable `bin/persona.exe` built with syso resources and `production,sqlite_fts5`; NSIS `project.nsi` set to per-user install (`WAILS_INSTALL_SCOPE "user"`); `docs/RELEASE.md` covers Windows portable/NSIS and Linux deb/AppImage commands (those packages were not built on this Windows host) |
+| 2026-12-17 | M12: `README.md` and `docs/USAGE.md` written for v1 (features, build, data locations, every screen, AI, MCP, backup/restore, troubleshooting) |

@@ -1,0 +1,116 @@
+<script lang="ts">
+  import { ArrowUpRight, Sparkles } from "lucide-svelte";
+  import Drawer from "./Drawer.svelte";
+  import AiChatPanel from "./AiChatPanel.svelte";
+  import { app } from "../stores/app.svelte";
+  import { ai } from "../stores/ai.svelte";
+  import type { ScreenId } from "../nav";
+
+  type Quick = { label: string; prompt: string };
+
+  const quickActions: Record<ScreenId, Quick[]> = {
+    today: [
+      { label: "Plan my day", prompt: "Plan my day: look at my open tasks, today's habits, and today's schedule. List the top 3 things to do first." },
+      { label: "What is overdue?", prompt: "List my overdue tasks and any habits I have missed this week." },
+      { label: "Quick capture", prompt: "Add a task to my inbox called " },
+    ],
+    projects: [
+      { label: "Project status", prompt: "Summarize the status of my projects: what is active, what is due soon, and where the risks are." },
+      { label: "Next steps", prompt: "For my active projects, suggest the next concrete task for each and offer to create them." },
+    ],
+    todos: [
+      { label: "What should I do first?", prompt: "Look at my open tasks and suggest the 3 most important ones to do first, with a short reason for each." },
+      { label: "Triage inbox", prompt: "Review my inbox tasks: suggest a project, due date, or priority for each." },
+      { label: "Add a task", prompt: "Create a task called " },
+    ],
+    schedule: [
+      { label: "Today's agenda", prompt: "List today's events in time order, with a short note of how much free time I have." },
+      { label: "Plan a focus block", prompt: "Find a 90-minute free slot in the next two days and offer to schedule a focus block." },
+    ],
+    habits: [
+      { label: "Check in on habits", prompt: "Show my habits for today and tell me which ones are still missing." },
+      { label: "Streak review", prompt: "Summarize my habit streaks and weekly progress. What is slipping?" },
+    ],
+    skills: [
+      { label: "Practice plan", prompt: "Look at my skills and practice logs. Suggest a 30-minute practice session for each active skill and offer to log it." },
+      { label: "Skill progress", prompt: "Summarize my skill progress and which skill needs attention." },
+    ],
+    notes: [
+      { label: "Find a note", prompt: "Search my notes for " },
+      { label: "Capture a note", prompt: "Create a note titled " },
+      { label: "Summarize notes", prompt: "List my pinned notes and summarize the key ideas." },
+    ],
+    business: [
+      { label: "Money snapshot", prompt: "Give me a business snapshot: income, expenses, profit, unpaid invoices and open deals." },
+      { label: "Chase unpaid invoices", prompt: "List unpaid invoices with the client name and the amount due, and offer to draft a reminder note." },
+      { label: "Pipeline review", prompt: "Summarize my deal pipeline by stage and point out deals that need action." },
+      { label: "Log paid work", prompt: "Record an expense of " },
+    ],
+    updates: [{ label: "Weekly review", prompt: "Give me a weekly review across tasks, habits, skills and business." }],
+    ai: [
+      { label: "What can you do?", prompt: "What can you do for me across projects, tasks, habits, notes, skills, schedule and business?" },
+      { label: "Weekly review", prompt: "Give me a weekly review across tasks, habits, skills and business." },
+    ],
+    mcp: [{ label: "Explain MCP", prompt: "Explain what the Persona MCP server does and how I can connect an outside AI tool to it." }],
+    analysis: [{ label: "Trend check", prompt: "Look at my habits, tasks and business data and point out the most important trends." }],
+    backup: [{ label: "Backup tips", prompt: "What should I know about backing up my Persona data?" }],
+    settings: [{ label: "which model should I use?", prompt: "Help me pick a model and provider setup for this app." }],
+  };
+
+  const actions = $derived(
+    quickActions[app.screen] ?? [
+      { label: "Plan my day", prompt: "Plan my day using my open tasks, habits and today's schedule." },
+      { label: "Weekly review", prompt: "Give me a weekly review across tasks, habits, skills and business." },
+    ],
+  );
+
+  function run(prompt: string) {
+    if (prompt.endsWith(" ")) {
+      // Fill-style action: open the full composer with the start of a prompt.
+      ai.queuedPrompt = prompt;
+      return;
+    }
+    ai.queuedPrompt = prompt;
+  }
+
+  function openWorkspace() {
+    ai.tab = "chat";
+    app.aiDrawerOpen = false;
+    app.navigate("ai");
+  }
+</script>
+
+<Drawer
+  open={app.aiDrawerOpen}
+  title="Persona AI"
+  subtitle="Quick actions for this screen"
+  width="w-[480px]"
+  onclose={() => (app.aiDrawerOpen = false)}
+>
+  <div class="mb-3">
+    <div class="mb-1.5 flex items-center justify-between gap-2">
+      <span class="eyebrow inline-flex items-center gap-1.5"><Sparkles size={11} /> Quick actions · {app.screen}</span>
+      <button class="btn-ghost !h-6 !px-1.5 !text-[11px]" onclick={openWorkspace}>
+        Open workspace <ArrowUpRight size={12} />
+      </button>
+    </div>
+    <div class="flex flex-wrap gap-1.5">
+      {#each actions as a (a.label)}
+        <button
+          class="rounded-full border border-line bg-surface px-2.5 py-1 text-[11.5px] font-medium text-ink2 transition hover:border-accent/50 hover:bg-accentsoft hover:text-accent"
+          onclick={() => run(a.prompt)}
+        >
+          {a.label}
+        </button>
+      {/each}
+    </div>
+  </div>
+  <AiChatPanel
+    compact
+    onopenproviders={() => {
+      ai.tab = "providers";
+      app.aiDrawerOpen = false;
+      app.navigate("ai");
+    }}
+  />
+</Drawer>

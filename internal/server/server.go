@@ -16,6 +16,8 @@ type Options struct {
 	Port    int
 	Version string
 	Modules []string
+	// MCP handles the /mcp endpoint when set.
+	MCP http.Handler
 }
 
 // Server is Persona's local HTTP endpoint (health now; MCP later).
@@ -36,6 +38,9 @@ func New(opts Options) *Server {
 	s := &Server{opts: opts}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.handleHealth)
+	if opts.MCP != nil {
+		mux.Handle("/mcp", opts.MCP)
+	}
 	s.http = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	return s
 }
