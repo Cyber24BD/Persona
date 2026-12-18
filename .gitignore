@@ -34,9 +34,9 @@ id_dsa.*
 /.ssh/
 
 # Common credential files / folders
-secrets/
-.secrets/
-credentials.json
+/secrets/
+/.secrets/
+/credentials.json
 service-account*.json
 client_secret*.json
 
