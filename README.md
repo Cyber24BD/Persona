@@ -1,94 +1,303 @@
-# Persona
+<div align="center">
+  <img src="build/appicon.png" alt="Persona app icon" width="96" height="96" />
 
-Persona is an AI personal manager for one person. It is a local-first desktop app for Linux and Windows. Your data and AI keys stay on your machine. There are no accounts, no cloud backend and no telemetry.
+  <h1>Persona</h1>
 
-## What it does
+  <p><strong>Your work, habits, notes, money, calendar and AI — in one private desktop workspace.</strong></p>
 
-- **Today**: one dashboard for tasks due today, overdue tasks, habits, schedule, active projects and the latest report.
-- **Projects & Kanban**: projects with boards, editable columns, cards, drag and drop, keyboard moves and a list view.
-- **Todos**: one unified task list for project tasks and standalone todos, with views (Today, Upcoming, Inbox, All, Completed), priorities, repeat, reminders and tags.
-- **Habits**: check, count, duration, weekly and avoid habits, with check-ins, notes, moods, streaks, heatmap and reminders.
-- **Skills**: skills with progress logs, goals, resources and certificate attachments.
-- **Notes & Brainstorm**: Markdown notes in notebooks, live preview, autosave, FTS5 search, wiki links, backlinks, attachments, `.md` import/export and brainstorm idea boards with convert actions.
-- **Business**: clients, deals pipeline, products and services, invoices with payments, money entries and categories, time tracking and an overview.
-- **Schedule**: local calendar books, events with repeat rules and reminders, read-only ICS subscriptions, and Day/Week/Month/Agenda views.
-- **AI Chat**: OpenAI-compatible providers (with a KeyRoute preset), streaming chat, tool calls for every module, approval cards, auto-approve per chat, audit log and undo.
-- **MCP & Tools**: local MCP server on `127.0.0.1:11436/mcp` with a bearer token and read-only mode, plus an MCP client for `stdio` and `http` servers.
-- **Analysis & Updates**: cross-module analysis screen with charts and daily/weekly progress reports with an optional AI summary and Markdown export.
-- **Backup & Data**: one zip backup (database snapshot, attachments, manifest, non-secret settings), scheduled backups with retention, restore with checks and a safety backup, and a notes Markdown zip export.
-- **Settings**: profile name, timezone, week start, currency, theme, local server, data folder, keyboard shortcuts and app info.
+  <p>
+    <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-MIT-4f46e5.svg" alt="MIT License" /></a>
+    <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.26+-00ADD8?logo=go&logoColor=white" alt="Go 1.26+" /></a>
+    <a href="https://v3.wails.io/"><img src="https://img.shields.io/badge/Wails-v3-E34F26" alt="Wails v3" /></a>
+    <a href="frontend/package.json"><img src="https://img.shields.io/badge/Svelte-5-FF3E00?logo=svelte&logoColor=white" alt="Svelte 5" /></a>
+    <a href="#-quick-start"><img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0f7a7a" alt="Windows and Linux" /></a>
+    <img src="https://img.shields.io/badge/local--first-no%20telemetry-157f52" alt="Local-first, no telemetry" />
+  </p>
 
-## Local-first and security
+  <p>
+    <a href="#-why-persona"><strong>Why Persona?</strong></a> ·
+    <a href="#-quick-start"><strong>Quick start</strong></a> ·
+    <a href="#-features"><strong>Features</strong></a> ·
+    <a href="#-architecture"><strong>Architecture</strong></a> ·
+    <a href="#-contributing"><strong>Contributing</strong></a>
+  </p>
+</div>
 
-- All data is in one local SQLite database and a local attachments folder.
-- AI API keys and the MCP token are stored in the OS keychain. If the keychain is not available, Persona uses a local fallback file with mode 0600.
-- No secret keys, tokens or passwords enter backups, `settings.json`, logs or the database.
-- The local server binds only to `127.0.0.1`.
+---
 
-## Tech stack
+## 💡 Why Persona?
 
-Go 1.27, Wails v3, SQLite (`mattn/go-sqlite3`, CGO), Svelte 5, TypeScript, Vite 8, Tailwind CSS v4 and `lucide-svelte`.
+Persona is a **local-first AI personal manager for one person**. It runs as a native desktop app on Windows and Linux, keeps everything in one local SQLite database, and connects your projects, tasks, habits, notes, skills, business, and calendar through a single tool registry that both AI chat and MCP clients can use.
 
-## Requirements
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h3>🔒 Private by default</h3>
+      <p>No accounts, no cloud backend, no telemetry. Your data stays on your machine, and API keys live in your OS keychain.</p>
+    </td>
+    <td width="33%" valign="top">
+      <h3>🤖 AI that can act</h3>
+      <p>Bring any OpenAI-compatible provider. Chat with streaming responses, approvals, an audit log, and undo for every tool call.</p>
+    </td>
+    <td width="33%" valign="top">
+      <h3>🧩 One connected system</h3>
+      <p>Projects, todos, notes, habits, schedule, and business data share one modular backend and one local MCP server.</p>
+    </td>
+  </tr>
+</table>
 
-- Go 1.27 with CGO enabled
-- Wails v3 CLI: `go install github.com/wailsapp/wails/v3/cmd/wails3@latest` (add `~/go/bin` to `PATH`)
-- Node 22 or newer for the frontend
-- Windows: MinGW-w64 gcc (for example `C:\mingw64\bin`) on `PATH`
-- Linux: GTK 3 and WebKit2GTK 4.1 development packages (the build uses the `gtk3` tag)
-- Optional: NSIS (`makensis`) for the Windows installer; `nfpm` (through `wails3 tool package`) and `linuxdeploy` for Linux packages
+> [!NOTE]
+> Persona makes network requests only when you configure them: AI providers, your own MCP servers, and read-only ICS calendar subscriptions.
 
-## Build and run
+## 🖼️ Preview
+
+<p align="center">
+  <img src="docs/assets/preview-schedule.png" alt="Persona Schedule month view with category filters and birthdays" width="49%" />
+  <img src="docs/assets/preview-plan.png" alt="Persona category plan view grouped by event category" width="49%" />
+</p>
+
+<p align="center"><sub>Schedule month view and category plan view shown with sample data.</sub></p>
+
+## ✨ Features
+
+| Module | What you can do |
+|---|---|
+| **Today** | See tasks due today, overdue work, habits, schedule, active projects, and the latest report in one dashboard. |
+| **Projects & Kanban** | Organize projects with categories, tags, clients, collaborators, updates, rich article pages, boards, editable columns, drag-and-drop cards, and list views. |
+| **Todos** | Manage project tasks and standalone todos in Today, Upcoming, Inbox, All, and Completed views with priorities, repeats, reminders, and tags. |
+| **Habits** | Track check, count, duration, weekly, and avoid habits with streaks, heatmaps, notes, moods, and reminders. |
+| **Skills** | Log progress, set goals, collect resources, and attach certificates to the skills you are building. |
+| **Notes & Brainstorm** | Write Markdown notes in notebooks with live preview, autosave, FTS5 search, wiki links, backlinks, attachments, `.md` import/export, and idea boards. |
+| **Business** | Run clients, deals pipeline, products and services, invoices and payments, money entries, categories, and time tracking from one overview. |
+| **Schedule** | Plan with calendar books, categories, birthdays, repeating events, reminders, read-only ICS subscriptions, and Month/Week/Day/Agenda/Plan/Birthdays views. |
+| **AI Chat** | Chat with OpenAI-compatible providers (including a KeyRoute preset), stream replies, call tools across every module, approve writes, audit actions, and undo changes. |
+| **MCP & Tools** | Run a local MCP server at `127.0.0.1:11436/mcp` with bearer-token auth and read-only mode, and connect to external `stdio` or `http` MCP servers. |
+| **Analysis & Updates** | Explore cross-module charts and daily/weekly reports with optional AI summaries and Markdown export. |
+| **Backup & Data** | Create one zip backup with a database snapshot, attachments, manifest, and non-secret settings. Schedule backups, restore with validation, and export notes as Markdown. |
+| **Settings** | Configure profile, timezone, week start, currency, theme, local server, data folder, keyboard shortcuts, and app info. |
+
+<details>
+<summary><strong>Recent highlights</strong></summary>
+
+- **Projects** now include categories, tags, clients, collaborators, project updates, and a rich article editor with image uploads, image URLs, and video embeds.
+- **Schedule** now includes event categories, a dedicated Birthday category and yearly birthdays, upcoming birthday lists, category filters, and category-grouped planning views.
+- **Habits** uses a calmer daily check-in layout with clearer progress and multi-habit management.
+- **Whiteboards** support rich shapes, charts, and embeds.
+
+</details>
+
+## 🏗️ Architecture
+
+Persona is a **modular monolith**: one binary, one process, one local database. Each feature is a Go package that owns its tables and register tools once for both AI chat and MCP.
+
+```mermaid
+flowchart LR
+    UI["Svelte 5 UI"] <-->|"Wails bindings + events"| W["Wails services"]
+    W --> R["Module registry"]
+    R --> M["Projects · Todos · Habits · Skills<br/>Notes · Schedule · Business<br/>Analysis · Backup"]
+    R --> AI["AI engine + approvals"]
+    R --> MCP["MCP server + client"]
+    R --> S["Background scheduler"]
+    M --> DB[("SQLite + attachments")]
+    AI --> DB
+    MCP --> DB
+    S --> DB
+
+    AI -.->|"optional"| LLM["OpenAI-compatible API"]
+    MCP -.->|"optional"| EXT["External MCP servers"]
+    M -.->|"optional"| ICS["ICS calendar feeds"]
+```
+
+- **Go 1.26 + Wails v3** for the desktop shell and native webview.
+- **SQLite** (`mattn/go-sqlite3`, CGO) with migrations owned per module and FTS5 under the `sqlite_fts5` build tag.
+- **Svelte 5 + TypeScript + Vite 8 + Tailwind CSS v4** for the UI.
+- **OS keychain** (`zalando/go-keyring`) for AI keys and the MCP token, with a `0600` fallback file when needed.
+- **Local HTTP server** bound only to `127.0.0.1:11436`.
+
+## 🚀 Quick start
+
+### Requirements
+
+| Tool | Version / notes |
+|---|---|
+| **Go** | 1.26 or newer with CGO enabled |
+| **Wails v3 CLI** | `go install github.com/wailsapp/wails/v3/cmd/wails3@latest` — add `~/go/bin` (or `%USERPROFILE%\go\bin`) to `PATH` |
+| **Node.js** | 22 or newer for the Svelte/Vite frontend |
+| **Windows** | MinGW-w64 gcc, for example `C:\mingw64\bin`, on `PATH` |
+| **Linux** | GTK 3 and WebKit2GTK 4.1 development packages (`gtk3` build tag) |
+| **Optional packaging** | NSIS for the Windows installer; `nfpm` and `linuxdeploy` for Linux packages |
+
+### Clone and run
 
 ```bash
-# Generate Wails bindings (after Go service changes)
-wails3 generate bindings -clean=true -ts -i
+git clone https://github.com/Cyber24BD/Persona.git
+cd Persona
 
-# Frontend checks and build
 cd frontend
 npm install
+cd ..
+
+# Run in development mode with hot reload
+wails3 dev -config ./build/config.yml
+```
+
+> [!TIP]
+> Run `wails3 generate bindings -clean=true -ts -i` whenever you change Go service methods or models that the frontend calls.
+
+<details>
+<summary><strong>Windows build notes</strong></summary>
+
+Make sure MinGW and CGO are available:
+
+```powershell
+$env:CC = "C:\mingw64\bin\gcc.exe"
+$env:PATH = "C:\mingw64\bin;C:\Users\$env:USERNAME\go\bin;" + $env:PATH
+$env:CGO_ENABLED = "1"
+```
+
+Generate the Windows icon/version resource with `wails3 generate syso`, then build with `-tags production,sqlite_fts5` and `-ldflags="-w -s -H windowsgui"`.
+
+</details>
+
+<details>
+<summary><strong>Linux build notes</strong></summary>
+
+Install GTK 3 and WebKit2GTK 4.1 development packages, then build with `-tags gtk3,production,sqlite_fts5`. The `wails3 task linux:package` workflow produces a binary, `.deb` package, and AppImage on a Linux host.
+
+</details>
+
+## 📦 Build, test, and package
+
+```bash
+# Frontend type check and production build
+cd frontend
 npm run check
 npm run build
 cd ..
 
-# Tests
-go test ./internal/...
-go test -tags sqlite_fts5 ./internal/...
-go vet ./internal/... .
+# Go tests (plain and with FTS5)
+go test -count=1 ./internal/...
+go test -tags sqlite_fts5 -count=1 ./internal/...
 
-# Run in development mode (hot reload)
-wails3 dev -config ./build/config.yml
+# Vet
+go vet ./internal/... .
 
 # Production build for the host OS
 wails3 build
-# or: go build -tags "production,sqlite_fts5" -trimpath -buildvcs=false -o bin/persona .
+# Or directly:
+go build -tags production,sqlite_fts5 -trimpath -buildvcs=false -o bin/persona .
 ```
 
-Windows builds use `-tags production,sqlite_fts5 -ldflags="-w -s -H windowsgui"` and the generated `wails_windows_amd64.syso` for the icon and version info. Linux builds use `-tags gtk3,production,sqlite_fts5`.
+| Command | Purpose |
+|---|---|
+| `task test` | Runs both Go test suites and frontend checks |
+| `task dev` | Starts Wails development mode |
+| `task build` | Builds the app for the host OS |
+| `wails3 task windows:package` | Builds the Windows installer (needs `makensis`) |
+| `wails3 task linux:package` | Builds the Linux binary, `.deb`, and AppImage |
 
-If `task` is installed, `task test` runs the Go tests (plain and `sqlite_fts5`) and the frontend checks.
+**Packaging outputs**
 
-## Packaging
-
-- **Windows portable**: `bin/persona.exe` (single file, assets embedded).
-- **Windows installer**: `wails3 task windows:package` (needs `makensis` on `PATH`).
-- **Linux**: `wails3 task linux:package` builds the binary, a `.deb` package and an AppImage.
+- **Windows portable**: `bin/persona.exe` — single file with embedded assets.
+- **Windows installer**: NSIS package via `wails3 task windows:package`.
+- **Linux**: `.deb` and AppImage via `wails3 task linux:package`.
 
 See [docs/RELEASE.md](docs/RELEASE.md) for the full release checklist.
 
-## Data locations
+## 🗂️ Data locations
 
-- Windows: `%APPDATA%\Persona`
-- Linux: `$XDG_DATA_HOME/persona` or `~/.local/share/persona`
-- Override: set `PERSONA_DATA_DIR` to any folder
+| Platform | Default data folder |
+|---|---|
+| **Windows** | `%APPDATA%\Persona` |
+| **Linux** | `$XDG_DATA_HOME/persona` or `~/.local/share/persona` |
+| **Custom** | Set `PERSONA_DATA_DIR` to any folder |
 
-Inside the data folder: `persona.db` (SQLite), `attachments/`, `exports/`, `logs/`, and `secrets.fallback` when the OS keychain is not available.
+Inside the data folder you will find `persona.db` (SQLite), `attachments/`, `exports/`, `logs/`, and `secrets.fallback` when the OS keychain is unavailable.
 
-## Documentation
+## 🔐 Local-first and security
 
-- [docs/USAGE.md](docs/USAGE.md): how to use each screen, AI, MCP, backup and restore
-- [docs/PLAN.md](docs/PLAN.md): product plan and scope
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): technical design
-- [docs/DESIGN.md](docs/DESIGN.md): UI design language
-- [docs/RELEASE.md](docs/RELEASE.md): release checklist
-- [docs/PROGRESS.md](docs/PROGRESS.md): milestone status and decisions
+- All app data lives in one local SQLite database and a local attachments folder.
+- AI API keys and the MCP token are stored in the OS keychain; the fallback file uses mode `0600`.
+- Secrets never enter backups, `settings.json`, logs, or the database.
+- The local server binds only to `127.0.0.1`.
+- No accounts, cloud backend, or telemetry.
+
+Found a security issue? Please follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
+
+## 📚 Documentation
+
+| Document | What it covers |
+|---|---|
+| [docs/USAGE.md](docs/USAGE.md) | How to use every screen, AI chat, MCP, backup, and restore |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Technical design, module system, and data flow |
+| [docs/DESIGN.md](docs/DESIGN.md) | UI design language and tokens |
+| [docs/PLAN.md](docs/PLAN.md) | Product plan and scope |
+| [docs/PROGRESS.md](docs/PROGRESS.md) | Milestones and decisions |
+| [docs/RELEASE.md](docs/RELEASE.md) | Release checklist |
+
+## 🧭 Project structure
+
+```text
+.
+├── appservice_*.go        # Thin Wails service adapters
+├── main.go                # Wails app shell, embeds frontend/dist
+├── internal/
+│   ├── app/               # Runtime, paths, config, module wiring
+│   ├── ai/                # Provider client, chat engine, approvals, audit
+│   ├── mcp/               # Local MCP server + stdio/http client
+│   ├── modules/           # One Go package per feature module
+│   ├── store/             # SQLite open, migrations, helpers
+│   ├── secrets/           # OS keychain + fallback
+│   ├── scheduler/         # Reminders, backups, reports, ICS refresh
+│   └── server/            # Local HTTP server (127.0.0.1:11436)
+├── frontend/src/
+│   ├── lib/components/    # Shared UI components
+│   ├── lib/screens/       # Feature screens
+│   ├── lib/               # Helpers, stores, API bindings
+│   └── app.css            # Theme tokens and component classes
+├── build/                 # Icons, Windows NSIS, Linux nfpm/AppImage
+└── docs/                  # Usage, architecture, design, release docs
+```
+
+## 🗺️ Roadmap
+
+- [x] Local-first desktop shell with SQLite and module registry
+- [x] Projects, Kanban, Todos, Habits, Notes, Skills, Schedule, Business
+- [x] AI chat with tool calls, approvals, audit log, and undo
+- [x] Local MCP server and external MCP client
+- [x] Analysis, reports, backup/restore, and Markdown exports
+- [x] Rich project article editor and category-based schedule planning
+- [ ] Windows NSIS installer build on a host with `makensis`
+- [ ] Linux `.deb` + AppImage build on a GTK3/WebKit2GTK host
+- [ ] Android companion app
+
+Have an idea? [Open a feature request](https://github.com/Cyber24BD/Persona/issues/new/choose).
+
+## 🤝 Contributing
+
+Contributions are welcome — bug fixes, new modules, UI polish, documentation, and testing help.
+
+1. Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, coding conventions, and the PR checklist.
+2. Follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+3. Check open [issues](https://github.com/Cyber24BD/Persona/issues) or start a discussion before large changes.
+4. Run the full check suite before opening a pull request:
+
+```bash
+go test -count=1 ./internal/...
+go test -tags sqlite_fts5 -count=1 ./internal/...
+cd frontend && npm run check && npm run build
+```
+
+Please do not report security vulnerabilities in public issues — see [SECURITY.md](SECURITY.md).
+
+## 📄 License
+
+Persona is open source under the [MIT License](LICENSE.md).
+
+<p align="center">
+  <a href="https://github.com/Cyber24BD/Persona/graphs/contributors">
+    <img src="https://contrib.rocks/image?repo=Cyber24BD/Persona" alt="Contributors" />
+  </a>
+</p>
+
+<p align="center"><sub>Built with Go, Wails, Svelte, and a local-first mindset.</sub></p>

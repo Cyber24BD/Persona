@@ -1,0 +1,62 @@
+name: Feature request
+description: Suggest an improvement or a new capability for Persona
+title: "feat: "
+labels: ["enhancement", "needs triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or opportunity
+      description: What problem are you trying to solve? Why does the current app fall short?
+      placeholder: I want to plan recurring family events and birthdays without...
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Describe the behavior or UI you have in mind. Mockups are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Any workarounds or other approaches you considered.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of Persona is most relevant?
+      options:
+        - Today
+        - Projects & Kanban
+        - Todos
+        - Habits
+        - Skills
+        - Notes & Brainstorm
+        - Schedule / Calendar
+        - Business
+        - AI Chat
+        - MCP & Tools
+        - Analysis & Updates
+        - Backup & Data
+        - Settings / UI / Packaging
+        - Docs / Developer experience
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Screenshots, examples, related issues, or platform details.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and this has not been requested yet.
+          required: true
+        - label: I am willing to help implement or test this idea.
+          required: false
