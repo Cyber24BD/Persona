@@ -38,6 +38,14 @@ func shape(id int64, x, y, w, h float64, color, title, body string) templateNode
 	return templateNode{TempID: id, Kind: "shape", Shape: "round", X: x, Y: y, W: w, H: h, Color: color, Title: title, Body: body, Z: 2}
 }
 
+func shapeAs(id int64, shape string, x, y, w, h float64, color, title, body string) templateNode {
+	return templateNode{TempID: id, Kind: "shape", Shape: shape, X: x, Y: y, W: w, H: h, Color: color, Title: title, Body: body, Z: 2}
+}
+
+func chart(id int64, chartType string, x, y, w, h float64, color, title, body string) templateNode {
+	return templateNode{TempID: id, Kind: "chart", Shape: chartType, X: x, Y: y, W: w, H: h, Color: color, Title: title, Body: body, Z: 2}
+}
+
 func frame(id int64, x, y, w, h float64, color, title string) templateNode {
 	return templateNode{TempID: id, Kind: "frame", Shape: "rect", X: x, Y: y, W: w, H: h, Color: color, Title: title, Z: 0}
 }
@@ -198,6 +206,44 @@ var templateDefs = []templateDef{
 		},
 		Edges: []templateEdge{
 			arrow(2, 3, "serves"), arrow(2, 4, "delivers"), arrow(2, 5, "measures"), arrow(2, 6, "funds"),
+		},
+	},
+	{
+		Info: TemplateInfo{
+			ID: "flowchart", Name: "Process flowchart", Category: "Process",
+			Description: "Terminators, process steps and a decision diamond for mapping how work flows.",
+			Background:  "grid", Accent: "#2856b8",
+		},
+		Nodes: []templateNode{
+			frame(1, 40, 40, 1120, 760, "#eff6ff", "Process flow"),
+			shapeAs(2, "terminator", 470, 100, 260, 72, "#d1fae5", "Start", "Request submitted"),
+			shapeAs(3, "process", 430, 224, 340, 92, "#dbeafe", "Review request", "Check details and impact"),
+			shapeAs(4, "diamond", 430, 372, 340, 170, "#fef3c7", "Approved?", "Decision point"),
+			shapeAs(5, "process", 120, 620, 310, 96, "#ffe0cc", "Revise & resubmit", "Fix the feedback"),
+			shapeAs(6, "process", 710, 620, 310, 96, "#e6dcff", "Schedule work", "Assign owner and date"),
+			shapeAs(7, "document", 440, 610, 320, 104, "#ecfccb", "Record outcome", "Update the team"),
+		},
+		Edges: []templateEdge{
+			arrow(2, 3, "submit"), arrow(3, 4, ""), arrow(4, 5, "no"), arrow(4, 6, "yes"),
+			{From: 5, To: 3, Label: "resubmit", Color: "#b45309", Style: "dashed", ArrowEnd: true},
+			arrow(6, 7, "log"),
+		},
+	},
+	{
+		Info: TemplateInfo{
+			ID: "kpi-dashboard", Name: "KPI dashboard", Category: "Analytics",
+			Description: "Bar, donut, line and progress charts arranged as a one-page metrics canvas.",
+			Background:  "dots", Accent: "#4f46e5",
+		},
+		Nodes: []templateNode{
+			frame(1, 40, 40, 1200, 800, "#f1f5f9", "KPI dashboard"),
+			chart(2, "bar", 90, 120, 420, 290, "#4f46e5", "Quarterly revenue", "Q1 | 42\nQ2 | 58\nQ3 | 66\nQ4 | 84"),
+			chart(3, "donut", 550, 120, 360, 290, "#0f7a7a", "Revenue mix", "Enterprise | 46\nMid-market | 32\nSMB | 22"),
+			chart(4, "line", 90, 450, 420, 280, "#2856b8", "Pipeline trend", "Jan | 24\nFeb | 38\nMar | 32\nApr | 51\nMay | 67\nJun | 78"),
+			chart(5, "progress", 550, 450, 360, 280, "#157f52", "Initiative progress", "Research | 85\nDesign | 60\nBuild | 40\nLaunch | 15"),
+			sticky(6, 955, 130, 230, 190, "#fff3bf", "Headline", "Add the single number everyone should remember"),
+			sticky(7, 955, 360, 230, 190, "#ffe0cc", "Watch this", "What could change the trend next quarter?"),
+			sticky(8, 955, 590, 230, 150, "#e6dcff", "Next review", "Set a date to revisit these charts"),
 		},
 	},
 }

@@ -28,8 +28,21 @@ const (
 )
 
 var validBackgrounds = map[string]bool{"dots": true, "grid": true, "plain": true}
-var validNodeKinds = map[string]bool{"sticky": true, "text": true, "shape": true, "frame": true, "card": true}
-var validShapes = map[string]bool{"round": true, "rect": true, "pill": true, "ellipse": true, "diamond": true, "hexagon": true}
+var validNodeKinds = map[string]bool{
+	"sticky": true, "text": true, "shape": true, "frame": true, "card": true, "chart": true, "embed": true,
+}
+var validShapes = map[string]bool{
+	"round": true, "rect": true, "pill": true, "ellipse": true, "circle": true, "diamond": true, "hexagon": true,
+	"triangle": true, "parallelogram": true, "trapezoid": true, "process": true, "terminator": true, "delay": true,
+	"document": true, "cylinder": true, "cloud": true, "callout": true, "note": true,
+	"arrow_right": true, "arrow_left": true, "arrow_up": true, "arrow_down": true, "arrow_double": true,
+	"chevron_right": true, "chevron_left": true, "chevron_up": true, "chevron_down": true,
+	"star5": true, "burst": true, "shield": true, "heart": true, "lightning": true,
+}
+var validChartTypes = map[string]bool{
+	"bar": true, "hbar": true, "line": true, "area": true, "pie": true, "donut": true, "progress": true, "funnel": true,
+}
+var validEmbedTypes = map[string]bool{"image": true, "iframe": true}
 var validEdgeStyles = map[string]bool{"solid": true, "dashed": true, "dotted": true}
 var validLinkModules = map[string]bool{
 	"projects": true, "todos": true, "habits": true, "skills": true, "notes": true, "schedule": true,
@@ -569,7 +582,9 @@ func defaultNodeColor(kind string) string {
 		return "#dbeafe"
 	case "frame":
 		return "#e0e7ff"
-	case "card":
+	case "chart":
+		return "#4f46e5"
+	case "card", "embed":
 		return "#ffffff"
 	}
 	return "#ffffff"
@@ -585,10 +600,19 @@ func defaultNodeSize(kind string) (float64, float64) {
 		return 220, 140
 	case "frame":
 		return 720, 480
+	case "chart":
+		return 380, 264
+	case "embed":
+		return 420, 280
 	case "card":
 		return 300, 130
 	}
 	return 220, 160
+}
+
+func validEmbedURL(raw string) bool {
+	u := strings.ToLower(strings.TrimSpace(raw))
+	return u == "" || strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://")
 }
 
 func normalizeNodeInput(in NodeInput) (NodeInput, error) {
@@ -597,19 +621,34 @@ func normalizeNodeInput(in NodeInput) (NodeInput, error) {
 		in.Kind = "sticky"
 	}
 	if !validNodeKinds[in.Kind] {
-		return in, errors.New("node kind must be sticky, text, shape, frame or card")
+		return in, errors.New("node kind must be sticky, text, shape, frame, card, chart or embed")
 	}
 	in.Shape = strings.ToLower(strings.TrimSpace(in.Shape))
-	if in.Kind == "shape" {
+	switch in.Kind {
+	case "shape":
 		if in.Shape == "" {
 			in.Shape = "round"
 		}
 		if !validShapes[in.Shape] {
-			return in, errors.New("shape must be round, rect, pill, ellipse, diamond or hexagon")
+			return in, errors.New("shape is not supported")
 		}
-	} else if in.Kind == "frame" {
+	case "chart":
+		if in.Shape == "" {
+			in.Shape = "bar"
+		}
+		if !validChartTypes[in.Shape] {
+			return in, errors.New("chart type must be bar, hbar, line, area, pie, donut, progress or funnel")
+		}
+	case "embed":
+		if in.Shape == "" {
+			in.Shape = "image"
+		}
+		if !validEmbedTypes[in.Shape] {
+			return in, errors.New("embed type must be image or iframe")
+		}
+	case "frame":
 		in.Shape = "rect"
-	} else {
+	default:
 		in.Shape = ""
 	}
 	in.X = clamp(in.X, -maxCoord, maxCoord)
@@ -637,6 +676,9 @@ func normalizeNodeInput(in NodeInput) (NodeInput, error) {
 	}
 	in.Title = cleanLine(in.Title, maxNodeTitleLen)
 	in.Body = truncateRunes(strings.TrimSpace(in.Body), maxNodeBodyLen)
+	if in.Kind == "embed" && !validEmbedURL(in.Body) {
+		return in, errors.New("embed URL must start with http:// or https://")
+	}
 
 	in.LinkedModule = strings.ToLower(strings.TrimSpace(in.LinkedModule))
 	in.LinkedLabel = cleanLine(in.LinkedLabel, maxLinkLabelLen)

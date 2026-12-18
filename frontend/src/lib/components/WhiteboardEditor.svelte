@@ -11,23 +11,32 @@
   } from "../../../bindings/persona/internal/modules/whiteboards/models";
   import WhiteboardEntityPicker from "./WhiteboardEntityPicker.svelte";
   import WhiteboardTemplateGallery from "./WhiteboardTemplateGallery.svelte";
+  import WhiteboardShape from "./WhiteboardShape.svelte";
+  import WhiteboardChart from "./WhiteboardChart.svelte";
+  import WhiteboardEmbed from "./WhiteboardEmbed.svelte";
   import { app } from "../stores/app.svelte";
   import { toasts } from "../toast.svelte";
   import { errorMessage } from "../format";
   import type { IconComponent } from "../nav";
   import {
     arrowHead,
+    chartTypeLabel,
+    chartTypes,
     clampZoom,
     cloneEdge,
     cloneNode,
     connectorColors,
+    defaultChartBody,
     defaultNodeColor,
     defaultNodeSize,
     edgeGeometry,
+    embedTypeLabel,
+    embedTypes,
     moduleInfo,
     nodeKindLabel,
-    nodeShapes,
+    nodeShapeGroups,
     paletteForKind,
+    shapeContentStyle,
     snapValue,
     toEdgeInput,
     toNodeInput,
@@ -70,6 +79,8 @@
     NotebookPen,
     CalendarDays,
     Briefcase,
+    ChartColumn,
+    Image as ImageIcon,
   } from "lucide-svelte";
 
   let {
@@ -82,7 +93,7 @@
     onchanged?: () => void;
   } = $props();
 
-  type Tool = "select" | "hand" | "sticky" | "text" | "shape" | "frame" | "connect";
+  type Tool = "select" | "hand" | "sticky" | "text" | "shape" | "frame" | "chart" | "embed" | "connect";
   type PickerState = { mode: "add" } | { mode: "link"; nodeId: number };
 
   interface Snapshot {
@@ -134,6 +145,10 @@
   let loadError = $state("");
 
   let tool = $state<Tool>("select");
+  let shapeToolShape = $state("round");
+  let chartToolType = $state("bar");
+  let embedToolType = $state("image");
+  let interactiveEmbedId = $state<number | null>(null);
   let selectedNodeIds = $state<number[]>([]);
   let selectedEdgeId = $state<number | null>(null);
   let editingNodeId = $state<number | null>(null);
@@ -715,6 +730,18 @@
     const before = inspectorSnap;
     inspectorSnap = null;
     if (!before) return;
+    if (n.kind === "embed") {
+      n.body = n.body.trim();
+      if (n.body && !/^https?:\/\//i.test(n.body)) {
+        const old = before.nodes.find((x) => x.id === n.id);
+        if (old) {
+          n.title = old.title;
+          n.body = old.body;
+        }
+        toasts.error("Embed URL must start with http:// or https://");
+        return;
+      }
+    }
     if (encodeSnapshot(snapshot()) !== encodeSnapshot(before)) {
       pushPast(before);
       clearNodeTimer(n.id);
@@ -1007,22 +1034,37 @@
 
   // --- Creation + connectors ---
 
-  async function createNodeAt(kind: "sticky" | "text" | "shape" | "frame", wx: number, wy: number, keepTool: boolean) {
+  async function createNodeAt(
+    kind: "sticky" | "text" | "shape" | "frame" | "chart" | "embed",
+    wx: number,
+    wy: number,
+    keepTool: boolean,
+  ) {
     const { w, h } = defaultNodeSize(kind);
     const x = kind === "frame" ? snapValue(wx) : snapValue(wx - w / 2);
     const y = kind === "frame" ? snapValue(wy) : snapValue(wy - h / 2);
+    const shape =
+      kind === "shape"
+        ? shapeToolShape
+        : kind === "frame"
+          ? "rect"
+          : kind === "chart"
+            ? chartToolType
+            : kind === "embed"
+              ? embedToolType
+              : "";
     const input: NodeInput = {
       id: 0,
       boardId,
       kind,
-      shape: kind === "shape" ? "round" : kind === "frame" ? "rect" : "",
+      shape,
       x,
       y,
       w,
       h,
       color: defaultNodeColor(kind),
       title: "",
-      body: "",
+      body: kind === "chart" ? defaultChartBody(chartToolType) : "",
       linkedModule: "",
       linkedId: 0,
       linkedLabel: "",
@@ -1036,8 +1078,11 @@
     nodes = [...nodes, cloneNode(created)];
     selectedNodeIds = [created.id];
     selectedEdgeId = null;
+    interactiveEmbedId = null;
     if (keepTool) {
       tool = kind;
+    } else if (kind === "embed") {
+      tool = "select";
     } else {
       tool = "select";
       void startEditing(created.id, "title");
@@ -1169,6 +1214,7 @@
 
   function onCanvasPointerDown(e: PointerEvent) {
     if (e.button === 2) return;
+    if (interactiveEmbedId != null) interactiveEmbedId = null;
     if (editingNodeId != null) void finishEditing();
     if (e.button === 1 || tool === "hand" || spaceDown) {
       e.preventDefault();
@@ -1186,7 +1232,7 @@
       connectFrom = null;
       return;
     }
-    if (tool === "sticky" || tool === "text" || tool === "shape" || tool === "frame") {
+    if (tool === "sticky" || tool === "text" || tool === "shape" || tool === "frame" || tool === "chart" || tool === "embed") {
       const w = clientToWorld(e.clientX, e.clientY);
       void createNodeAt(tool, w.x, w.y, e.shiftKey);
     }
@@ -1428,6 +1474,10 @@
       return;
     }
     if (e.key === "Escape") {
+      if (interactiveEmbedId != null) {
+        interactiveEmbedId = null;
+        return;
+      }
       if (connectFrom != null) {
         connectFrom = null;
         return;
@@ -1449,6 +1499,8 @@
       else if (k === "t") tool = "text";
       else if (k === "s") tool = "shape";
       else if (k === "f") tool = "frame";
+      else if (k === "b") tool = "chart";
+      else if (k === "i") tool = "embed";
       else if (k === "c") {
         tool = "connect";
         connectFrom = null;
@@ -1464,6 +1516,7 @@
     if (editingNodeId != null) void finishEditing();
     tool = next;
     connectFrom = null;
+    if (next !== "embed") interactiveEmbedId = null;
   }
 
   function moduleIcon(module: string): IconComponent {
@@ -1490,7 +1543,9 @@
     { id: "hand", label: "Pan", hint: "Pan the canvas (H or hold Space)", icon: Hand },
     { id: "sticky", label: "Sticky", hint: "Sticky note (N)", icon: StickyNote },
     { id: "text", label: "Text", hint: "Text block (T)", icon: Type },
-    { id: "shape", label: "Shape", hint: "Shape (S)", icon: Shapes },
+    { id: "shape", label: "Shape", hint: "Shapes & arrows (S)", icon: Shapes },
+    { id: "chart", label: "Chart", hint: "Charts & data blocks (B)", icon: ChartColumn },
+    { id: "embed", label: "Embed", hint: "Image or website embed (I)", icon: ImageIcon },
     { id: "frame", label: "Frame", hint: "Frame (F)", icon: Frame },
     { id: "connect", label: "Connector", hint: "Connect two blocks (C)", icon: Spline },
   ];
@@ -1511,31 +1566,6 @@
     "#6d3fc0",
     "#64748b",
   ];
-
-  function shapeStyle(n: Node): string {
-    if (n.kind !== "shape") return "";
-    switch (n.shape) {
-      case "ellipse":
-        return "border-radius: 9999px;";
-      case "pill":
-        return "border-radius: 999px;";
-      case "rect":
-        return "border-radius: 4px;";
-      case "diamond":
-        return "border-radius: 4px; clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);";
-      case "hexagon":
-        return "border-radius: 4px; clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);";
-      default:
-        return "border-radius: 16px;";
-    }
-  }
-
-  function shapePad(n: Node): string {
-    if (n.shape === "diamond") return "px-[20%] py-[15%]";
-    if (n.shape === "hexagon") return "px-[17%]";
-    if (n.shape === "ellipse") return "px-[16%]";
-    return "px-4";
-  }
 
   function setBoardBackground(bg: string) {
     if (!detail) return;
@@ -1701,7 +1731,11 @@
                 ondblclick={(e) => {
                   e.stopPropagation();
                   if (n.kind === "card" && n.linkedModule) openLinked(n);
-                  else void startEditing(n.id, "title");
+                  else if (n.kind === "chart") void startEditing(n.id, "title");
+                  else if (n.kind === "embed") {
+                    selectedNodeIds = [n.id];
+                    selectedEdgeId = null;
+                  } else void startEditing(n.id, "title");
                 }}
               >
                 {#if n.kind === "frame" && isEditing}
@@ -1813,11 +1847,15 @@
                     </div>
                   {/if}
                 {:else if n.kind === "shape"}
-                  {#if isEditing}
-                    <div class="flex h-full w-full items-center justify-center" style="background:{n.color}; {shapeStyle(n)}">
+                  <div class="relative h-full w-full">
+                    <div class="pointer-events-none absolute inset-0">
+                      <WhiteboardShape shape={n.shape} color={n.color} />
+                    </div>
+                    {#if isEditing}
                       <div
                         data-node-editor
-                        class="flex h-full w-full flex-col items-center justify-center gap-1 text-center {shapePad(n)}"
+                        class="absolute flex flex-col items-center justify-center gap-1 text-center"
+                        style={shapeContentStyle(n.shape)}
                         onfocusout={onEditorFocusOut}
                       >
                         <input
@@ -1836,23 +1874,68 @@
                           oninput={(e) => (n.body = e.currentTarget.value)}
                         ></textarea>
                       </div>
-                    </div>
-                  {:else}
-                    <div
-                      class="flex h-full w-full flex-col items-center justify-center overflow-hidden border border-black/[0.04] text-center {shapePad(n)}"
-                      style="background:{n.color}; {shapeStyle(n)}"
-                    >
-                      {#if n.title}
-                        <div class="whitespace-pre-wrap break-words text-[14px] font-semibold leading-snug text-[#1f2937]">{n.title}</div>
-                      {/if}
-                      {#if n.body}
-                        <div class="mt-1 whitespace-pre-wrap break-words text-[11.5px] leading-snug text-[#374151]/80">{n.body}</div>
-                      {/if}
-                      {#if !n.title && !n.body}
-                        <div class="text-[12px] text-[#1f2937]/35">Double-click…</div>
-                      {/if}
-                    </div>
-                  {/if}
+                    {:else}
+                      <div class="pointer-events-none absolute flex flex-col items-center justify-center overflow-hidden text-center" style={shapeContentStyle(n.shape)}>
+                        {#if n.title}
+                          <div class="whitespace-pre-wrap break-words text-[14px] font-semibold leading-snug text-[#1f2937]">{n.title}</div>
+                        {/if}
+                        {#if n.body}
+                          <div class="mt-1 whitespace-pre-wrap break-words text-[11.5px] leading-snug text-[#374151]/80">{n.body}</div>
+                        {/if}
+                        {#if !n.title && !n.body}
+                          <div class="text-[12px] text-[#1f2937]/35">Double-click…</div>
+                        {/if}
+                      </div>
+                    {/if}
+                  </div>
+                {:else if n.kind === "chart"}
+                  <div class="wb-node-shadow flex h-full w-full flex-col overflow-hidden rounded-[14px] border border-black/[0.07] bg-white">
+                    {#if isEditing}
+                      <div data-node-editor class="flex h-full w-full flex-col gap-1.5 p-3" onfocusout={onEditorFocusOut}>
+                        <input
+                          data-edit-field="title"
+                          class="wb-inline-input text-[13px] font-semibold"
+                          value={n.title}
+                          placeholder="Chart title"
+                          oninput={(e) => (n.title = e.currentTarget.value)}
+                        />
+                        <textarea
+                          data-edit-field="body"
+                          class="wb-inline-input min-h-0 flex-1 resize-none font-mono text-[11px] leading-relaxed"
+                          spellcheck="false"
+                          value={n.body}
+                          placeholder={"One item per line:\nQ1 | 42\nQ2 | 58"}
+                          oninput={(e) => (n.body = e.currentTarget.value)}
+                        ></textarea>
+                        <div class="text-[9.5px] leading-snug text-[#64748b]">Format: <span class="font-mono">Label | Value</span> · optional third column is a hex color</div>
+                      </div>
+                    {:else}
+                      <div class="flex items-center justify-between gap-2 px-3 pb-1 pt-2.5">
+                        <div class="truncate text-[12.5px] font-semibold text-[#1f2937]">{n.title || "Chart"}</div>
+                        <span
+                          class="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em]"
+                          style="background:{withAlpha(n.color, 0.12)}; color:{n.color};"
+                        >
+                          <ChartColumn size={10} /> {chartTypeLabel(n.shape)}
+                        </span>
+                      </div>
+                      <div class="relative min-h-0 flex-1 px-2 pb-2">
+                        <WhiteboardChart node={n} />
+                      </div>
+                    {/if}
+                  </div>
+                {:else if n.kind === "embed"}
+                  <div class="wb-node-shadow relative h-full w-full overflow-hidden rounded-[14px] border border-black/[0.08] bg-white">
+                    <WhiteboardEmbed
+                      node={n}
+                      interactive={interactiveEmbedId === n.id}
+                      oninteract={() => {
+                        selectedNodeIds = [n.id];
+                        selectedEdgeId = null;
+                        interactiveEmbedId = interactiveEmbedId === n.id ? null : n.id;
+                      }}
+                    />
+                  </div>
                 {:else if n.kind === "card"}
                   {#if isEditing}
                     <div
@@ -2049,6 +2132,109 @@
           </button>
         </div>
 
+        {#if tool === "shape"}
+          <div class="absolute left-[64px] top-4 z-20 w-[286px] rounded-xl border border-black/10 bg-white/95 p-3 text-[#334155] shadow-lg backdrop-blur">
+            <div class="mb-2 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-[12px] font-semibold text-[#1f2937]">Shape library</div>
+                <div class="text-[10.5px] text-[#64748b]">Pick a shape, then click the canvas</div>
+              </div>
+              <Shapes size={15} style="color:{detail.accent}" />
+            </div>
+            <div class="max-h-[min(68vh,500px)] space-y-3 overflow-y-auto pr-1">
+              {#each nodeShapeGroups as group (group.label)}
+                <div>
+                  <div class="mb-1.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#94a3b8]">{group.label}</div>
+                  <div class="grid grid-cols-4 gap-1.5">
+                    {#each group.shapes as sh (sh.value)}
+                      {@const active = shapeToolShape === sh.value}
+                      <button
+                        type="button"
+                        class="flex flex-col items-center gap-1 rounded-lg border px-1 py-1.5 transition {active
+                          ? 'border-accent/55 bg-accentsoft'
+                          : 'border-black/[0.07] bg-[#faf9f6] hover:border-black/20 hover:bg-white'}"
+                        title={sh.label}
+                        aria-label={sh.label}
+                        aria-pressed={active}
+                        onclick={() => (shapeToolShape = sh.value)}
+                      >
+                        <span class="relative block h-7 w-full">
+                          <WhiteboardShape
+                            shape={sh.value}
+                            color={active ? withAlpha(detail.accent, 0.22) : "#eef2f7"}
+                            stroke={active ? detail.accent : "rgba(71,85,105,0.42)"}
+                            strokeWidth={1.6}
+                          />
+                        </span>
+                        <span class="w-full truncate text-center text-[9.5px] font-medium {active ? 'text-accent' : 'text-[#64748b]'}">{sh.label}</span>
+                      </button>
+                    {/each}
+                  </div>
+                </div>
+              {/each}
+            </div>
+            <div class="mt-2 border-t border-black/[0.06] pt-2 text-[10px] leading-snug text-[#64748b]">
+              Hold <span class="kbd">Shift</span> while placing to keep the shape tool active.
+            </div>
+          </div>
+        {:else if tool === "chart"}
+          <div class="absolute left-[64px] top-4 z-20 w-[236px] rounded-xl border border-black/10 bg-white/95 p-3 text-[#334155] shadow-lg backdrop-blur">
+            <div class="mb-2 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-[12px] font-semibold text-[#1f2937]">Chart type</div>
+                <div class="text-[10.5px] text-[#64748b]">Pick a chart, then click the canvas</div>
+              </div>
+              <ChartColumn size={15} style="color:{detail.accent}" />
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              {#each chartTypes as ct (ct.value)}
+                {@const active = chartToolType === ct.value}
+                <button
+                  type="button"
+                  class="rounded-lg border px-2 py-2 text-left text-[11px] font-medium transition {active
+                    ? 'border-accent/55 bg-accentsoft text-accent'
+                    : 'border-black/[0.07] bg-[#faf9f6] text-[#475569] hover:border-black/20 hover:bg-white'}"
+                  aria-pressed={active}
+                  onclick={() => (chartToolType = ct.value)}
+                >
+                  {ct.label}
+                </button>
+              {/each}
+            </div>
+            <div class="mt-2 border-t border-black/[0.06] pt-2 text-[10px] leading-snug text-[#64748b]">
+              Each chart block stores editable data lines as <span class="font-mono">Label | Value</span>.
+            </div>
+          </div>
+        {:else if tool === "embed"}
+          <div class="absolute left-[64px] top-4 z-20 w-[236px] rounded-xl border border-black/10 bg-white/95 p-3 text-[#334155] shadow-lg backdrop-blur">
+            <div class="mb-2 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-[12px] font-semibold text-[#1f2937]">Embed type</div>
+                <div class="text-[10.5px] text-[#64748b]">Pick a type, then click the canvas</div>
+              </div>
+              <ImageIcon size={15} style="color:{detail.accent}" />
+            </div>
+            <div class="grid grid-cols-1 gap-1.5">
+              {#each embedTypes as et (et.value)}
+                {@const active = embedToolType === et.value}
+                <button
+                  type="button"
+                  class="rounded-lg border px-2.5 py-2 text-left text-[11.5px] font-medium transition {active
+                    ? 'border-accent/55 bg-accentsoft text-accent'
+                    : 'border-black/[0.07] bg-[#faf9f6] text-[#475569] hover:border-black/20 hover:bg-white'}"
+                  aria-pressed={active}
+                  onclick={() => (embedToolType = et.value)}
+                >
+                  {et.label}
+                </button>
+              {/each}
+            </div>
+            <div class="mt-2 border-t border-black/[0.06] pt-2 text-[10px] leading-snug text-[#64748b]">
+              Use a direct image or website URL (http/https). You can paste it in the inspector after placing.
+            </div>
+          </div>
+        {/if}
+
         {#if tool === "connect"}
           <div class="pointer-events-none absolute left-1/2 top-4 z-20 hidden -translate-x-1/2 items-center gap-2 rounded-full border border-black/10 bg-white/95 px-3.5 py-1.5 text-[12px] font-medium text-[#334155] shadow-lg backdrop-blur sm:flex">
             <Spline size={14} style="color:{detail.accent}" />
@@ -2093,8 +2279,8 @@
                 <line x1={me.x1} y1={me.y1} x2={me.x2} y2={me.y2} stroke="#94a3b8" stroke-width="1" vector-effect="non-scaling-stroke" />
               {/each}
               {#each nodes as n (n.id)}
-                {#if n.kind === "card"}
-                  <rect x={n.x} y={n.y} width={n.w} height={n.h} rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" vector-effect="non-scaling-stroke" />
+                {#if n.kind === "card" || n.kind === "chart" || n.kind === "embed"}
+                  <rect x={n.x} y={n.y} width={n.w} height={n.h} rx="12" fill="#ffffff" stroke={n.kind === "chart" ? n.color : "#cbd5e1"} stroke-width="1" stroke-opacity={n.kind === "chart" ? 0.55 : 1} vector-effect="non-scaling-stroke" />
                 {:else if n.kind === "text"}
                   <rect x={n.x} y={n.y} width={Math.max(24, n.w * 0.7)} height={Math.max(10, n.h * 0.35)} rx="3" fill={n.color} opacity="0.7" />
                 {:else if n.kind === "frame"}
@@ -2152,7 +2338,13 @@
                 <div class="min-w-0">
                   <div class="text-[13px] font-semibold text-ink">{nodeKindLabel(n.kind)}</div>
                   <div class="mt-0.5 truncate text-[11px] text-muted">
-                    {n.linkedModule ? `${moduleInfo(n.linkedModule).label} card` : "Block on this board"}
+                    {n.linkedModule
+                      ? `${moduleInfo(n.linkedModule).label} card`
+                      : n.kind === "chart"
+                        ? chartTypeLabel(n.shape)
+                        : n.kind === "embed"
+                          ? embedTypeLabel(n.shape)
+                          : "Block on this board"}
                   </div>
                 </div>
                 <div class="flex shrink-0 items-center gap-1">
@@ -2211,14 +2403,33 @@
               {/if}
 
               {#if n.kind !== "card" || !n.linkedModule}
+                {@const embedIsIframe = n.kind === "embed" && n.shape === "iframe"}
                 <div>
                   <label class="label" for="wb-insp-title">
-                    {n.kind === "shape" ? "Label" : n.kind === "frame" ? "Frame name" : n.kind === "card" ? "Card title" : "Title"}
+                    {n.kind === "shape"
+                      ? "Label"
+                      : n.kind === "frame"
+                        ? "Frame name"
+                        : n.kind === "card"
+                          ? "Card title"
+                          : n.kind === "chart"
+                            ? "Chart title"
+                            : n.kind === "embed"
+                              ? "Caption (optional)"
+                              : "Title"}
                   </label>
                   <input
                     id="wb-insp-title"
                     class="input !py-2 !text-[13px]"
-                    placeholder={n.kind === "frame" ? "Frame name" : n.kind === "shape" ? "Label" : "Add a title…"}
+                    placeholder={n.kind === "frame"
+                      ? "Frame name"
+                      : n.kind === "shape"
+                        ? "Label"
+                        : n.kind === "chart"
+                          ? "Chart title"
+                          : n.kind === "embed"
+                            ? "Image or page caption"
+                            : "Add a title…"}
                     value={n.title}
                     onfocus={() => beginInspectorEdit()}
                     oninput={(e) => {
@@ -2227,48 +2438,142 @@
                     onblur={() => finishNodeTextEdit(n)}
                   />
                 </div>
-              {/if}
 
-              <div>
-                <label class="label" for="wb-insp-body">
-                  {n.kind === "card" ? "Notes" : n.kind === "frame" ? "Frame note" : "Details"}
-                </label>
-                <textarea
-                  id="wb-insp-body"
-                  class="input min-h-[84px] resize-y !py-2 !text-[12.5px] leading-relaxed"
-                  rows="3"
-                  placeholder={n.kind === "card" ? "Add context to this card…" : "Add details…"}
-                  value={n.body}
-                  onfocus={() => beginInspectorEdit()}
-                  oninput={(e) => {
-                    n.body = e.currentTarget.value;
-                  }}
-                  onblur={() => finishNodeTextEdit(n)}
-                ></textarea>
-              </div>
+                <div>
+                  <label class="label" for="wb-insp-body">
+                    {n.kind === "card"
+                      ? "Notes"
+                      : n.kind === "frame"
+                        ? "Frame note"
+                        : n.kind === "chart"
+                          ? "Chart data"
+                          : n.kind === "embed"
+                            ? embedIsIframe
+                              ? "Website URL"
+                              : "Image URL"
+                            : "Details"}
+                  </label>
+                  <textarea
+                    id="wb-insp-body"
+                    class="input resize-y !py-2 !text-[12.5px] leading-relaxed {n.kind === 'chart' ? 'min-h-[116px] font-mono !text-[11.5px]' : 'min-h-[84px]'}"
+                    rows={n.kind === "chart" ? 6 : 3}
+                    spellcheck={n.kind === "chart" || n.kind === "embed" ? false : undefined}
+                    placeholder={n.kind === "card"
+                      ? "Add context to this card…"
+                      : n.kind === "chart"
+                        ? "One item per line:\nQ1 | 42\nQ2 | 58"
+                        : n.kind === "embed"
+                          ? embedIsIframe
+                            ? "https://example.com"
+                            : "https://example.com/image.png"
+                          : "Add details…"}
+                    value={n.body}
+                    onfocus={() => beginInspectorEdit()}
+                    oninput={(e) => {
+                      n.body = e.currentTarget.value;
+                    }}
+                    onblur={() => finishNodeTextEdit(n)}
+                  ></textarea>
+                  {#if n.kind === "chart"}
+                    <p class="mt-1.5 text-[10.5px] leading-snug text-muted">
+                      Format: <span class="font-mono">Label | Value</span>, with an optional third hex color column. Use % signs for progress charts.
+                    </p>
+                  {:else if n.kind === "embed"}
+                    <p class="mt-1.5 text-[10.5px] leading-snug text-muted">
+                      Use a direct <span class="font-mono">http(s)://</span> URL. Some websites block iframe embedding; unlock the embed on the canvas to interact with it.
+                    </p>
+                  {/if}
+                </div>
+              {/if}
 
               {#if n.kind === "shape"}
                 <div>
                   <span class="label">Shape</span>
-                  <div class="grid grid-cols-3 gap-1.5">
-                    {#each nodeShapes as sh (sh.value)}
+                  <div class="max-h-[270px] space-y-3 overflow-y-auto rounded-[10px] border border-line bg-surface2/25 p-2 pr-1.5">
+                    {#each nodeShapeGroups as group (group.label)}
+                      <div>
+                        <div class="mb-1.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-muted">{group.label}</div>
+                        <div class="grid grid-cols-4 gap-1.5">
+                          {#each group.shapes as sh (sh.value)}
+                            {@const active = n.shape === sh.value}
+                            <button
+                              type="button"
+                              class="flex flex-col items-center gap-1 rounded-lg border px-1 py-1.5 transition
+                                {active
+                                  ? 'border-accent/55 bg-accentsoft text-accent'
+                                  : 'border-line bg-surface text-muted hover:border-linestrong hover:text-ink'}"
+                              title={sh.label}
+                              aria-label={sh.label}
+                              aria-pressed={active}
+                              onclick={() => commitNodePatch(n, { shape: sh.value })}
+                            >
+                              <span class="relative block h-6 w-full">
+                                <WhiteboardShape
+                                  shape={sh.value}
+                                  color={active ? withAlpha(n.color, 0.95) : n.color}
+                                  stroke={active ? detail.accent : "rgba(71,85,105,0.38)"}
+                                  strokeWidth={1.5}
+                                />
+                              </span>
+                              <span class="w-full truncate text-center text-[9px] font-medium leading-tight">{sh.label}</span>
+                            </button>
+                          {/each}
+                        </div>
+                      </div>
+                    {/each}
+                  </div>
+                </div>
+              {:else if n.kind === "chart"}
+                <div>
+                  <span class="label">Chart type</span>
+                  <div class="grid grid-cols-2 gap-1.5">
+                    {#each chartTypes as ct (ct.value)}
                       <button
                         type="button"
-                        class="rounded-lg border px-2 py-1.5 text-[11.5px] font-medium transition
-                          {n.shape === sh.value
+                        class="rounded-lg border px-2 py-1.5 text-left text-[11.5px] font-medium transition
+                          {n.shape === ct.value
                             ? 'border-accent/50 bg-accentsoft text-accent'
                             : 'border-line bg-surface text-muted hover:border-linestrong hover:text-ink'}"
-                        aria-pressed={n.shape === sh.value}
-                        onclick={() => commitNodePatch(n, { shape: sh.value })}
+                        aria-pressed={n.shape === ct.value}
+                        onclick={() => commitNodePatch(n, { shape: ct.value })}
                       >
-                        {sh.label}
+                        {ct.label}
                       </button>
                     {/each}
                   </div>
                 </div>
+              {:else if n.kind === "embed"}
+                <div>
+                  <span class="label">Embed type</span>
+                  <div class="grid grid-cols-2 gap-1.5">
+                    {#each embedTypes as et (et.value)}
+                      <button
+                        type="button"
+                        class="rounded-lg border px-2 py-1.5 text-left text-[11.5px] font-medium transition
+                          {n.shape === et.value
+                            ? 'border-accent/50 bg-accentsoft text-accent'
+                            : 'border-line bg-surface text-muted hover:border-linestrong hover:text-ink'}"
+                        aria-pressed={n.shape === et.value}
+                        onclick={() => commitNodePatch(n, { shape: et.value })}
+                      >
+                        {et.label}
+                      </button>
+                    {/each}
+                  </div>
+                  {#if /^https?:\/\//i.test(n.body.trim())}
+                    <a
+                      class="btn-secondary btn-sm mt-2 inline-flex"
+                      href={n.body.trim()}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <ExternalLink size={13} /> Open URL
+                    </a>
+                  {/if}
+                </div>
               {/if}
 
-              {#if n.kind !== "card"}
+              {#if n.kind !== "card" && n.kind !== "embed"}
                 {@const pal = paletteForKind(n.kind)}
                 <div>
                   <span class="label">{n.kind === "text" ? "Text color" : "Color"}</span>
@@ -2367,8 +2672,10 @@
               </div>
 
               <p class="text-[11.5px] leading-relaxed text-muted">
-                {#if n.kind === "sticky" || n.kind === "text" || n.kind === "shape"}
+                {#if n.kind === "sticky" || n.kind === "text" || n.kind === "shape" || n.kind === "chart"}
                   Double-click the block on the canvas to edit it in place. Hold Shift while placing to keep the active tool.
+                {:else if n.kind === "embed"}
+                  Drag the embed to move or resize it. Use the lock button on an iframe to interact with the page, then lock it again to keep editing the board.
                 {:else if n.kind === "frame"}
                   Drag the frame to move every block inside it together. Frame blocks stay behind other blocks.
                 {:else}

@@ -340,3 +340,130 @@ func TestApplyTemplateAndValidation(t *testing.T) {
 		t.Fatal("restore with dangling edge expected to fail")
 	}
 }
+
+func TestRichShapesChartsAndEmbeds(t *testing.T) {
+	e := newEnv(t)
+	svc := e.svc
+	board, err := svc.CreateWhiteboard(whiteboards.WhiteboardInput{Title: "Power board", Template: "kpi-dashboard"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if board.NodeCount == 0 {
+		t.Fatal("kpi-dashboard template should seed nodes")
+	}
+	flow, err := svc.CreateWhiteboard(whiteboards.WhiteboardInput{Title: "Flow", Template: "flowchart"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if flow.NodeCount == 0 || flow.EdgeCount == 0 {
+		t.Fatalf("flowchart template should seed nodes and edges: nodes=%d edges=%d", flow.NodeCount, flow.EdgeCount)
+	}
+	foundTemplates := map[string]bool{}
+	for _, tpl := range svc.ListWhiteboardTemplates() {
+		foundTemplates[tpl.ID] = true
+	}
+	if !foundTemplates["flowchart"] || !foundTemplates["kpi-dashboard"] {
+		t.Fatalf("new templates missing: %+v", foundTemplates)
+	}
+
+	arrow, err := svc.CreateNode(whiteboards.NodeInput{
+		BoardID: board.ID, Kind: "shape", Shape: "arrow_right", X: 10, Y: 10, Title: "Next",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if arrow.Shape != "arrow_right" {
+		t.Fatalf("arrow shape not preserved: %+v", arrow)
+	}
+	cyl, err := svc.CreateNode(whiteboards.NodeInput{
+		BoardID: board.ID, Kind: "shape", Shape: "cylinder", X: 40, Y: 40, Color: "#d1fae5",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cyl.Shape != "cylinder" {
+		t.Fatalf("cylinder shape not preserved: %+v", cyl)
+	}
+
+	chart, err := svc.CreateNode(whiteboards.NodeInput{
+		BoardID: board.ID, Kind: "chart", Shape: "pie", X: 100, Y: 100,
+		Title: "Mix", Body: "Core | 45\nGrowth | 30\nOther | 25",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if chart.Shape != "pie" || chart.Color != "#4f46e5" || chart.W != 380 || chart.H != 264 {
+		t.Fatalf("chart defaults not applied: %+v", chart)
+	}
+	if _, err := svc.CreateNode(whiteboards.NodeInput{BoardID: board.ID, Kind: "chart", Shape: "radar"}); err == nil {
+		t.Fatal("expected unsupported chart type to fail")
+	}
+	if _, err := svc.UpdateNode(whiteboards.NodeInput{
+		ID: chart.ID, Kind: "chart", Shape: "donut", Body: "A | 70\nB | 30", Color: "#0f7a7a",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	updatedChart, err := svc.GetWhiteboard(board.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundChart := false
+	for _, n := range updatedChart.Nodes {
+		if n.ID == chart.ID && n.Shape == "donut" && n.Color == "#0f7a7a" {
+			foundChart = true
+		}
+	}
+	if !foundChart {
+		t.Fatal("chart update was not persisted")
+	}
+
+	img, err := svc.CreateNode(whiteboards.NodeInput{
+		BoardID: board.ID, Kind: "embed", Shape: "image", Body: "https://example.com/photo.png", Title: "Photo",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if img.Shape != "image" || img.Body != "https://example.com/photo.png" {
+		t.Fatalf("image embed not persisted: %+v", img)
+	}
+	iframe, err := svc.CreateNode(whiteboards.NodeInput{
+		BoardID: board.ID, Kind: "embed", Shape: "iframe", Body: "https://example.com/", Title: "Site",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if iframe.Shape != "iframe" {
+		t.Fatalf("iframe embed not persisted: %+v", iframe)
+	}
+	if _, err := svc.CreateNode(whiteboards.NodeInput{BoardID: board.ID, Kind: "embed", Shape: "iframe", Body: "javascript:alert(1)"}); err == nil {
+		t.Fatal("expected unsafe embed URL to fail")
+	}
+	if _, err := svc.UpdateNode(whiteboards.NodeInput{ID: img.ID, Kind: "embed", Shape: "image", Body: "data:text/html,bad", Title: "Photo"}); err == nil {
+		t.Fatal("expected unsafe embed update to fail")
+	}
+	if _, err := svc.CreateNode(whiteboards.NodeInput{BoardID: board.ID, Kind: "embed", Shape: "video", Body: "https://example.com/"}); err == nil {
+		t.Fatal("expected unsupported embed type to fail")
+	}
+
+	snapshot, err := svc.GetWhiteboard(board.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.UpdateNode(whiteboards.NodeInput{ID: arrow.ID, Kind: "shape", Shape: "rect", Title: "Changed"}); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := svc.RestoreWhiteboard(board.ID, snapshot.Nodes, snapshot.Edges)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restoredArrow, found := whiteboards.Node{}, false
+	for _, n := range restored.Nodes {
+		if n.ID == arrow.ID {
+			restoredArrow = n
+			found = true
+		}
+	}
+	if !found || restoredArrow.Shape != "arrow_right" || restoredArrow.Title != "Next" {
+		t.Fatalf("restore did not preserve rich shape: %+v", restoredArrow)
+	}
+}

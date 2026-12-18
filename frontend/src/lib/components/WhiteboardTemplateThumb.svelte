@@ -84,6 +84,37 @@
     <rect x="106" y="56" width="34" height="21" rx="4" fill="#ffe0cc" />
     <rect x="69" y="44" width="22" height="3" rx="1.5" fill="#1f2937" fill-opacity="0.35" />
     <rect x="72" y="50" width="16" height="2.5" rx="1.25" fill="#1f2937" fill-opacity="0.22" />
+  {:else if id === "flowchart"}
+    <rect x="8" y="8" width="144" height="80" rx="6" fill="#eff6ff" stroke="#b9cff1" />
+    <rect x="58" y="13" width="44" height="14" rx="7" fill="#d1fae5" stroke="#7cc4a0" stroke-width="0.8" />
+    <rect x="52" y="33" width="56" height="14" rx="3" fill="#dbeafe" stroke="#93b4ea" stroke-width="0.8" />
+    <polygon points="80,51 101,64 80,77 59,64" fill="#fef3c7" stroke="#d6b56b" stroke-width="0.8" />
+    <rect x="18" y="58" width="32" height="14" rx="3" fill="#ffe0cc" stroke="#dfb08f" stroke-width="0.8" />
+    <rect x="112" y="58" width="30" height="14" rx="3" fill="#e6dcff" stroke="#b7a5ea" stroke-width="0.8" />
+    <path d="M80 27v6M80 47v4M76 70l-26 2M84 70l28-2" stroke={accent} stroke-width="1.2" fill="none" />
+    <path d="M77 44l3 3 3-3M48 70l3 3-3 3M114 70l-3 3 3 3" fill="none" stroke={accent} stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" />
+  {:else if id === "kpi-dashboard"}
+    <rect x="6" y="8" width="148" height="80" rx="6" fill="#f1f5f9" stroke="#cbd5e1" />
+    <rect x="14" y="15" width="62" height="30" rx="4" fill="#ffffff" stroke="#e2e8f0" />
+    {#each [[22, 35, 6], [33, 29, 6], [44, 24, 6], [55, 19, 6]] as [x, y, w]}
+      <rect x={x} y="33" width={w} height={7} rx="1.5" fill={accent} fill-opacity="0.8" />
+      <rect x={x} y={y} width={w} height="8" rx="1.5" fill={accent} />
+    {/each}
+    <rect x="84" y="15" width="62" height="30" rx="4" fill="#ffffff" stroke="#e2e8f0" />
+    <circle cx="102" cy="30" r="9" fill="none" stroke={accent} stroke-width="4" stroke-dasharray="34 22" />
+    <rect x="117" y="22" width="24" height="3" rx="1.5" fill="#1f2937" fill-opacity="0.3" />
+    <rect x="117" y="29" width="18" height="2.5" rx="1.25" fill="#1f2937" fill-opacity="0.18" />
+    <rect x="117" y="35" width="21" height="2.5" rx="1.25" fill="#1f2937" fill-opacity="0.18" />
+    <rect x="14" y="51" width="62" height="30" rx="4" fill="#ffffff" stroke="#e2e8f0" />
+    <path d="M20 72 L32 64 L43 68 L55 58 L68 61" fill="none" stroke={accent} stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    <rect x="84" y="51" width="62" height="30" rx="4" fill="#ffffff" stroke="#e2e8f0" />
+    {#each [[90, 60], [94, 44], [98, 30], [102, 48]] as [x, w]}
+      <rect x={x} y="66" width="4" height="10" rx="1.5" fill="#e2e8f0" />
+      <rect x={x} y={76 - w * 0.22} width="4" height={w * 0.22} rx="1.5" fill="#0f7a7a" fill-opacity="0.75" />
+    {/each}
+    <rect x="112" y="58" width="27" height="3" rx="1.5" fill="#1f2937" fill-opacity="0.25" />
+    <rect x="112" y="65" width="20" height="2.5" rx="1.25" fill="#1f2937" fill-opacity="0.16" />
+    <rect x="112" y="71" width="23" height="2.5" rx="1.25" fill="#1f2937" fill-opacity="0.16" />
   {:else}
     <rect x="28" y="24" width="44" height="30" rx="5" fill={accent} fill-opacity="0.18" />
     <rect x="86" y="42" width="46" height="30" rx="5" fill={accent} fill-opacity="0.1" />

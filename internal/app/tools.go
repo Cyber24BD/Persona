@@ -605,7 +605,7 @@ func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *not
 				return wb.GetWhiteboard(id)
 			})
 		addCreate(reg, "whiteboards_create", "whiteboards",
-			"Create a planning whiteboard. Optional template: blank, mindmap, business-model, project-roadmap, skill-roadmap, retrospective, swot, weekly-plan, strategy-page.",
+			"Create a planning whiteboard. Optional template: blank, mindmap, business-model, project-roadmap, skill-roadmap, retrospective, swot, weekly-plan, strategy-page, flowchart, kpi-dashboard.",
 			s(map[string]string{"title": tString, "description": tString, "background": tString, "accent": tString, "pinned": tBool, "template": tString}, "title"),
 			wb.CreateWhiteboard, func(after json.RawMessage) error {
 				id := idFrom(after)
@@ -625,7 +625,7 @@ func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *not
 			s(map[string]string{"id": tInteger, "title": tString, "description": tString, "background": tString, "accent": tString, "pinned": tBool}, "id"),
 			wb.UpdateWhiteboard, getBoard)
 		addCreate(reg, "whiteboards_add_node", "whiteboards",
-			"Add a node to a whiteboard. kind: sticky, text, shape, frame or card. Link it with linkedModule + linkedId (projects, todos, skills, notes, habits, schedule, business_client, business_deal, business_invoice, business_product).",
+			"Add a node to a whiteboard. kind: sticky, text, shape, frame, card, chart or embed. Shape kinds include round, rect, pill, ellipse, diamond, hexagon, triangle, parallelogram, document, cylinder, cloud, arrow_right, arrow_double, chevron_right, star5 and more. Chart types: bar, hbar, line, area, pie, donut, progress, funnel; body holds lines of 'Label | Value'. Embed types: image or iframe; body holds an http(s) URL. Link with linkedModule + linkedId (projects, todos, skills, notes, habits, schedule, business_client, business_deal, business_invoice, business_product).",
 			s(map[string]string{
 				"boardId": tInteger, "kind": tString, "shape": tString, "x": tNumber, "y": tNumber, "w": tNumber, "h": tNumber,
 				"color": tString, "title": tString, "body": tString, "linkedModule": tString, "linkedId": tInteger,
