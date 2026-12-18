@@ -1,0 +1,159 @@
+name: Desktop Packages
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows portable + NSIS installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Wails CLI
+        shell: pwsh
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+          "$(go env GOPATH)\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Install NSIS and MinGW
+        shell: pwsh
+        run: |
+          choco install nsis mingw -y --no-progress
+
+      - name: Build frontend and Windows packages
+        shell: pwsh
+        run: |
+          $gcc = Get-ChildItem 'C:\ProgramData\mingw64\bin\gcc.exe', 'C:\ProgramData\chocolatey\lib\mingw\tools\install\mingw64\bin\gcc.exe', 'C:\msys64\mingw64\bin\gcc.exe', 'C:\mingw64\bin\gcc.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $gcc) { throw 'MinGW gcc not found' }
+          $env:PATH = "$(Split-Path $gcc);$(go env GOPATH)\bin;$env:PATH"
+          $env:CC = $gcc.FullName
+          $env:CGO_ENABLED = '1'
+          gcc --version
+          cd frontend
+          npm ci
+          npm run build
+          cd ..
+          wails3 task windows:package
+          $files = @('bin\persona.exe', 'bin\persona-amd64-installer.exe')
+          foreach ($f in $files) {
+            if (-not (Test-Path $f)) { throw "Missing build output: $f" }
+          }
+          Get-FileHash bin\persona.exe, bin\persona-amd64-installer.exe -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $($_.Path | Split-Path -Leaf)" } |
+            Set-Content -Encoding ascii bin\SHA256SUMS-windows.txt
+          Get-Content bin\SHA256SUMS-windows.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: persona-windows-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            bin/persona.exe
+            bin/persona-amd64-installer.exe
+            bin/SHA256SUMS-windows.txt
+
+  linux:
+    name: Linux binary + deb + AppImage
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Wails CLI and Linux build dependencies
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config \
+            libgtk-3-dev libwebkit2gtk-4.1-dev \
+            libfuse2 xvfb file binutils
+
+      - name: Build frontend and Linux packages
+        run: |
+          cd frontend
+          npm ci
+          npm run build
+          cd ..
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          wails3 task linux:package
+          ls -lh bin/
+          test -x bin/persona
+          test -f build/linux/persona.desktop
+          deb="$(ls bin/persona_*_amd64.deb | head -n1)"
+          test -f "$deb"
+          test -f bin/persona.AppImage
+          file bin/persona bin/persona.AppImage "$deb"
+          dpkg-deb --info "$deb"
+          dpkg-deb --contents "$deb"
+          ./bin/persona.AppImage --appimage-extract >/dev/null
+          test -x squashfs-root/AppRun
+          test -x squashfs-root/usr/bin/persona
+          rm -rf squashfs-root
+          sha256sum bin/persona bin/persona_*_amd64.deb bin/persona.AppImage > bin/SHA256SUMS-linux.txt
+          cat bin/SHA256SUMS-linux.txt
+
+      - name: Smoke test Linux binary local server
+        run: |
+          export PERSONA_DATA_DIR="$RUNNER_TEMP/persona-data"
+          mkdir -p "$PERSONA_DATA_DIR"
+          WEBKIT_DISABLE_COMPOSITING_MODE=1 xvfb-run -a ./bin/persona > "$RUNNER_TEMP/persona-linux.log" 2>&1 &
+          app_pid=$!
+          ok=0
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:11436/health > "$RUNNER_TEMP/health.json"; then
+              ok=1
+              break
+            fi
+            if ! kill -0 "$app_pid" 2>/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/health.json" 2>/dev/null || true
+          if [ "$ok" -ne 1 ]; then
+            echo "Linux app health check failed"
+            cat "$RUNNER_TEMP/persona-linux.log" || true
+            kill "$app_pid" 2>/dev/null || true
+            exit 1
+          fi
+          grep -q '"status":"ok"' "$RUNNER_TEMP/health.json" || grep -q '"status": "ok"' "$RUNNER_TEMP/health.json"
+          kill "$app_pid" 2>/dev/null || true
+          wait "$app_pid" 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: persona-linux-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            bin/persona
+            bin/persona_*_amd64.deb
+            bin/persona.AppImage
+            bin/SHA256SUMS-linux.txt
