@@ -48,7 +48,6 @@ jobs:
           gcc --version
           cd frontend
           npm ci
-          npm run build
           cd ..
           wails3 task windows:package
           $files = @('bin\persona.exe', 'bin\persona-amd64-installer.exe')
@@ -99,7 +98,6 @@ jobs:
         run: |
           cd frontend
           npm ci
-          npm run build
           cd ..
           export PATH="$(go env GOPATH)/bin:$PATH"
           export APPIMAGE_EXTRACT_AND_RUN=1
