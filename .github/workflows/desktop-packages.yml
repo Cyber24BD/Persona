@@ -36,16 +36,29 @@ jobs:
         shell: pwsh
         run: |
           choco install nsis mingw -y --no-progress
+          $nsis = Get-ChildItem 'C:\Program Files (x86)\NSIS\makensis.exe', 'C:\Program Files\NSIS\makensis.exe', 'C:\ProgramData\chocolatey\bin\makensis.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $nsis) {
+            $nsis = Get-ChildItem 'C:\ProgramData\chocolatey' -Filter makensis.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          }
+          if (-not $nsis) { throw 'makensis not found after installing NSIS' }
+          Split-Path $nsis.FullName | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          & $nsis.FullName /VERSION
 
       - name: Build frontend and Windows packages
         shell: pwsh
         run: |
           $gcc = Get-ChildItem 'C:\ProgramData\mingw64\bin\gcc.exe', 'C:\ProgramData\chocolatey\lib\mingw\tools\install\mingw64\bin\gcc.exe', 'C:\msys64\mingw64\bin\gcc.exe', 'C:\mingw64\bin\gcc.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $gcc) { throw 'MinGW gcc not found' }
-          $env:PATH = "$(Split-Path $gcc);$(go env GOPATH)\bin;$env:PATH"
+          $nsis = Get-ChildItem 'C:\Program Files (x86)\NSIS\makensis.exe', 'C:\Program Files\NSIS\makensis.exe', 'C:\ProgramData\chocolatey\bin\makensis.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $nsis) {
+            $nsis = Get-ChildItem 'C:\ProgramData\chocolatey' -Filter makensis.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          }
+          if (-not $nsis) { throw 'makensis not found' }
+          $env:PATH = "$(Split-Path $gcc);$(Split-Path $nsis.FullName);$(go env GOPATH)\bin;$env:PATH"
           $env:CC = $gcc.FullName
           $env:CGO_ENABLED = '1'
           gcc --version
+          & $nsis.FullName /VERSION
           cd frontend
           npm ci
           cd ..
@@ -105,17 +118,18 @@ jobs:
           ls -lh bin/
           test -x bin/persona
           test -f build/linux/persona.desktop
-          deb="$(ls bin/persona_*_amd64.deb | head -n1)"
+          deb="bin/persona.deb"
           test -f "$deb"
-          test -f bin/persona.AppImage
-          file bin/persona bin/persona.AppImage "$deb"
+          appimage="$(ls bin/persona-*.AppImage | head -n1)"
+          test -f "$appimage"
+          file bin/persona "$appimage" "$deb"
           dpkg-deb --info "$deb"
           dpkg-deb --contents "$deb"
-          ./bin/persona.AppImage --appimage-extract >/dev/null
+          "./$appimage" --appimage-extract >/dev/null
           test -x squashfs-root/AppRun
           test -x squashfs-root/usr/bin/persona
           rm -rf squashfs-root
-          sha256sum bin/persona bin/persona_*_amd64.deb bin/persona.AppImage > bin/SHA256SUMS-linux.txt
+          sha256sum bin/persona "$deb" "$appimage" > bin/SHA256SUMS-linux.txt
           cat bin/SHA256SUMS-linux.txt
 
       - name: Smoke test Linux binary local server
@@ -152,6 +166,6 @@ jobs:
           if-no-files-found: error
           path: |
             bin/persona
-            bin/persona_*_amd64.deb
-            bin/persona.AppImage
+            bin/persona.deb
+            bin/persona-*.AppImage
             bin/SHA256SUMS-linux.txt
