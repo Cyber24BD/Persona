@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import EmptyState from "../components/EmptyState.svelte";
+  import ProgressRing from "../components/ProgressRing.svelte";
   import ConfirmDialog from "../components/ConfirmDialog.svelte";
   import HabitFormModal from "../components/HabitFormModal.svelte";
   import HabitNoteModal from "../components/HabitNoteModal.svelte";
@@ -41,6 +42,12 @@
     MessageSquarePlus,
     ArrowUpRight,
     ListChecks,
+    CheckCircle2,
+    ChevronRight,
+    TrendingUp,
+    Trophy,
+    Undo2,
+    X,
   } from "lucide-svelte";
 
   let mode = $state<"today" | "manage">("today");
@@ -62,6 +69,33 @@
   const entries = $derived(board?.entries ?? []);
   const activeHabits = $derived(allHabits.filter((h) => !h.archivedAt));
   const archivedHabits = $derived(allHabits.filter((h) => h.archivedAt));
+
+  const doneCount = $derived(board?.doneCount ?? 0);
+  const totalCount = $derived(board?.total ?? entries.length);
+  const remainingCount = $derived(Math.max(0, totalCount - doneCount));
+  const completionPct = $derived(totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0);
+  const avgRate30 = $derived(
+    entries.length > 0 ? Math.round(entries.reduce((sum, e) => sum + e.stats.rate30, 0) / entries.length) : 0,
+  );
+  const todayWeekIndex = $derived((parseISODate(today).getDay() + 6) % 7);
+  const prettyDate = $derived.by(() => {
+    const d = parseISODate(today);
+    if (Number.isNaN(d.getTime())) return today;
+    return d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  });
+  const heroHeadline = $derived.by(() => {
+    if (remainingCount === 0) return totalCount === 1 ? "Today's check-in is complete" : "All check-ins complete";
+    return `${doneCount} of ${totalCount} check-ins complete`;
+  });
+  const heroSubline = $derived.by(() => {
+    if (remainingCount === 0) return "Everything on today's list is checked off. Keep the rhythm going.";
+    return `${remainingCount} ${remainingCount === 1 ? "habit" : "habits"} left to check in today.`;
+  });
+  const weekRangeLabel = $derived.by(() => {
+    const start = weekStartOf(today);
+    const end = addDays(start, 6);
+    return `${formatDay(start)} – ${formatDay(end)}`;
+  });
 
   onMount(() => {
     void load();
@@ -296,24 +330,24 @@
 {:else}
   <PageHeader eyebrow="Grow" title="Habits" subtitle="Daily check-ins, targets and streaks.">
     {#snippet actions()}
-      <div class="flex rounded-[7px] border border-line bg-surface p-0.5" role="group" aria-label="Habits view">
+      <div class="flex rounded-[9px] border border-line bg-surface2/60 p-0.5" role="group" aria-label="Habits view">
         <button
-          class="inline-flex h-8 items-center gap-1.5 rounded-[5px] px-3 text-xs font-medium transition {mode === 'today' ? 'bg-accentsoft text-accent' : 'text-muted hover:text-ink'}"
+          class="inline-flex h-8 items-center gap-1.5 rounded-[7px] px-3 text-xs font-semibold transition {mode === 'today' ? 'bg-surface text-accent shadow-card' : 'text-muted hover:text-ink'}"
           aria-pressed={mode === "today"}
           onclick={() => setMode("today")}
         >
           <ListChecks size={14} /> Today
         </button>
         <button
-          class="inline-flex h-8 items-center gap-1.5 rounded-[5px] px-3 text-xs font-medium transition {mode === 'manage' ? 'bg-accentsoft text-accent' : 'text-muted hover:text-ink'}"
+          class="inline-flex h-8 items-center gap-1.5 rounded-[7px] px-3 text-xs font-semibold transition {mode === 'manage' ? 'bg-surface text-accent shadow-card' : 'text-muted hover:text-ink'}"
           aria-pressed={mode === "manage"}
           onclick={() => setMode("manage")}
         >
           <Flame size={14} /> Manage
         </button>
       </div>
-      <button class="btn-secondary" onclick={() => load(true)} disabled={refreshing}>
-        <RefreshCw size={15} class={refreshing ? "animate-spin" : ""} /> Refresh
+      <button class="icon-btn" title="Refresh habits" aria-label="Refresh habits" onclick={() => load(true)} disabled={refreshing}>
+        <RefreshCw size={15} class={refreshing ? "animate-spin" : ""} />
       </button>
       <button class="btn-accent" onclick={() => (showForm = true)}>
         <Plus size={15} /> New habit
@@ -323,10 +357,14 @@
 
   {#if mode === "today"}
     {#if loading && !board}
-      <div class="space-y-3">
-        {#each Array(4) as _, i (i)}
-          <div class="card h-[78px] animate-pulse bg-surface2/40"></div>
-        {/each}
+      <div class="space-y-4">
+        <div class="card h-[146px] animate-pulse bg-surface2/40"></div>
+        <div class="card overflow-hidden">
+          <div class="h-[52px] border-b border-line bg-surface2/20"></div>
+          {#each Array(3) as _, i (i)}
+            <div class="h-[82px] border-b border-line/70 last:border-b-0"></div>
+          {/each}
+        </div>
       </div>
     {:else if error && !board}
       <section class="card flex flex-wrap items-center justify-between gap-3 border-bad/30 p-5">
@@ -349,158 +387,274 @@
         </EmptyState>
       </section>
     {:else}
-      <div class="space-y-3">
-        {#each entries as e (e.habit.id)}
-          {@const h = e.habit}
-          {@const HIcon = habitIcon(h.icon)}
-          {@const prog = habitProgress(e)}
-          {@const slipped = h.kind === "avoid" && e.stats.todaySlipped}
-          {@const clean = h.kind === "avoid" && e.logged && e.log.value >= 1}
-          {@const weeklyToday = h.targetType === "weekly" && e.logged && e.log.value >= 1}
-          <div class="card flex flex-wrap items-center gap-x-4 gap-y-3 p-4 {slipped ? 'border-bad/30' : ''}">
-            <div class="flex min-w-[210px] flex-1 items-center gap-3">
-              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style="background:{habitTint(h.color)};color:{h.color}">
-                <HIcon size={19} />
-              </span>
-              <div class="min-w-0">
-                <button
-                  class="block max-w-full truncate text-left text-[14px] font-semibold tracking-[-0.01em] transition hover:text-accent {slipped ? 'text-ink underline decoration-bad decoration-2 underline-offset-4' : 'text-ink'}"
-                  onclick={() => app.openHabit(h.id)}
-                >
-                  {h.name}
-                </button>
-                <div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
-                  <span>{habitTargetText(h)}</span>
-                  {#if h.reminderTime}<span class="inline-flex items-center gap-1"><Clock size={11} /> {h.reminderTime}</span>{/if}
-                  {#if slipped}<span class="chip-bad">Slipped</span>{/if}
-                </div>
+      <div class="space-y-4">
+        <!-- Daily progress -->
+        <section class="card relative overflow-hidden p-5 sm:p-6">
+          <div
+            class="pointer-events-none absolute inset-0"
+            style="background: radial-gradient(circle at 94% -20%, var(--accent-soft), transparent 44%), radial-gradient(circle at 0% 120%, var(--ok-soft), transparent 40%);"
+          ></div>
+          <div class="relative flex flex-wrap items-center gap-5 sm:gap-6">
+            <ProgressRing
+              value={completionPct}
+              size={86}
+              stroke={7}
+              color="var(--ok)"
+              label={`${completionPct}%`}
+              sublabel="done"
+            />
+            <div class="min-w-[200px] flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="eyebrow">Today's progress</span>
+                <span class="h-1 w-1 rounded-full bg-muted/50"></span>
+                <span class="text-[11.5px] font-medium text-muted">{prettyDate}</span>
               </div>
+              <h2 class="mt-1.5 text-[20px] font-semibold leading-snug tracking-[-0.02em] text-ink sm:text-[22px]">{heroHeadline}</h2>
+              <p class="mt-1 text-[12.5px] leading-relaxed text-muted">{heroSubline}</p>
             </div>
-
-            <div class="flex shrink-0 items-center gap-2">
-              {#if h.kind === "avoid"}
-                <button
-                  class="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition {clean ? 'border-transparent text-white' : 'border-line bg-surface text-ink2 hover:border-ok hover:text-ok'}"
-                  style={clean ? `background:${h.color}` : ""}
-                  aria-pressed={clean}
-                  onclick={() => toggleCheck(e)}
-                  disabled={busyIds[h.id]}
-                >
-                  <Check size={13} /> Stayed clean
-                </button>
-                <button
-                  class="btn-ghost !h-8 !px-2 !text-[11px] {slipped ? '' : 'hover:!bg-badsoft hover:!text-bad'}"
-                  onclick={() => markSlipped(e)}
-                  disabled={busyIds[h.id]}
-                >
-                  {slipped ? "Undo" : "Slipped"}
-                </button>
-              {:else if h.targetType === "check"}
-                <button
-                  class="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition {e.done ? 'border-transparent text-white' : 'border-line bg-surface text-ink2 hover:border-ok hover:text-ok'}"
-                  style={e.done ? `background:${h.color}` : ""}
-                  aria-pressed={e.done}
-                  onclick={() => toggleCheck(e)}
-                  disabled={busyIds[h.id]}
-                >
-                  <Check size={13} /> {e.done ? "Done today" : "Check in"}
-                </button>
-              {:else if h.targetType === "weekly"}
-                <div class="w-44">
-                  <div class="flex items-center gap-2">
-                    <div class="min-w-0 flex-1">
-                      <div class="num text-right text-[12px] font-medium text-ink2">{habitValueText(h, e)}</div>
-                      <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-surface2">
-                        <div class="h-full rounded-full transition-all" style="width:{Math.round(prog * 100)}%;background:{h.color}"></div>
-                      </div>
-                    </div>
-                    <button
-                      class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition {weeklyToday ? 'border-transparent text-white' : 'border-linestrong text-transparent hover:border-ok hover:text-ok'}"
-                      style={weeklyToday ? `background:${h.color}` : ""}
-                      title={weeklyToday ? "Undo today's check-in" : "Check in today"}
-                      aria-label={weeklyToday ? "Undo today's check-in" : "Check in today"}
-                      aria-pressed={weeklyToday}
-                      onclick={() => toggleCheck(e)}
-                      disabled={busyIds[h.id]}
-                    >
-                      <Check size={14} />
-                    </button>
-                  </div>
+            <div class="grid w-full grid-cols-3 gap-2 sm:w-auto">
+              <div class="rounded-xl border border-line bg-surface/80 px-2.5 py-2.5 backdrop-blur-sm sm:px-3">
+                <div class="flex items-center gap-2">
+                  <span class="hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg sm:flex {toneTiles.ok}"><CheckCircle2 size={14} /></span>
+                  <span class="num text-[15px] font-semibold leading-none text-ink">{doneCount} / {totalCount}</span>
                 </div>
-              {:else}
-                <div class="w-48">
-                  <div class="flex items-center gap-1.5">
-                    <button
-                      class="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-line bg-surface text-ink2 transition hover:border-linestrong hover:text-ink disabled:opacity-40"
-                      aria-label={`Decrease ${h.name}`}
-                      onclick={() => increment(e, -habitStep(h))}
-                      disabled={busyIds[h.id] || !e.logged || e.stats.todayValue <= 0}
-                    >
-                      <Minus size={13} />
-                    </button>
-                    <div class="min-w-0 flex-1">
-                      <div class="num text-right text-[12px] font-medium text-ink2">{habitValueText(h, e)}</div>
-                      <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-surface2">
-                        <div class="h-full rounded-full transition-all" style="width:{Math.round(prog * 100)}%;background:{h.color}"></div>
-                      </div>
-                    </div>
-                    <button
-                      class="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-line bg-surface text-ink2 transition hover:border-linestrong hover:text-ink disabled:opacity-40"
-                      aria-label={`Add ${h.name}`}
-                      onclick={() => increment(e, habitStep(h))}
-                      disabled={busyIds[h.id]}
-                    >
-                      <Plus size={13} />
-                    </button>
-                  </div>
-                </div>
-              {/if}
-              {#if e.logged}
-                <button
-                  class="btn-ghost !h-8 !w-8 !px-0"
-                  title={e.log?.note || e.log?.mood ? "Edit check-in note" : "Add note or mood"}
-                  aria-label="Check-in note"
-                  onclick={() => openNote(e)}
-                >
-                  {#if e.log?.note || e.log?.mood}
-                    <StickyNote size={15} class={e.done ? "text-ok" : "text-muted"} />
-                  {:else}
-                    <MessageSquarePlus size={15} />
-                  {/if}
-                </button>
-              {/if}
-            </div>
-
-            <div class="flex shrink-0 items-center gap-3 border-l border-line pl-4">
-              <div class="text-right">
-                <div class="flex items-center justify-end gap-1 text-[13px] font-semibold {e.stats.currentStreak > 0 ? 'text-ok' : 'text-muted'}">
-                  <Flame size={14} />
-                  <span class="num">{e.stats.currentStreak}</span>
-                </div>
-                <div class="mt-0.5 whitespace-nowrap text-[10px] text-muted">Best {e.stats.bestStreak}</div>
+                <div class="mt-1.5 whitespace-nowrap text-[9.5px] font-semibold uppercase tracking-[0.08em] text-muted sm:mt-1 sm:text-[10px]">Check-ins</div>
               </div>
-              <div class="flex items-end gap-[3px]" title="This week">
-                {#each e.weekDots ?? [] as filled, i (i)}
-                  <div class="flex flex-col items-center gap-1">
-                    <span class="text-[8px] font-medium leading-none text-muted/80">{weekDayLabels[i]}</span>
-                    <span
-                      class="h-2 w-2 rounded-full {filled ? '' : 'border border-line bg-surface2'}"
-                      style={filled ? `background:${h.color}` : ""}
-                    ></span>
-                  </div>
-                {/each}
+              <div class="rounded-xl border border-line bg-surface/80 px-2.5 py-2.5 backdrop-blur-sm sm:px-3">
+                <div class="flex items-center gap-2">
+                  <span class="hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg sm:flex {toneTiles.warn}"><Flame size={14} /></span>
+                  <span class="num text-[15px] font-semibold leading-none text-ink">{board?.bestStreak ?? 0}</span>
+                </div>
+                <div class="mt-1.5 whitespace-nowrap text-[9.5px] font-semibold uppercase tracking-[0.08em] text-muted sm:mt-1 sm:text-[10px]">Best streak</div>
+              </div>
+              <div class="rounded-xl border border-line bg-surface/80 px-2.5 py-2.5 backdrop-blur-sm sm:px-3">
+                <div class="flex items-center gap-2">
+                  <span class="hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg sm:flex {toneTiles.info}"><TrendingUp size={14} /></span>
+                  <span class="num text-[15px] font-semibold leading-none text-ink">{avgRate30}%</span>
+                </div>
+                <div class="mt-1.5 whitespace-nowrap text-[9.5px] font-semibold uppercase tracking-[0.08em] text-muted sm:mt-1 sm:text-[10px]">30-day avg</div>
               </div>
             </div>
           </div>
-        {/each}
+        </section>
+
+        <!-- Today's habit list -->
+        <section class="card overflow-hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3.5">
+            <div class="flex items-center gap-2">
+              <span class="flex h-7 w-7 items-center justify-center rounded-lg {toneTiles.ok}"><ListChecks size={15} /></span>
+              <h2 class="text-sm font-semibold tracking-[-0.01em]">Today's habits</h2>
+              <span class="chip-neutral num">{entries.length}</span>
+            </div>
+            <span class="hidden text-[11px] text-muted sm:inline">Select a habit to view its heatmap and history</span>
+          </div>
+
+          <div>
+            {#each entries as e (e.habit.id)}
+              {@const h = e.habit}
+              {@const HIcon = habitIcon(h.icon)}
+              {@const prog = habitProgress(e)}
+              {@const slipped = h.kind === "avoid" && e.stats.todaySlipped}
+              {@const clean = h.kind === "avoid" && e.logged && e.log.value >= 1}
+              {@const weeklyToday = h.targetType === "weekly" && e.logged && e.log.value >= 1}
+              {@const doneToday = h.kind === "avoid" ? clean : h.targetType === "weekly" ? weeklyToday : e.done}
+              <article class="group relative border-b border-line/80 transition-colors last:border-b-0 hover:bg-surface2/25">
+                <span
+                  class="absolute inset-y-3 left-0 w-[3px] rounded-r-full"
+                  style="background:{slipped ? 'var(--bad)' : h.color};opacity:{doneToday || slipped ? '0.95' : '0.55'}"
+                ></span>
+                <div class="flex flex-col gap-4 px-5 py-4 xl:flex-row xl:items-center xl:gap-5">
+                  <!-- Identity -->
+                  <button
+                    type="button"
+                    class="flex min-w-0 flex-1 items-center gap-3.5 text-left"
+                    title={`Open ${h.name} details`}
+                    onclick={() => app.openHabit(h.id)}
+                  >
+                    <span class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style="background:{habitTint(h.color)};color:{h.color}">
+                      <HIcon size={20} />
+                      {#if doneToday}
+                        <span class="absolute -bottom-1 -right-1 flex h-[18px] w-[18px] items-center justify-center rounded-full border-2 border-surface text-white" style="background:{h.color}">
+                          <Check size={10} strokeWidth={3} />
+                        </span>
+                      {:else if slipped}
+                        <span class="absolute -bottom-1 -right-1 flex h-[18px] w-[18px] items-center justify-center rounded-full border-2 border-surface bg-bad text-white">
+                          <X size={10} strokeWidth={3} />
+                        </span>
+                      {/if}
+                    </span>
+                    <span class="min-w-0 flex-1">
+                      <span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                        <span class="inline-flex min-w-0 items-center gap-1">
+                          <span class="block max-w-full truncate text-[14.5px] font-semibold tracking-[-0.01em] text-ink transition group-hover:text-accent">{h.name}</span>
+                          <ChevronRight size={14} class="shrink-0 text-muted/45 transition group-hover:translate-x-0.5 group-hover:text-accent" />
+                        </span>
+                        {#if slipped}<span class="chip-bad">Slipped today</span>{/if}
+                      </span>
+                      <span class="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] text-muted">
+                        <span class="font-medium text-ink2">{habitTargetText(h)}</span>
+                        {#if h.reminderTime}
+                          <span class="inline-flex items-center gap-1"><Clock size={11} /> {h.reminderTime}</span>
+                        {/if}
+                        {#if e.log?.note}
+                          <span class="inline-flex items-center gap-1"><StickyNote size={11} /> Note added</span>
+                        {/if}
+                      </span>
+                    </span>
+                  </button>
+
+                  <!-- Check-in controls -->
+                  <div class="flex min-h-9 flex-wrap items-center gap-2 xl:w-[286px] xl:shrink-0 xl:justify-start">
+                    {#if h.kind === "avoid"}
+                      <button
+                        type="button"
+                        class="inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition active:scale-[0.98] disabled:opacity-50 {clean ? 'border-transparent text-white shadow-card' : 'border-line bg-surface text-ink2 hover:border-ok/50 hover:bg-oksoft/40 hover:text-ok'}"
+                        style={clean ? `background:${h.color}` : ""}
+                        aria-pressed={clean}
+                        onclick={() => toggleCheck(e)}
+                        disabled={busyIds[h.id]}
+                      >
+                        <Check size={14} strokeWidth={2.5} /> Stayed clean
+                      </button>
+                      <button
+                        type="button"
+                        class="inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition active:scale-[0.98] disabled:opacity-50 {slipped ? 'border-bad/30 bg-badsoft text-bad hover:border-bad/50' : 'border-line bg-surface text-muted hover:border-bad/30 hover:bg-badsoft/50 hover:text-bad'}"
+                        onclick={() => markSlipped(e)}
+                        disabled={busyIds[h.id]}
+                      >
+                        {#if slipped}<Undo2 size={13} /> Undo slip{:else}<X size={13} /> Log slip{/if}
+                      </button>
+                    {:else if h.targetType === "check"}
+                      <button
+                        type="button"
+                        class="inline-flex h-9 items-center gap-2 rounded-full border px-4 text-xs font-semibold transition active:scale-[0.98] disabled:opacity-50 {e.done ? 'border-transparent text-white shadow-card' : 'border-line bg-surface text-ink2 hover:border-ok/50 hover:bg-oksoft/40 hover:text-ok'}"
+                        style={e.done ? `background:${h.color}` : ""}
+                        aria-pressed={e.done}
+                        onclick={() => toggleCheck(e)}
+                        disabled={busyIds[h.id]}
+                      >
+                        {#if e.done}<CheckCircle2 size={15} /> Done today{:else}<Check size={14} strokeWidth={2.5} /> Check in{/if}
+                      </button>
+                    {:else if h.targetType === "weekly"}
+                      <div class="flex w-full max-w-[260px] items-center gap-3">
+                        <div class="min-w-0 flex-1">
+                          <div class="flex items-baseline justify-between gap-2">
+                            <span class="text-[10.5px] font-medium text-muted">This week</span>
+                            <span class="num text-[11.5px] font-semibold text-ink2">{e.stats.thisWeek} / {h.timesPerWeek}</span>
+                          </div>
+                          <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface2">
+                            <div class="h-full rounded-full transition-all" style="width:{Math.round(prog * 100)}%;background:{h.color}"></div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition active:scale-95 disabled:opacity-50 {weeklyToday ? 'border-transparent text-white shadow-card' : 'border-linestrong bg-surface text-muted/55 hover:border-ok hover:bg-oksoft/40 hover:text-ok'}"
+                          style={weeklyToday ? `background:${h.color}` : ""}
+                          title={weeklyToday ? "Undo today's check-in" : "Check in today"}
+                          aria-label={weeklyToday ? "Undo today's check-in" : "Check in today"}
+                          aria-pressed={weeklyToday}
+                          onclick={() => toggleCheck(e)}
+                          disabled={busyIds[h.id]}
+                        >
+                          <Check size={14} strokeWidth={2.5} />
+                        </button>
+                      </div>
+                    {:else}
+                      <div class="w-full max-w-[236px] rounded-xl border border-line bg-surface2/40 p-2">
+                        <div class="flex items-center gap-2">
+                          <button
+                            type="button"
+                            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-ink2 transition hover:border-linestrong hover:text-ink disabled:opacity-40"
+                            aria-label={`Decrease ${h.name}`}
+                            onclick={() => increment(e, -habitStep(h))}
+                            disabled={busyIds[h.id] || !e.logged || e.stats.todayValue <= 0}
+                          >
+                            <Minus size={13} />
+                          </button>
+                          <div class="min-w-0 flex-1">
+                            <div class="flex items-baseline justify-between gap-2">
+                              <span class="text-[10px] font-medium text-muted">Today</span>
+                              <span class="num truncate text-[11.5px] font-semibold text-ink2">{habitValueText(h, e)}</span>
+                            </div>
+                            <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface2">
+                              <div class="h-full rounded-full transition-all" style="width:{Math.round(prog * 100)}%;background:{h.color}"></div>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-ink2 transition hover:border-linestrong hover:text-ink disabled:opacity-40"
+                            aria-label={`Add ${h.name}`}
+                            onclick={() => increment(e, habitStep(h))}
+                            disabled={busyIds[h.id]}
+                          >
+                            <Plus size={13} />
+                          </button>
+                        </div>
+                      </div>
+                    {/if}
+                    {#if e.logged}
+                      <button
+                        type="button"
+                        class="btn-ghost !h-9 !w-9 !px-0"
+                        title={e.log?.note || e.log?.mood ? "Edit check-in note" : "Add note or mood"}
+                        aria-label="Check-in note"
+                        onclick={() => openNote(e)}
+                      >
+                        {#if e.log?.note || e.log?.mood}
+                          <StickyNote size={15} class={e.done ? "text-ok" : "text-muted"} />
+                        {:else}
+                          <MessageSquarePlus size={15} />
+                        {/if}
+                      </button>
+                    {/if}
+                  </div>
+
+                  <!-- Streak and week -->
+                  <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-line/70 pt-3 xl:shrink-0 xl:justify-start xl:border-l xl:border-t-0 xl:pl-5 xl:pt-0">
+                    <div class="flex items-center gap-2.5">
+                      <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg {e.stats.currentStreak > 0 ? 'bg-oksoft text-ok' : 'bg-surface2 text-muted'}">
+                        <Flame size={15} />
+                      </span>
+                      <div class="leading-none">
+                        <div class="num text-[14px] font-semibold {e.stats.currentStreak > 0 ? 'text-ink' : 'text-muted'}">{e.stats.currentStreak}</div>
+                        <div class="mt-1 whitespace-nowrap text-[10px] text-muted">streak · best {e.stats.bestStreak}</div>
+                      </div>
+                    </div>
+                    <div class="flex items-end gap-1" title="This week" aria-label={`This week (${weekRangeLabel})`}>
+                      {#each e.weekDots ?? [] as filled, i (i)}
+                        <div class="flex w-4 flex-col items-center gap-1.5">
+                          <span class="text-[8px] font-semibold uppercase leading-none {i === todayWeekIndex ? 'text-ink' : 'text-muted/70'}">{weekDayLabels[i]}</span>
+                          <span
+                            class="flex h-4 w-4 items-center justify-center rounded-full transition {filled ? 'text-white' : 'border border-line bg-surface'} {i === todayWeekIndex ? 'ring-2 ring-offset-1 ring-offset-surface' : ''}"
+                            style={filled
+                              ? `background:${h.color};--tw-ring-color:${habitTint(h.color, "66")}`
+                              : i === todayWeekIndex
+                                ? "--tw-ring-color:var(--line-strong)"
+                                : ""}
+                          >
+                            {#if filled}<Check size={9} strokeWidth={3} />{/if}
+                          </span>
+                        </div>
+                      {/each}
+                    </div>
+                  </div>
+                </div>
+              </article>
+            {/each}
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 bg-surface2/25 px-5 py-2.5">
+            <span class="text-[11px] text-muted">Open any habit for its full check-in history.</span>
+            <span class="text-[11px] font-medium text-muted">This week · {weekRangeLabel}</span>
+          </div>
+        </section>
       </div>
-      <p class="mt-3 text-[11px] text-muted">Click a habit name to open its detail, heatmap and full history.</p>
     {/if}
   {:else}
     {#if loading && allHabits.length === 0}
       <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {#each Array(3) as _, i (i)}
-          <div class="card h-[190px] animate-pulse bg-surface2/40"></div>
+          <div class="card h-[226px] animate-pulse bg-surface2/40"></div>
         {/each}
       </div>
     {:else if error && allHabits.length === 0}
@@ -535,11 +689,11 @@
           {@const HIcon = habitIcon(h.icon)}
           <div class="card group flex cursor-pointer flex-col p-4 transition hover:border-linestrong" role="button" tabindex="0" aria-label={`Open habit ${h.name}`} onclick={() => app.openHabit(h.id)} onkeydown={(e) => { if (e.key === "Enter") app.openHabit(h.id); }}>
             <div class="flex items-start gap-3">
-              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg" style="background:{habitTint(h.color)};color:{h.color}">
-                <HIcon size={18} />
+              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style="background:{habitTint(h.color)};color:{h.color}">
+                <HIcon size={19} />
               </span>
               <div class="min-w-0 flex-1">
-                <h3 class="truncate text-[14px] font-semibold tracking-[-0.01em]">{h.name}</h3>
+                <h3 class="truncate text-[14.5px] font-semibold tracking-[-0.01em]">{h.name}</h3>
                 <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <span class={h.kind === "avoid" ? "chip-bad" : "chip-ok"}>{h.kind === "avoid" ? "Avoid" : habitTypeLabel(h)}</span>
                   {#if h.kind !== "avoid"}<span class="chip-neutral">{habitTargetText(h)}</span>{/if}
@@ -559,20 +713,24 @@
               </div>
             </div>
 
-            <div class="mt-4 flex items-end gap-5">
-              <div>
-                <div class="eyebrow !text-[10px]">Streak</div>
-                <div class="num mt-1 flex items-center gap-1 text-[18px] font-semibold leading-none {d && d.stats.currentStreak > 0 ? 'text-ok' : 'text-ink'}">
-                  <Flame size={15} /> {d?.stats.currentStreak ?? 0}
+            <div class="mt-4 grid grid-cols-3 gap-2">
+              <div class="rounded-lg border border-line/70 bg-surface2/40 px-2.5 py-2">
+                <div class="flex items-center gap-1 text-[9.5px] font-semibold uppercase tracking-[0.09em] text-muted">
+                  <Flame size={11} class={d && d.stats.currentStreak > 0 ? "text-ok" : ""} /> Streak
                 </div>
+                <div class="num mt-1.5 text-[18px] font-semibold leading-none {d && d.stats.currentStreak > 0 ? 'text-ok' : 'text-ink'}">{d?.stats.currentStreak ?? 0}</div>
               </div>
-              <div>
-                <div class="eyebrow !text-[10px]">Best</div>
-                <div class="num mt-1 text-[18px] font-semibold leading-none text-ink">{d?.stats.bestStreak ?? 0}</div>
+              <div class="rounded-lg border border-line/70 bg-surface2/40 px-2.5 py-2">
+                <div class="flex items-center gap-1 text-[9.5px] font-semibold uppercase tracking-[0.09em] text-muted">
+                  <Trophy size={11} class="text-warn" /> Best
+                </div>
+                <div class="num mt-1.5 text-[18px] font-semibold leading-none text-ink">{d?.stats.bestStreak ?? 0}</div>
               </div>
-              <div class="ml-auto text-right">
-                <div class="eyebrow !text-[10px]">30-day rate</div>
-                <div class="num mt-1 text-[18px] font-semibold leading-none text-ink">{d?.stats.rate30 ?? 0}%</div>
+              <div class="rounded-lg border border-line/70 bg-surface2/40 px-2.5 py-2">
+                <div class="flex items-center gap-1 text-[9.5px] font-semibold uppercase tracking-[0.09em] text-muted">
+                  <TrendingUp size={11} class="text-info" /> 30-day
+                </div>
+                <div class="num mt-1.5 text-[18px] font-semibold leading-none text-ink">{d?.stats.rate30 ?? 0}%</div>
               </div>
             </div>
 
