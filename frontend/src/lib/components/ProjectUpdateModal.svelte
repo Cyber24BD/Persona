@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import Modal from "./Modal.svelte";
-  import MarkdownView from "./MarkdownView.svelte";
+  import ArticleEditor from "./ArticleEditor.svelte";
   import { focusOnMount } from "../actions";
   import * as ProjectsService from "../../../bindings/persona/projectsservice";
   import type { ProjectUpdate, ProjectUpdateInput } from "../../../bindings/persona/internal/modules/projects/models";
@@ -9,7 +9,6 @@
   import { todayISO } from "../tasks";
   import { errorMessage } from "../format";
   import { toasts } from "../toast.svelte";
-  import { Eye, Pencil } from "lucide-svelte";
 
   let {
     projectId,
@@ -30,7 +29,6 @@
   let kind = $state(initial?.kind ?? "update");
   let updateDate = $state(initial?.updateDate || todayISO());
   let author = $state(initial?.author ?? "");
-  let preview = $state(false);
   let busy = $state(false);
   let error = $state("");
 
@@ -99,33 +97,17 @@
     </div>
 
     <div>
-      <div class="mb-1 flex items-center justify-between">
+      <div class="mb-1 flex items-baseline justify-between gap-2">
         <label class="label !mb-0" for="update-body">Details</label>
-        <button
-          type="button"
-          class="btn-ghost !h-7 !px-2"
-          aria-pressed={preview}
-          onclick={() => (preview = !preview)}
-        >
-          {#if preview}<Pencil size={13} /> Write{:else}<Eye size={13} /> Preview{/if}
-        </button>
+        <span class="text-[11px] text-muted">Article editor · images &amp; video</span>
       </div>
-      {#if preview}
-        <div class="min-h-[120px] rounded-[8px] border border-line bg-surface2/40 px-3.5 py-3">
-          {#if bodyMd.trim()}
-            <MarkdownView content={bodyMd} />
-          {:else}
-            <p class="text-[13px] text-muted">Nothing to preview yet.</p>
-          {/if}
-        </div>
-      {:else}
-        <textarea
-          id="update-body"
-          class="input min-h-[120px] resize-y !py-2 !leading-relaxed"
-          bind:value={bodyMd}
-          placeholder="What changed? Markdown is supported — lists, links, **emphasis** and headings."
-        ></textarea>
-      {/if}
+      <ArticleEditor
+        id="update-body"
+        bind:value={bodyMd}
+        minHeight={170}
+        placeholder="What changed? Add formatted notes, images or embedded videos."
+        ariaLabel="Update details"
+      />
     </div>
 
     {#if error}

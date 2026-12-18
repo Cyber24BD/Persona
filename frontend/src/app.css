@@ -416,8 +416,37 @@
   font-weight: 600;
 }
 .markdown-body img {
+  display: block;
   max-width: 100%;
+  max-height: 520px;
+  object-fit: contain;
+  border: 1px solid var(--line);
   border-radius: 8px;
+  margin: 12px 0;
+  background: var(--surface-2);
+}
+.markdown-body .media-embed {
+  margin: 14px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.markdown-body .media-embed iframe,
+.markdown-body .media-embed video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  background: #000;
+}
+.markdown-body .media-embed figcaption {
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 /* Whiteboard paper surface (always light, like a physical canvas) */

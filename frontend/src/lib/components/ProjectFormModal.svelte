@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import { onMount } from "svelte";
   import Modal from "./Modal.svelte";
+  import ArticleEditor from "./ArticleEditor.svelte";
   import ProjectTagInput from "./ProjectTagInput.svelte";
   import BusinessClientModal from "./BusinessClientModal.svelte";
   import { focusOnMount } from "../actions";
@@ -121,9 +122,15 @@
     <div>
       <div class="mb-1.5 flex items-baseline justify-between gap-2">
         <label class="label !mb-0" for="project-description">Description</label>
-        <span class="text-[11px] text-muted">Markdown supported — shown on the About tab</span>
+        <span class="text-[11px] text-muted">Article editor · images &amp; video · shown on the About tab</span>
       </div>
-      <textarea id="project-description" class="input min-h-[78px] resize-y !py-2" bind:value={descriptionMd} placeholder="What is this project about? Add goals, scope or links."></textarea>
+      <ArticleEditor
+        id="project-description"
+        bind:value={descriptionMd}
+        minHeight={170}
+        placeholder="What is this project about? Add goals, scope, links, images or embedded videos."
+        ariaLabel="Project description"
+      />
     </div>
 
     <div class="grid gap-4 sm:grid-cols-2">

@@ -7,6 +7,7 @@
   import TaskModal from "../components/TaskModal.svelte";
   import EmptyState from "../components/EmptyState.svelte";
   import MarkdownView from "../components/MarkdownView.svelte";
+  import ArticleEditor from "../components/ArticleEditor.svelte";
   import CollaboratorModal from "../components/CollaboratorModal.svelte";
   import ProjectUpdateModal from "../components/ProjectUpdateModal.svelte";
   import * as ProjectsService from "../../../bindings/persona/projectsservice";
@@ -100,6 +101,11 @@
   let updateModal = $state<{ update: ProjectUpdate | null } | null>(null);
   let deletingUpdate = $state<ProjectUpdate | null>(null);
   let updateBusy = $state(false);
+
+  let editingArticle = $state(false);
+  let articleDraft = $state("");
+  let articleBusy = $state(false);
+  let articleError = $state("");
 
   interface BoardColumn {
     column: Column;
@@ -256,6 +262,47 @@
       toasts.error(errorMessage(e));
     } finally {
       updateBusy = false;
+    }
+  }
+
+  function startEditArticle() {
+    articleDraft = project?.descriptionMd ?? "";
+    articleError = "";
+    editingArticle = true;
+  }
+
+  function cancelEditArticle() {
+    if (articleBusy) return;
+    editingArticle = false;
+    articleError = "";
+  }
+
+  async function saveArticle() {
+    if (!project || articleBusy) return;
+    articleBusy = true;
+    articleError = "";
+    try {
+      await ProjectsService.UpdateProject({
+        id: project.id,
+        name: project.name,
+        descriptionMd: articleDraft.trim(),
+        category: project.category,
+        tags: [...(project.tags ?? [])],
+        color: project.color,
+        icon: project.icon,
+        status: project.status,
+        startDate: project.startDate,
+        dueDate: project.dueDate,
+        clientId: project.clientId,
+        pinned: project.pinned,
+      });
+      editingArticle = false;
+      toasts.success("Article saved");
+      await load(true);
+    } catch (e) {
+      articleError = errorMessage(e);
+    } finally {
+      articleBusy = false;
     }
   }
 
@@ -907,19 +954,45 @@
               <NotebookPen size={14} class="text-muted" />
               <h2 class="text-sm font-semibold tracking-[-0.01em]">About this project</h2>
             </div>
-            <button class="btn-secondary btn-sm" onclick={() => (showEditProject = true)}>
-              <Pencil size={13} /> Edit details
-            </button>
+            {#if !editingArticle}
+              <div class="flex items-center gap-1.5">
+                <button class="btn-secondary btn-sm" onclick={startEditArticle}>
+                  <Pencil size={13} /> Edit article
+                </button>
+                <button class="btn-ghost btn-sm" onclick={() => (showEditProject = true)}>
+                  Details
+                </button>
+              </div>
+            {/if}
           </div>
-          {#if project.descriptionMd}
+          {#if editingArticle}
+            <div class="mt-3 space-y-2.5">
+              <ArticleEditor
+                id="project-article-editor"
+                bind:value={articleDraft}
+                minHeight={240}
+                placeholder="Write the project article — goals, scope, links, checklists, images or embedded videos."
+                ariaLabel="Project article"
+              />
+              {#if articleError}
+                <p class="rounded-lg border border-bad/30 bg-badsoft px-3 py-2 text-[12px] text-bad">{articleError}</p>
+              {/if}
+              <div class="flex items-center justify-end gap-2">
+                <button class="btn-secondary btn-sm" onclick={cancelEditArticle} disabled={articleBusy}>Cancel</button>
+                <button class="btn-accent btn-sm" onclick={saveArticle} disabled={articleBusy}>
+                  {articleBusy ? "Saving…" : "Save article"}
+                </button>
+              </div>
+            </div>
+          {:else if project.descriptionMd}
             <div class="mt-3">
               <MarkdownView content={project.descriptionMd} />
             </div>
           {:else}
             <div class="mt-4 rounded-lg border border-dashed border-line bg-surface2/40 px-4 py-5 text-center">
-              <p class="text-[13px] text-muted">No description yet. Add goals, scope, links or a checklist with Markdown.</p>
-              <button class="btn-secondary btn-sm mt-3" onclick={() => (showEditProject = true)}>
-                <Pencil size={13} /> Add description
+              <p class="text-[13px] text-muted">No article yet. Add goals, scope, links, images or embedded videos with the editor.</p>
+              <button class="btn-secondary btn-sm mt-3" onclick={startEditArticle}>
+                <Pencil size={13} /> Write article
               </button>
             </div>
           {/if}
