@@ -97,14 +97,15 @@ type Attachment struct {
 	Mime      string `json:"mime"`
 	SizeBytes int64  `json:"sizeBytes"`
 	CreatedAt string `json:"createdAt"`
+	Pending   bool   `json:"pending"`
 }
 
 // AttachmentData carries an attachment's bytes for preview.
 type AttachmentData struct {
-	ID      int64  `json:"id"`
+	ID       int64  `json:"id"`
 	FileName string `json:"fileName"`
-	Mime    string `json:"mime"`
-	Base64  string `json:"base64"`
+	Mime     string `json:"mime"`
+	Base64   string `json:"base64"`
 }
 
 // BrainstormCard is one sticky idea on a brainstorm board.

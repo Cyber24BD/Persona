@@ -119,3 +119,24 @@ export function onMcpSignal(name: "mcp:servers" | "mcp:calls", cb: () => void): 
 export function onAnalysisSignal(name: "analysis:reports", cb: () => void): () => void {
   return onAiEvent<unknown>(name, () => cb());
 }
+
+// --- Cloud Sync events ---
+
+export interface SyncEvent {
+  action: string;
+  status?: import("../../../bindings/persona/internal/backupsync/models").Status;
+  summary?: import("../../../bindings/persona/internal/backupsync/models").Summary;
+}
+
+// onSync subscribes to Cloud Sync status, sync and attachment events. It is
+// safe outside the Wails runtime (for example in a plain browser preview).
+export function onSync(cb: (e: SyncEvent) => void): () => void {
+  try {
+    return Events.On("sync:changed", (ev) => {
+      const data = ev?.data as SyncEvent | null | undefined;
+      if (data && typeof data.action === "string") cb(data);
+    });
+  } catch {
+    return () => {};
+  }
+}

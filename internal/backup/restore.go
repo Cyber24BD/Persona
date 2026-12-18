@@ -372,7 +372,7 @@ func (s *Service) replaceSettings(settings map[string]string) error {
 		return err
 	}
 	for k, v := range settings {
-		if isSecretSetting(k) {
+		if isSecretSetting(k) || strings.HasPrefix(strings.ToLower(strings.TrimSpace(k)), "sync_") {
 			continue
 		}
 		if _, err := tx.Exec(`INSERT INTO settings(key, value) VALUES(?, ?)`, k, v); err != nil {

@@ -137,6 +137,7 @@ type SkillCertificate struct {
 	AttachmentFileName string `json:"attachmentFileName"`
 	AttachmentMime     string `json:"attachmentMime"`
 	AttachmentSize     int64  `json:"attachmentSize"`
+	AttachmentPending  bool   `json:"attachmentPending"`
 	Expired            bool   `json:"expired"`
 	ExpiringSoon       bool   `json:"expiringSoon"`
 }

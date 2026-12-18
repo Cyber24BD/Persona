@@ -1161,11 +1161,13 @@
               <div class="inline-flex max-w-[240px] items-center overflow-hidden rounded-md border border-line bg-surface2/50">
                 <button
                   class="inline-flex min-w-0 items-center gap-1.5 px-2 py-1 text-[11px] text-ink2 transition hover:bg-surface2 hover:text-ink"
-                  title={`${att.fileName} · ${formatBytes(att.sizeBytes)}`}
+                  title={`${att.fileName} · ${formatBytes(att.sizeBytes)}${att.pending ? " · Ready to sync — click to download" : ""}`}
                   onclick={() => void openAttachment(att)}
                 >
                   {#if previewLoadingId === att.id}
                     <LoaderCircle size={12} class="shrink-0 animate-spin" />
+                  {:else if att.pending}
+                    <span class="shrink-0 rounded bg-tealsoft px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-teal">sync</span>
                   {:else}
                     <Paperclip size={12} class="shrink-0 text-muted" />
                   {/if}

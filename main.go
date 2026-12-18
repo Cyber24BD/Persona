@@ -69,6 +69,9 @@ func main() {
 	rt.Backup.SetEmit(func(name string, payload any) {
 		emit(name, payload)
 	})
+	rt.BackupSync.SetEmit(func(name string, payload any) {
+		emit(name, payload)
+	})
 
 	wailsApp := application.New(application.Options{
 		Name:        "Persona",
@@ -88,6 +91,7 @@ func main() {
 			application.NewService(NewMCPService(rt)),
 			application.NewService(NewAnalysisService(rt)),
 			application.NewService(NewBackupService(rt)),
+			application.NewService(NewSyncService(rt)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

@@ -220,7 +220,7 @@ func (s *Service) DeleteResource(id int64) error {
 
 const certificateSelect = `SELECT c.id, c.skill_id, c.title, c.issuer, c.issued_on, c.expires_on,
 	c.credential_id, c.url, c.attachment_id, c.created_at, c.updated_at,
-	COALESCE(a.file_name, ''), COALESCE(a.mime, ''), COALESCE(a.size_bytes, 0)
+	COALESCE(a.file_name, ''), COALESCE(a.mime, ''), COALESCE(a.size_bytes, 0), COALESCE(a.stored_name, '')
 	FROM skill_certificates c
 	LEFT JOIN attachments a ON a.id = c.attachment_id AND a.owner_module = 'skills'`
 
@@ -241,15 +241,25 @@ func applyCertificateExpiry(c *SkillCertificate) {
 	}
 }
 
-func scanCertificate(sc rowScanner) (SkillCertificate, error) {
+func (s *Service) scanCertificate(sc rowScanner) (SkillCertificate, error) {
 	var c SkillCertificate
+	var stored string
 	err := sc.Scan(
 		&c.ID, &c.SkillID, &c.Title, &c.Issuer, &c.IssuedOn, &c.ExpiresOn,
 		&c.CredentialID, &c.URL, &c.AttachmentID, &c.CreatedAt, &c.UpdatedAt,
-		&c.AttachmentFileName, &c.AttachmentMime, &c.AttachmentSize,
+		&c.AttachmentFileName, &c.AttachmentMime, &c.AttachmentSize, &stored,
 	)
 	if err == nil {
 		applyCertificateExpiry(&c)
+		if c.AttachmentID > 0 {
+			available := false
+			if strings.TrimSpace(stored) != "" {
+				if info, statErr := os.Stat(filepath.Join(s.attachmentSkillDir(), stored)); statErr == nil && !info.IsDir() {
+					available = true
+				}
+			}
+			c.AttachmentPending = !available
+		}
 	}
 	return c, err
 }
@@ -258,7 +268,7 @@ func (s *Service) getCertificate(id int64) (SkillCertificate, error) {
 	if id <= 0 {
 		return SkillCertificate{}, errors.New("certificate not found")
 	}
-	c, err := scanCertificate(s.db.DB().QueryRow(certificateSelect+` WHERE c.id = ?`, id))
+	c, err := s.scanCertificate(s.db.DB().QueryRow(certificateSelect+` WHERE c.id = ?`, id))
 	if err == sql.ErrNoRows {
 		return SkillCertificate{}, errors.New("certificate not found")
 	}
@@ -273,7 +283,7 @@ func (s *Service) listCertificates(skillID int64) ([]SkillCertificate, error) {
 	defer rows.Close()
 	out := []SkillCertificate{}
 	for rows.Next() {
-		c, err := scanCertificate(rows)
+		c, err := s.scanCertificate(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -576,9 +586,29 @@ func (s *Service) GetCertificateAttachment(certID int64) (CertificateAttachmentD
 	if err != nil {
 		return CertificateAttachmentData{}, err
 	}
-	data, err := os.ReadFile(filepath.Join(s.attachmentSkillDir(), stored))
-	if err != nil {
-		return CertificateAttachmentData{}, errors.New("attachment file is missing")
+	var data []byte
+	var readErr error
+	if strings.TrimSpace(stored) != "" {
+		data, readErr = os.ReadFile(filepath.Join(s.attachmentSkillDir(), stored))
+	} else {
+		readErr = os.ErrNotExist
+	}
+	if readErr != nil {
+		if s.fetchAttachment == nil {
+			return CertificateAttachmentData{}, errors.New("attachment file is missing")
+		}
+		if err := s.fetchAttachment(out.ID); err != nil {
+			return CertificateAttachmentData{}, err
+		}
+		if err := s.db.DB().QueryRow(
+			`SELECT stored_name FROM attachments WHERE id = ? AND owner_module = 'skills'`, out.ID,
+		).Scan(&stored); err != nil || strings.TrimSpace(stored) == "" {
+			return CertificateAttachmentData{}, errors.New("attachment file is missing")
+		}
+		data, err = os.ReadFile(filepath.Join(s.attachmentSkillDir(), stored))
+		if err != nil {
+			return CertificateAttachmentData{}, errors.New("attachment file is missing")
+		}
 	}
 	out.Base64 = base64.StdEncoding.EncodeToString(data)
 	return out, nil

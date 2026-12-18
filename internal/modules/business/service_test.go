@@ -2,6 +2,7 @@ package business
 
 import (
 	"encoding/base64"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -439,5 +440,57 @@ func TestTimeTracking(t *testing.T) {
 	}
 	if _, err := svc.GetTimeEntry(e.ID); err == nil {
 		t.Fatal("expected deleted entry to be missing")
+	}
+}
+
+func TestMoneyReceiptLazyFetchHook(t *testing.T) {
+	svc, dir := newTestService(t)
+	entry, err := svc.CreateMoneyEntry(MoneyEntryInput{Kind: "expense", Amount: 12.5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	payloadRaw := []byte("%PDF-1.4 synced receipt")
+	payload := base64.StdEncoding.EncodeToString(payloadRaw)
+	withReceipt, err := svc.SetMoneyEntryReceipt(entry.ID, "receipt.pdf", "application/pdf", payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := os.ReadDir(filepath.Join(dir, "attachments", "business"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("expected one stored receipt, got %d (%v)", len(files), err)
+	}
+	storedPath := filepath.Join(dir, "attachments", "business", files[0].Name())
+	if err := os.Remove(storedPath); err != nil {
+		t.Fatal(err)
+	}
+	pending, err := svc.GetMoneyEntry(entry.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !pending.ReceiptPending {
+		t.Fatalf("expected receipt placeholder to be pending: %+v", pending)
+	}
+	var fetched int64
+	svc.SetAttachmentFetcher(func(id int64) error {
+		fetched = id
+		return os.WriteFile(storedPath, payloadRaw, 0o600)
+	})
+	got, err := svc.GetMoneyEntryReceipt(entry.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fetched != withReceipt.ReceiptID || got.Base64 != payload {
+		t.Fatalf("unexpected fetch result: id=%d got=%+v", fetched, got)
+	}
+	loaded, err := svc.GetMoneyEntry(entry.ID)
+	if err != nil || loaded.ReceiptPending {
+		t.Fatalf("expected receipt loaded, got %+v (%v)", loaded, err)
+	}
+	if err := os.Remove(storedPath); err != nil {
+		t.Fatal(err)
+	}
+	svc.SetAttachmentFetcher(func(id int64) error { return os.ErrNotExist })
+	if _, err := svc.GetMoneyEntryReceipt(entry.ID); err == nil {
+		t.Fatal("expected fetch error to propagate")
 	}
 }

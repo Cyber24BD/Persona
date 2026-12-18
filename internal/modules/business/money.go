@@ -107,7 +107,7 @@ func (s *Service) DeleteMoneyCategory(id int64) error {
 const moneySelect = `SELECT m.id, m.date, m.kind, m.amount, COALESCE(m.category_id, 0), COALESCE(cat.name, ''),
 	COALESCE(cat.color, ''), COALESCE(m.client_id, 0), COALESCE(cl.name, ''), m.project_id, m.account_label,
 	m.notes_md, m.receipt_id, m.created_at, m.updated_at,
-	COALESCE(a.file_name, ''), COALESCE(a.mime, ''), COALESCE(a.size_bytes, 0)
+	COALESCE(a.file_name, ''), COALESCE(a.mime, ''), COALESCE(a.size_bytes, 0), COALESCE(a.stored_name, '')
 	FROM money_entries m
 	LEFT JOIN money_categories cat ON cat.id = m.category_id
 	LEFT JOIN clients cl ON cl.id = m.client_id
@@ -115,12 +115,16 @@ const moneySelect = `SELECT m.id, m.date, m.kind, m.amount, COALESCE(m.category_
 
 func (s *Service) scanMoneyEntry(sc interface{ Scan(dest ...any) error }) (MoneyEntry, error) {
 	var m MoneyEntry
+	var stored string
 	err := sc.Scan(&m.ID, &m.Date, &m.Kind, &m.Amount, &m.CategoryID, &m.CategoryName,
 		&m.CategoryColor, &m.ClientID, &m.ClientName, &m.ProjectID, &m.AccountLabel,
 		&m.NotesMD, &m.ReceiptID, &m.CreatedAt, &m.UpdatedAt,
-		&m.ReceiptFileName, &m.ReceiptMime, &m.ReceiptSize)
+		&m.ReceiptFileName, &m.ReceiptMime, &m.ReceiptSize, &stored)
 	if err != nil {
 		return m, err
+	}
+	if m.ReceiptID > 0 {
+		m.ReceiptPending = !s.receiptAvailable(stored)
 	}
 	if m.ProjectID > 0 && s.dir != nil {
 		m.ProjectName, _ = s.dir.ProjectName(m.ProjectID)

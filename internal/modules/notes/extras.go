@@ -143,9 +143,29 @@ func (s *Service) GetAttachmentData(id int64) (AttachmentData, error) {
 	if err != nil {
 		return AttachmentData{}, err
 	}
-	data, err := os.ReadFile(filepath.Join(s.attachmentNoteDir(), stored))
-	if err != nil {
-		return AttachmentData{}, errors.New("attachment file is missing")
+	var data []byte
+	var readErr error
+	if strings.TrimSpace(stored) != "" {
+		data, readErr = os.ReadFile(filepath.Join(s.attachmentNoteDir(), stored))
+	} else {
+		readErr = os.ErrNotExist
+	}
+	if readErr != nil {
+		if s.fetchAttachment == nil {
+			return AttachmentData{}, errors.New("attachment file is missing")
+		}
+		if err := s.fetchAttachment(id); err != nil {
+			return AttachmentData{}, err
+		}
+		if err := s.db.DB().QueryRow(
+			`SELECT stored_name FROM attachments WHERE id = ? AND owner_module = 'notes'`, id,
+		).Scan(&stored); err != nil || strings.TrimSpace(stored) == "" {
+			return AttachmentData{}, errors.New("attachment file is missing")
+		}
+		data, err = os.ReadFile(filepath.Join(s.attachmentNoteDir(), stored))
+		if err != nil {
+			return AttachmentData{}, errors.New("attachment file is missing")
+		}
 	}
 	out.Base64 = base64.StdEncoding.EncodeToString(data)
 	return out, nil

@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -22,21 +23,22 @@ import (
 
 // moduleTables lists the tables owned by each module for manifest row counts.
 var moduleTables = map[string][]string{
-	"core":     {"settings", "tags", "tag_links", "attachments", "activity_log"},
-	"projects": {"projects", "boards", "board_columns"},
-	"todos":    {"tasks", "task_checklist_items", "task_comments"},
-	"habits":   {"habits", "habit_logs"},
-	"notes":    {"notebooks", "notes", "note_links", "brainstorm_cards"},
-	"skills":   {"skills", "skill_logs", "skill_goals", "skill_resources", "skill_certificates"},
-	"schedule": {"calendar_books", "ics_subscriptions", "events", "event_links", "event_reminder_fires"},
-	"business": {"clients", "deal_stages", "deals", "products", "invoices", "invoice_items", "payments", "money_categories", "money_entries", "time_entries"},
-	"ai":       {"ai_providers", "ai_models", "ai_chat_sessions", "ai_chat_messages", "audit_log"},
-	"mcp":      {"mcp_servers", "mcp_server_tools", "mcp_call_log"},
-	"analysis": {"reports"},
+	"core":        {"settings", "tags", "tag_links", "attachments", "activity_log"},
+	"projects":    {"projects", "boards", "board_columns", "project_collaborators", "project_updates"},
+	"todos":       {"tasks", "task_checklist_items", "task_comments"},
+	"habits":      {"habits", "habit_logs"},
+	"notes":       {"notebooks", "notes", "note_links", "brainstorm_cards"},
+	"skills":      {"skills", "skill_logs", "skill_goals", "skill_resources", "skill_certificates"},
+	"schedule":    {"calendar_books", "ics_subscriptions", "events", "event_links", "event_reminder_fires"},
+	"business":    {"clients", "deal_stages", "deals", "products", "invoices", "invoice_items", "payments", "money_categories", "money_entries", "time_entries"},
+	"whiteboards": {"whiteboards", "whiteboard_nodes", "whiteboard_edges"},
+	"ai":          {"ai_providers", "ai_models", "ai_chat_sessions", "ai_chat_messages", "audit_log"},
+	"mcp":         {"mcp_servers", "mcp_server_tools", "mcp_call_log"},
+	"analysis":    {"reports"},
 }
 
 // ModuleOrders is the fixed module order used in row counts.
-var moduleOrder = []string{"core", "projects", "todos", "habits", "notes", "skills", "schedule", "business", "ai", "mcp", "analysis"}
+var moduleOrder = []string{"core", "projects", "todos", "habits", "notes", "skills", "schedule", "business", "whiteboards", "ai", "mcp", "analysis"}
 
 // Service creates, validates, lists, prunes and restores backups and runs the
 // backup scheduler.
@@ -394,6 +396,10 @@ func (s *Service) buildBackupZip(ctx context.Context, now time.Time) (string, Ma
 		cleanup()
 		return "", Manifest{}, cleanup, err
 	}
+	if err := scrubSnapshot(snapshot); err != nil {
+		cleanup()
+		return "", Manifest{}, cleanup, fmt.Errorf("could not prepare the database snapshot: %w", err)
+	}
 	dbHash, err := fileSHA256(snapshot)
 	if err != nil {
 		cleanup()
@@ -502,6 +508,40 @@ func (s *Service) snapshotDatabase(ctx context.Context, dest string) error {
 	return nil
 }
 
+// scrubSnapshot removes device-local Cloud Sync state and sync settings from
+// the backup copy so backups never carry sync credentials/configuration,
+// device mappings or sync bookkeeping. Restoring on a device rebuilds fresh
+// sync metadata through migrations.
+func scrubSnapshot(path string) error {
+	db, err := sql.Open("sqlite3", "file:"+path+"?_busy_timeout=5000")
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	for _, table := range []string{"sync_local", "sync_attachments", "sync_meta"} {
+		var name string
+		err := db.QueryRow(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?`, table).Scan(&name)
+		if err == sql.ErrNoRows {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := db.Exec(`DELETE FROM ` + table); err != nil {
+			return err
+		}
+	}
+	var hasSettings string
+	if err := db.QueryRow(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'settings'`).Scan(&hasSettings); err != nil {
+		if err == sql.ErrNoRows {
+			return nil
+		}
+		return err
+	}
+	_, err = db.Exec(`DELETE FROM settings WHERE substr(key, 1, 5) = 'sync_'`)
+	return err
+}
+
 func addFileToZip(zw *zip.Writer, name, path string) error {
 	src, err := os.Open(path)
 	if err != nil {
@@ -556,7 +596,7 @@ func (s *Service) nonSecretSettings() (map[string]string, error) {
 	}
 	out := map[string]string{}
 	for k, v := range all {
-		if isSecretSetting(k) {
+		if isSecretSetting(k) || strings.HasPrefix(strings.ToLower(strings.TrimSpace(k)), "sync_") {
 			continue
 		}
 		out[k] = v

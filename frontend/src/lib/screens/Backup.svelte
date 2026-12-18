@@ -3,6 +3,7 @@
   import PageHeader from "../components/PageHeader.svelte";
   import ConfirmDialog from "../components/ConfirmDialog.svelte";
   import { backup } from "../stores/backup.svelte";
+  import CloudSyncPanel from "../backupsync/CloudSyncPanel.svelte";
   import type { Manifest, RestoreResult } from "../../../bindings/persona/internal/backup/models";
   import { errorMessage } from "../format";
   import { toasts } from "../toast.svelte";
@@ -125,7 +126,7 @@ Persona reloads after the restore.`;
 <PageHeader
   eyebrow="System"
   title="Backup & Data"
-  subtitle="Back up everything to one zip file in a folder you choose: the database, attachments and your non-secret settings. Restore from any backup, or export your notes as Markdown."
+  subtitle="Back up everything to one zip file in a folder you choose: the database, attachments and your non-secret settings. Restore from any backup, export notes as Markdown, or sync devices through Supabase or Firebase."
 >
   {#snippet actions()}
     <button class="btn-secondary" onclick={() => void backup.load()} disabled={backup.loading}>
@@ -153,7 +154,9 @@ Persona reloads after the restore.`;
   </div>
 {/if}
 
-<div class="grid gap-4 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
+<CloudSyncPanel />
+
+<div class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
   <!-- Left column: folder, schedule, notes export -->
   <div class="space-y-4">
     <!-- Folder target -->

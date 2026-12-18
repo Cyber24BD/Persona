@@ -181,6 +181,14 @@ func (s *Service) SetMoneyEntryReceipt(entryID int64, fileName, mime, contentBas
 	return s.GetMoneyEntry(entryID)
 }
 
+func (s *Service) receiptAvailable(stored string) bool {
+	if strings.TrimSpace(stored) == "" {
+		return false
+	}
+	info, err := os.Stat(filepath.Join(s.receiptDir(), stored))
+	return err == nil && !info.IsDir()
+}
+
 // GetMoneyEntryReceipt returns the receipt bytes as base64 for preview.
 func (s *Service) GetMoneyEntryReceipt(entryID int64) (ReceiptData, error) {
 	entry, err := s.GetMoneyEntry(entryID)
@@ -201,9 +209,29 @@ func (s *Service) GetMoneyEntryReceipt(entryID int64) (ReceiptData, error) {
 	if err != nil {
 		return ReceiptData{}, err
 	}
-	data, err := os.ReadFile(filepath.Join(s.receiptDir(), stored))
-	if err != nil {
-		return ReceiptData{}, errors.New("attachment file is missing")
+	var data []byte
+	var readErr error
+	if strings.TrimSpace(stored) != "" {
+		data, readErr = os.ReadFile(filepath.Join(s.receiptDir(), stored))
+	} else {
+		readErr = os.ErrNotExist
+	}
+	if readErr != nil {
+		if s.fetchAttachment == nil {
+			return ReceiptData{}, errors.New("attachment file is missing")
+		}
+		if err := s.fetchAttachment(out.ID); err != nil {
+			return ReceiptData{}, err
+		}
+		if err := s.db.DB().QueryRow(
+			`SELECT stored_name FROM attachments WHERE id = ? AND owner_module = 'business_money'`, out.ID,
+		).Scan(&stored); err != nil || strings.TrimSpace(stored) == "" {
+			return ReceiptData{}, errors.New("attachment file is missing")
+		}
+		data, err = os.ReadFile(filepath.Join(s.receiptDir(), stored))
+		if err != nil {
+			return ReceiptData{}, errors.New("attachment file is missing")
+		}
 	}
 	out.Base64 = base64.StdEncoding.EncodeToString(data)
 	return out, nil

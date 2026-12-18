@@ -119,6 +119,11 @@ Pick a date range: last 7, 30 or 90 days, this month, this year, all time or cus
 - **Schedule**: off, on app start (if the last backup is older than 24 hours), daily at a set time, or weekly on a set day and time. Retention keeps the newest N backups (default 10) and deletes only older `persona-backup-` files.
 - **Restore**: pick a backup from the list or choose a zip file. Persona checks the manifest, the database checksum and the schema version (a newer schema is refused), then shows exactly what will be replaced. After you confirm, Persona makes a safety backup (`persona-safety-YYYYMMDD-HHmmss.zip`) first, swaps the data, runs migrations and reloads the window.
 - **Export notes**: writes all active notes to one zip of `.md` files in `<data folder>/exports/`.
+- **Cloud Sync** (optional): choose Supabase or Firebase, follow the copy-ready setup steps and SQL/rules shown in the panel, save the provider, then create a Sync Key on your first device (shown once) and enter the same key on your other devices. Turn on **Sync enabled** and **Auto-sync**, test the connection, or click **Sync now** at any time. Every row, setting and attachment is encrypted on-device with AES-256-GCM before upload; provider credentials and the Sync Key live in the OS keychain, never in the database, logs or backups.
+- **Attachments on this device**: attachment metadata syncs right away. Files that have not been downloaded yet appear as **ready to sync** placeholders in notes, skill certificates and money receipts; opening a preview downloads the file on demand when Cloud Sync is connected. You can also download one file or **Download all** from the Cloud Sync panel.
+- **Conflicts and changes**: edits merge per item using last-writer-wins with a deterministic device tie-breaker, deletes sync as tombstones, and seeded/natural-key rows resolve to the same identity across devices. Changing the Sync Key, provider or provider URL starts a new sync space (local data is kept and mappings reset so everything uploads fresh). Backup zips and restores exclude Cloud Sync settings and device-local sync metadata.
+
+See [Cloud Sync](CLOUD_SYNC.md) for provider setup SQL/rules, security details and troubleshooting.
 
 ### Settings
 - General: name, timezone, week start (Monday or Sunday), base currency and theme.
@@ -133,6 +138,16 @@ Pick a date range: last 7, 30 or 90 days, this month, this year, all time or cus
 - Test a restore from time to time. The restore confirmation shows the backup date, app version, schema, attachment count and row counts before you commit.
 - If a restore reports an error, your data from before the restore is in the safety backup file named in the message.
 - A backup made in a newer app version can be opened after you update Persona. Restoring an older backup runs the missing migrations automatically.
+- Cloud Sync settings (provider, sync flags) and sync metadata are device-local and are never included in backup zips. After restoring on a device, reconnect Cloud Sync with your Sync Key if needed.
+
+## Cloud sync tips
+
+- Use a dedicated Supabase project or Firebase project for Persona sync. The provider only stores encrypted rows and attachment blobs, but anyone with the project URL and public key can read or overwrite ciphertext, so keep your Sync Key private.
+- Generate the Sync Key on your first device and enter the exact same key on every device. Persona cannot recover a lost Sync Key.
+- Attachment metadata appears on other devices immediately; files show as **ready to sync** until downloaded on demand or from the pending attachments panel.
+- If two devices edit the same item while offline, the newest edit by Lamport clock and device tie-breaker wins; deletes sync as tombstones.
+- Never sync secrets: API keys, MCP tokens/environment, provider credentials, the Sync Key, local backup settings and activity/audit logs are excluded automatically.
+- Changing the Sync Key, provider or provider URL clears local sync mappings and starts a new sync space; local data stays on the device.
 
 ## Troubleshooting
 
@@ -141,3 +156,5 @@ Pick a date range: last 7, 30 or 90 days, this month, this year, all time or cus
 - **Keychain errors**: Persona falls back to `<data folder>/secrets.fallback` (mode 0600). Keep this file private.
 - **Backup folder not set**: choose a folder in Backup & Data before you use Backup now or a schedule.
 - **Calendar ICS sync fails**: check the URL and your network. An error is kept in the calendar manager and cached events stay visible.
+- **Cloud Sync connection fails**: check the Supabase URL/anon key, or Firebase project ID, bucket, Web API key and Anonymous auth. Re-run the provider SQL/rules from `docs/cloud-sync/` or the setup panel, then click Test connection.
+- **Attachment shows ready to sync**: connect Cloud Sync with the same Sync Key and download it from the preview or the pending attachments panel.

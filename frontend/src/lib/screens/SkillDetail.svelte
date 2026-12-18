@@ -802,7 +802,7 @@
                         <div class="inline-flex min-w-0 max-w-full flex-1 items-center overflow-hidden rounded-md border border-line bg-surface">
                           <button
                             class="inline-flex min-w-0 items-center gap-1.5 px-2 py-1 text-[11px] text-ink2 transition hover:bg-surface2 hover:text-ink"
-                            title={`Preview ${c.attachmentFileName}`}
+                            title={c.attachmentPending ? `Ready to sync — click to download ${c.attachmentFileName}` : `Preview ${c.attachmentFileName}`}
                             onclick={() => void openCertAttachment(c)}
                           >
                             {#if previewLoadingId === c.id}
@@ -811,6 +811,7 @@
                               <Paperclip size={12} class="shrink-0 text-muted" />
                             {/if}
                             <span class="truncate">{c.attachmentFileName || "Attachment"}</span>
+                            {#if c.attachmentPending}<span class="shrink-0 rounded bg-tealsoft px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-teal">ready to sync</span>{/if}
                             {#if c.attachmentSize > 0}<span class="shrink-0 text-[10px] text-muted">{formatBytes(c.attachmentSize)}</span>{/if}
                           </button>
                           <button

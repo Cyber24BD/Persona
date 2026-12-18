@@ -35,6 +35,8 @@ type Service struct {
 	projects ProjectCreator
 	skills   SkillCreator
 
+	fetchAttachment func(int64) error
+
 	ftsOnce sync.Once
 	ftsOn   bool
 }
@@ -59,6 +61,10 @@ func (s *Service) SetProjectCreator(p ProjectCreator) { s.projects = p }
 
 // SetSkillCreator wires the skills module for idea conversion.
 func (s *Service) SetSkillCreator(sk SkillCreator) { s.skills = sk }
+
+// SetAttachmentFetcher wires Cloud Sync so missing attachment files (synced
+// metadata placeholders) can be downloaded on demand before preview.
+func (s *Service) SetAttachmentFetcher(fn func(int64) error) { s.fetchAttachment = fn }
 
 func nowRFC() string { return time.Now().UTC().Format(time.RFC3339) }
 
@@ -726,7 +732,7 @@ func (s *Service) listBacklinks(noteID int64) ([]Backlink, error) {
 
 func (s *Service) listAttachments(noteID int64) ([]Attachment, error) {
 	rows, err := s.db.DB().Query(
-		`SELECT id, owner_id, file_name, mime, size_bytes, created_at FROM attachments
+		`SELECT id, owner_id, file_name, stored_name, mime, size_bytes, created_at FROM attachments
 		 WHERE owner_module = 'notes' AND owner_id = ? ORDER BY id`,
 		noteID,
 	)
@@ -737,8 +743,18 @@ func (s *Service) listAttachments(noteID int64) ([]Attachment, error) {
 	out := []Attachment{}
 	for rows.Next() {
 		var a Attachment
-		if err := rows.Scan(&a.ID, &a.NoteID, &a.FileName, &a.Mime, &a.SizeBytes, &a.CreatedAt); err != nil {
+		var stored string
+		if err := rows.Scan(&a.ID, &a.NoteID, &a.FileName, &stored, &a.Mime, &a.SizeBytes, &a.CreatedAt); err != nil {
 			return nil, err
+		}
+		path := ""
+		if strings.TrimSpace(stored) != "" {
+			path = filepath.Join(s.attachmentNoteDir(), stored)
+		}
+		if path == "" {
+			a.Pending = true
+		} else if info, statErr := os.Stat(path); statErr != nil || info.IsDir() {
+			a.Pending = true
 		}
 		out = append(out, a)
 	}

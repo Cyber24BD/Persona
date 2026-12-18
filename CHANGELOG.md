@@ -12,6 +12,7 @@ All notable changes to Persona are documented here. The format follows
 - Project categories, tags, clients, collaborators, updates, and a rich article editor with image uploads, image URLs, and video embeds.
 - Rich whiteboard shapes, charts, and embeds.
 - Whiteboard flow builder: Flow tool with project, process, decision, terminator, I/O, document, database and note presets; one-click `+` child branches with instant rename; YES/NO branches and color-coded connectors on decision blocks; top-to-bottom or left-to-right growth; automatic flow arrangement; and new Project flow tree and Decision flowchart templates.
+- Encrypted multi-device Cloud Sync in Backup & Data with selectable Supabase or Firebase backends, one-time Sync Key generation and entry, automatic/manual sync, per-item last-writer-wins conflict resolution, tombstones, seed/natural-key identity mapping, copy-ready provider setup SQL/rules, on-demand encrypted attachment downloads with "ready to sync" placeholders, and sync metadata excluded from zip backups/restores.
 - Community health files: README refresh, MIT license, contributing guide, code of conduct, security policy, changelog, and GitHub issue/PR templates.
 
 ### Changed

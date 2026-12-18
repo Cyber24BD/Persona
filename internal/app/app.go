@@ -10,6 +10,7 @@ import (
 	"persona/internal/ai"
 	"persona/internal/analysis"
 	"persona/internal/backup"
+	"persona/internal/backupsync"
 	"persona/internal/mcp"
 	"persona/internal/modules"
 	"persona/internal/modules/business"
@@ -56,6 +57,7 @@ type Runtime struct {
 	MCP         *mcp.Service
 	Analysis    *analysis.Service
 	Backup      *backup.Service
+	BackupSync  *backupsync.Service
 
 	closeOnce sync.Once
 	closeErr  error
@@ -113,6 +115,18 @@ func Start(cfg Config) (*Runtime, error) {
 		}
 		return res.Path, res.FileName, res.Count, nil
 	})
+	backupSyncSvc := backupsync.NewService(st, secretsStore, paths.DataDir)
+	backupSyncSvc.SetContext(rtCtx)
+	// Lazy-download synced attachment placeholders when a preview is opened.
+	notesSvc.SetAttachmentFetcher(func(id int64) error {
+		return backupSyncSvc.EnsureAttachmentLocal(context.Background(), id)
+	})
+	skillsSvc.SetAttachmentFetcher(func(id int64) error {
+		return backupSyncSvc.EnsureAttachmentLocal(context.Background(), id)
+	})
+	businessSvc.SetAttachmentFetcher(func(id int64) error {
+		return backupSyncSvc.EnsureAttachmentLocal(context.Background(), id)
+	})
 
 	registry := modules.NewRegistry(
 		projects.NewModule(projectsSvc),
@@ -127,6 +141,7 @@ func Start(cfg Config) (*Runtime, error) {
 		mcp.NewModule(mcpSvc),
 		analysis.NewModule(analysisSvc),
 		backup.NewModule(backupSvc),
+		backupsync.NewModule(backupSyncSvc),
 	)
 	backupSvc.SetRegistry(registry)
 	if err := registry.ApplyMigrations(st); err != nil {
@@ -178,6 +193,7 @@ func Start(cfg Config) (*Runtime, error) {
 		MCP:         mcpSvc,
 		Analysis:    analysisSvc,
 		Backup:      backupSvc,
+		BackupSync:  backupSyncSvc,
 	}, nil
 }
 

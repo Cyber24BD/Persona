@@ -12,7 +12,7 @@
   import { todayISO } from "../tasks";
   import { errorMessage } from "../format";
   import { toasts } from "../toast.svelte";
-  import { Paperclip, X, TrendingUp, TrendingDown } from "lucide-svelte";
+  import { LoaderCircle, Paperclip, X, TrendingUp, TrendingDown, Eye } from "lucide-svelte";
 
   let {
     entry = null,
@@ -51,8 +51,29 @@
   let fileInput = $state<HTMLInputElement>();
   let busy = $state(false);
   let error = $state("");
+  let previewLoading = $state(false);
+  let receiptPreview = $state<{ mime: string; url: string; name: string } | null>(null);
 
   const existingReceiptName = $derived(removeReceipt ? "" : (initial?.receiptFileName ?? ""));
+
+  async function previewReceipt() {
+    if (!initial?.receiptId || previewLoading) return;
+    previewLoading = true;
+    error = "";
+    try {
+      const data = await BusinessService.GetMoneyEntryReceipt(initial.id);
+      const mime = data.mime || initial.receiptMime || "application/octet-stream";
+      receiptPreview = {
+        mime,
+        url: `data:${mime};base64,${data.base64}`,
+        name: data.fileName || initial.receiptFileName || "receipt",
+      };
+    } catch (e) {
+      error = errorMessage(e);
+    } finally {
+      previewLoading = false;
+    }
+  }
 
   function onFile(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
@@ -69,6 +90,7 @@
       newReceiptMime = file.type || "";
       newReceiptData = String(reader.result || "");
       removeReceipt = false;
+      receiptPreview = null;
       error = "";
     };
     reader.onerror = () => (error = "Could not read that file.");
@@ -225,7 +247,14 @@
           </button>
         {:else if existingReceiptName}
           <span class="chip-teal">{existingReceiptName}</span>
-          <button type="button" class="btn-ghost !text-bad" onclick={() => (removeReceipt = true)}>
+          {#if initial?.receiptPending}
+            <span class="chip-warn">ready to sync</span>
+          {/if}
+          <button type="button" class="btn-secondary btn-sm" onclick={() => void previewReceipt()} disabled={previewLoading}>
+            {#if previewLoading}<LoaderCircle size={13} class="animate-spin" />{:else}<Eye size={13} />{/if}
+            Preview
+          </button>
+          <button type="button" class="btn-ghost !text-bad" onclick={() => { removeReceipt = true; receiptPreview = null; }}>
             Remove
           </button>
         {:else if removeReceipt && initial?.receiptFileName}
@@ -235,6 +264,22 @@
           <span class="text-[12px] text-muted">Optional. Up to 25 MB.</span>
         {/if}
       </div>
+      {#if initial?.receiptPending && existingReceiptName}
+        <p class="mt-1.5 text-[11px] text-muted">
+          The receipt file is ready to sync. Preview downloads it on demand when Cloud Sync is connected.
+        </p>
+      {/if}
+      {#if receiptPreview && !removeReceipt}
+        <div class="mt-2 rounded-lg border border-line bg-surface p-2">
+          {#if receiptPreview.mime.startsWith("image/")}
+            <img src={receiptPreview.url} alt={receiptPreview.name} class="max-h-48 max-w-full rounded-md object-contain" />
+          {:else}
+            <a class="btn-secondary btn-sm" href={receiptPreview.url} download={receiptPreview.name} target="_blank" rel="noopener noreferrer">
+              Open {receiptPreview.name}
+            </a>
+          {/if}
+        </div>
+      {/if}
     </div>
 
     {#if error}

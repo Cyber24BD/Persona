@@ -479,3 +479,61 @@ func TestCertificatesAttachmentsAndCleanup(t *testing.T) {
 		t.Fatal("expected deleted certificate to be gone")
 	}
 }
+
+func TestCertificateAttachmentLazyFetchHook(t *testing.T) {
+	e := newEnv(t)
+	svc := e.svc
+	sk, err := svc.CreateSkill(skills.SkillInput{Name: "Synced certs"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err := svc.CreateCertificate(skills.SkillCertificateInput{SkillID: sk.ID, Title: "Cloud cert"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pngBytes := []byte{0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d}
+	png64 := base64.StdEncoding.EncodeToString(pngBytes)
+	withFile, err := svc.SetCertificateAttachment(cert.ID, "cert.png", "image/png", png64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(e.dir, "attachments", "skills")
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("expected one stored file, got %d (%v)", len(entries), err)
+	}
+	storedPath := filepath.Join(dir, entries[0].Name())
+	if err := os.Remove(storedPath); err != nil {
+		t.Fatal(err)
+	}
+	detail, err := svc.GetSkill(sk.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(detail.Certificates) != 1 || !detail.Certificates[0].AttachmentPending {
+		t.Fatalf("expected pending certificate attachment, got %+v", detail.Certificates)
+	}
+	var fetched int64
+	svc.SetAttachmentFetcher(func(id int64) error {
+		fetched = id
+		return os.WriteFile(storedPath, pngBytes, 0o600)
+	})
+	data, err := svc.GetCertificateAttachment(cert.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fetched != withFile.AttachmentID || data.Base64 != png64 {
+		t.Fatalf("unexpected fetch result: id=%d data=%+v", fetched, data)
+	}
+	detail, err = svc.GetSkill(sk.ID)
+	if err != nil || detail.Certificates[0].AttachmentPending {
+		t.Fatalf("expected certificate attachment loaded, got %+v (%v)", detail.Certificates, err)
+	}
+	if err := os.Remove(storedPath); err != nil {
+		t.Fatal(err)
+	}
+	svc.SetAttachmentFetcher(func(id int64) error { return os.ErrNotExist })
+	if _, err := svc.GetCertificateAttachment(cert.ID); err == nil {
+		t.Fatal("expected fetch error to propagate")
+	}
+}

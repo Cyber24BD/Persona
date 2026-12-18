@@ -24,10 +24,11 @@ const (
 // Service owns the business module: clients, deals, products, invoices,
 // payments, money entries, time tracking and the overview.
 type Service struct {
-	db        *store.Store
-	dir       Directory
-	dataDir   string
-	attachDir string
+	db              *store.Store
+	dir             Directory
+	dataDir         string
+	attachDir       string
+	fetchAttachment func(int64) error
 }
 
 // NewService builds the business service. dataDir is Persona's data folder;
@@ -42,6 +43,10 @@ func NewService(st *store.Store, dataDir string) *Service {
 
 // SetDirectory wires label lookups for soft project and task links.
 func (s *Service) SetDirectory(d Directory) { s.dir = d }
+
+// SetAttachmentFetcher wires Cloud Sync so missing receipt files (synced
+// metadata placeholders) can be downloaded on demand before preview.
+func (s *Service) SetAttachmentFetcher(fn func(int64) error) { s.fetchAttachment = fn }
 
 func nowRFC() string { return time.Now().UTC().Format(time.RFC3339) }
 

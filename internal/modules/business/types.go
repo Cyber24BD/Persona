@@ -43,12 +43,12 @@ type ClientFilter struct {
 
 // DealStage is one column of the deals pipeline.
 type DealStage struct {
-	ID        int64  `json:"id"`
-	Name      string `json:"name"`
-	Position  int    `json:"position"`
-	IsWon     bool   `json:"isWon"`
-	IsLost    bool   `json:"isLost"`
-	DealCount int    `json:"dealCount"`
+	ID        int64   `json:"id"`
+	Name      string  `json:"name"`
+	Position  int     `json:"position"`
+	IsWon     bool    `json:"isWon"`
+	IsLost    bool    `json:"isLost"`
+	DealCount int     `json:"dealCount"`
 	DealValue float64 `json:"dealValue"`
 }
 
@@ -241,6 +241,7 @@ type MoneyEntry struct {
 	ReceiptFileName string  `json:"receiptFileName"`
 	ReceiptMime     string  `json:"receiptMime"`
 	ReceiptSize     int64   `json:"receiptSize"`
+	ReceiptPending  bool    `json:"receiptPending"`
 	CreatedAt       string  `json:"createdAt"`
 	UpdatedAt       string  `json:"updatedAt"`
 }

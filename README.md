@@ -47,7 +47,7 @@ Persona is a **local-first AI personal manager for one person**. It runs as a na
 </table>
 
 > [!NOTE]
-> Persona makes network requests only when you configure them: AI providers, your own MCP servers, and read-only ICS calendar subscriptions.
+> Persona makes network requests only when you configure them: AI providers, your own MCP servers, read-only ICS calendar subscriptions, and optional Cloud Sync through Supabase or Firebase.
 
 ## 🖼️ Preview
 
@@ -74,7 +74,7 @@ Persona is a **local-first AI personal manager for one person**. It runs as a na
 | **AI Chat** | Chat with OpenAI-compatible providers (including a KeyRoute preset), stream replies, call tools across every module, approve writes, audit actions, and undo changes. |
 | **MCP & Tools** | Run a local MCP server at `127.0.0.1:11436/mcp` with bearer-token auth and read-only mode, and connect to external `stdio` or `http` MCP servers. |
 | **Analysis & Updates** | Explore cross-module charts and daily/weekly reports with optional AI summaries and Markdown export. |
-| **Backup & Data** | Create one zip backup with a database snapshot, attachments, manifest, and non-secret settings. Schedule backups, restore with validation, and export notes as Markdown. |
+| **Backup & Data** | Create one zip backup with a database snapshot, attachments, manifest, and non-secret settings. Schedule backups, restore with validation, export notes as Markdown, and optionally sync devices end-to-end encrypted through Supabase or Firebase with on-demand attachment download. |
 | **Settings** | Configure profile, timezone, week start, currency, theme, local server, data folder, keyboard shortcuts, and app info. |
 
 <details>

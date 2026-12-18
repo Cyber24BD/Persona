@@ -28,9 +28,10 @@ const (
 
 // Service owns skills, progress logs, goals, resources and certificates.
 type Service struct {
-	db        *store.Store
-	dataDir   string
-	attachDir string
+	db              *store.Store
+	dataDir         string
+	attachDir       string
+	fetchAttachment func(int64) error
 }
 
 // NewService builds the skills service. dataDir is Persona's data folder;
@@ -42,6 +43,10 @@ func NewService(st *store.Store, dataDir string) *Service {
 		attachDir: filepath.Join(dataDir, "attachments"),
 	}
 }
+
+// SetAttachmentFetcher wires Cloud Sync so missing certificate attachment
+// files can be downloaded on demand before preview.
+func (s *Service) SetAttachmentFetcher(fn func(int64) error) { s.fetchAttachment = fn }
 
 func nowRFC() string { return time.Now().UTC().Format(time.RFC3339) }
 

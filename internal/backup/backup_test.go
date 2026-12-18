@@ -620,3 +620,104 @@ func TestCreateBackupNeedsFolder(t *testing.T) {
 		t.Fatalf("unexpected status with no folder: %+v", status)
 	}
 }
+
+func TestBackupExcludesSyncStateAndRestoreKeepsItLocal(t *testing.T) {
+	f := newFixture(t)
+	if err := f.st.SetSetting("profile_name", "Sam"); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		`CREATE TABLE sync_local (table_name TEXT NOT NULL, item_key TEXT NOT NULL, uid TEXT NOT NULL)`,
+		`CREATE TABLE sync_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+		`CREATE TABLE sync_attachments (attachment_id INTEGER PRIMARY KEY, uid TEXT, sha256 TEXT, status TEXT)`,
+	} {
+		if _, err := f.st.DB().Exec(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := f.st.DB().Exec(`INSERT INTO sync_local VALUES('notes', '1', 'uid1')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.st.DB().Exec(`INSERT INTO sync_meta VALUES('last_error', 'boom'), ('space_id', 'abc')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.st.DB().Exec(`INSERT INTO sync_attachments VALUES(1, 'uid1', 'sha', 'pending')`); err != nil {
+		t.Fatal(err)
+	}
+	for _, kv := range [][2]string{
+		{"sync_provider", "supabase"},
+		{"sync_enabled", "1"},
+		{"sync_supabase_url", "https://example.supabase.co"},
+		{"sync_auto", "0"},
+	} {
+		if err := f.st.SetSetting(kv[0], kv[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, err := f.svc.CreateBackup(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := zipEntries(t, res.Path)
+	var settings map[string]string
+	if err := json.Unmarshal(entries["settings.json"], &settings); err != nil {
+		t.Fatal(err)
+	}
+	if settings["profile_name"] != "Sam" {
+		t.Fatal("profile_name missing from backup settings")
+	}
+	for k := range settings {
+		if strings.HasPrefix(k, "sync_") {
+			t.Fatalf("sync setting %q leaked into settings.json", k)
+		}
+	}
+	// Snapshot database must have empty sync metadata tables and no sync_* settings.
+	snapPath := filepath.Join(t.TempDir(), "snapshot.db")
+	if err := os.WriteFile(snapPath, entries["persona.db"], 0o600); err != nil {
+		t.Fatal(err)
+	}
+	snap, err := store.Open(snapPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"sync_local", "sync_meta", "sync_attachments"} {
+		var n int
+		if err := snap.DB().QueryRow(`SELECT COUNT(*) FROM ` + table).Scan(&n); err != nil {
+			t.Fatalf("snapshot table %s: %v", table, err)
+		}
+		if n != 0 {
+			t.Fatalf("snapshot %s has %d rows", table, n)
+		}
+	}
+	var syncSettings int
+	if err := snap.DB().QueryRow(`SELECT COUNT(*) FROM settings WHERE substr(key,1,5)='sync_'`).Scan(&syncSettings); err != nil {
+		t.Fatal(err)
+	}
+	if syncSettings != 0 {
+		t.Fatalf("snapshot has %d sync settings", syncSettings)
+	}
+	_ = snap.Close()
+
+	// Creating the backup must not scrub the live database.
+	var live int
+	if err := f.st.DB().QueryRow(`SELECT COUNT(*) FROM sync_local`).Scan(&live); err != nil || live != 1 {
+		t.Fatalf("live sync_local changed: %d %v", live, err)
+	}
+	if v, ok, _ := f.st.GetSetting("sync_provider"); !ok || v != "supabase" {
+		t.Fatalf("live sync_provider changed: %q %v", v, ok)
+	}
+
+	// Restoring the backup drops sync settings and metadata from the restored DB.
+	if _, err := f.svc.RestoreBackup(context.Background(), res.Path); err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	if v, ok, _ := f.st.GetSetting("profile_name"); !ok || v != "Sam" {
+		t.Fatalf("profile_name lost on restore: %q %v", v, ok)
+	}
+	if v, ok, _ := f.st.GetSetting("sync_provider"); ok {
+		t.Fatalf("sync_provider restored: %q", v)
+	}
+	if err := f.st.DB().QueryRow(`SELECT COUNT(*) FROM sync_local`).Scan(&live); err != nil || live != 0 {
+		t.Fatalf("restored sync_local not empty: %d %v", live, err)
+	}
+}

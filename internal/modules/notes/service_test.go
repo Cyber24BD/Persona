@@ -599,3 +599,62 @@ func (f *fakeSkillCreator) CreateSkillFromIdea(name, description string) (int64,
 }
 
 var _ = errors.New
+
+func TestAttachmentLazyFetchHook(t *testing.T) {
+	e := newEnv(t)
+	svc := e.svc
+	n, err := svc.CreateNote(notes.NoteInput{Title: "Synced files", BodyMD: "hello"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := []byte("synced attachment payload")
+	att, err := svc.AddAttachment(n.ID, "synced.txt", "text/plain", base64.StdEncoding.EncodeToString(content))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(e.dir, "attachments", "notes")
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("expected one stored file, got %d (%v)", len(entries), err)
+	}
+	storedPath := filepath.Join(dir, entries[0].Name())
+	if err := os.Remove(storedPath); err != nil {
+		t.Fatal(err)
+	}
+	// Metadata-only placeholder is marked pending in note detail.
+	detail, err := svc.GetNote(n.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(detail.Attachments) != 1 || !detail.Attachments[0].Pending {
+		t.Fatalf("expected pending attachment placeholder, got %+v", detail.Attachments)
+	}
+	var fetched int64
+	svc.SetAttachmentFetcher(func(id int64) error {
+		fetched = id
+		return os.WriteFile(storedPath, content, 0o600)
+	})
+	data, err := svc.GetAttachmentData(att.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fetched != att.ID {
+		t.Fatalf("expected fetcher for attachment %d, got %d", att.ID, fetched)
+	}
+	raw, _ := base64.StdEncoding.DecodeString(data.Base64)
+	if string(raw) != string(content) {
+		t.Fatalf("unexpected fetched content %q", string(raw))
+	}
+	detail, err = svc.GetNote(n.ID)
+	if err != nil || detail.Attachments[0].Pending {
+		t.Fatalf("expected attachment no longer pending, got %+v (%v)", detail.Attachments, err)
+	}
+	// Fetcher errors propagate to the preview caller.
+	if err := os.Remove(storedPath); err != nil {
+		t.Fatal(err)
+	}
+	svc.SetAttachmentFetcher(func(id int64) error { return os.ErrNotExist })
+	if _, err := svc.GetAttachmentData(att.ID); err == nil {
+		t.Fatal("expected fetch error to propagate")
+	}
+}

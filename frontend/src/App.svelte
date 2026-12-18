@@ -34,6 +34,7 @@
   import { ai } from "./lib/stores/ai.svelte";
   import { mcp } from "./lib/stores/mcp.svelte";
   import { analysis } from "./lib/stores/analysis.svelte";
+  import { cloudSync } from "./lib/backupsync/state.svelte";
   import { onReminder } from "./lib/api/events";
   import { toasts } from "./lib/toast.svelte";
   import { navGroups, screenById } from "./lib/nav";
@@ -98,6 +99,8 @@
     const offMcp = mcp.attachEvents();
     void mcp.init();
     const offAnalysis = analysis.attachEvents();
+    const offSync = cloudSync.attachEvents();
+    void cloudSync.load();
     return () => {
       window.removeEventListener("online", updateNet);
       window.removeEventListener("offline", updateNet);
@@ -105,6 +108,7 @@
       offAi();
       offMcp();
       offAnalysis();
+      offSync();
     };
   });
 </script>
