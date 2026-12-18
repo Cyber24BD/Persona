@@ -64,6 +64,16 @@ secrets.fallback.*
 /backups/
 /exports/
 
+# --- Android build output --------------------------------------------------------
+
+*.apk
+*.aab
+.gradle/
+build/android/app/build/
+build/android/build/
+build/android/local.properties
+build/android/app/src/main/jniLibs/
+
 # --- Go / Wails build output -----------------------------------------------------
 
 /bin/

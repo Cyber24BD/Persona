@@ -1,0 +1,347 @@
+# Android Platform & Cross-Platform Architecture
+
+Persona supports Windows, Linux, and Android from one codebase. Android is not a fork:
+it runs the same Go modules, SQLite database schema, Wails service adapters, Cloud Sync engine,
+and Svelte UI. Only platform plumbing and build assets live in separate platform folders.
+
+---
+
+## 1. Repository analysis and design decisions
+
+Before Android work, Persona was a single Wails v3 desktop app:
+
+- `main.go` + `appservice_*.go` + `events.go` are the Wails shell and service adapters.
+- `internal/**` contains all business logic (modules, store, AI, MCP, backup, backupsync, server).
+- `frontend/**` is one responsive-capable Svelte 5 app, but the shell previously assumed a
+  248 px permanent sidebar and desktop-width content padding.
+- `build/windows` and `build/linux` already follow a folder-per-platform convention.
+- `internal/app/paths.go` only knew desktop OS conventions.
+- `internal/secrets` used `go-keyring` with a local fallback file.
+- Backup folder picking used a native folder dialog and failed on Android.
+
+Android decisions:
+
+1. **Wails v3 native Android host** — same `main.go`; Go is compiled as `libwails.so`
+   (`GOOS=android`, `CGO_ENABLED=1`, `-buildmode=c-shared`) with the NDK and loaded by the
+   Java host in `build/android`. WebView assets are served in-process by `WebViewAssetLoader`.
+   Root `main_android.go` (`//go:build android`) registers `main` with Wails via
+   `application.RegisterAndroidMain(main)`, so no generated build overlay is required.
+2. **Keep modules and sync untouched** — no Android-specific copies of module/backup/sync code.
+   Android uses the same encrypted Supabase/Firebase Cloud Sync, same Sync Key, same
+   provider credentials, and same auto-sync settings.
+3. **Platform folders** — `build/windows`, `build/linux`, and `build/android` hold platform
+   build/host assets. Go OS differences live next to the code as `*_android.go` / desktop files.
+4. **App sandbox storage** — Android data lives under `getFilesDir()/Persona` (database,
+   attachments, logs, exports, backups). Explicit `PERSONA_DATA_DIR` still overrides it.
+5. **Keystore-backed secrets** — API keys, MCP token, provider credentials, and the Sync Key
+   use `application.Mobile.Secure*` (Android Keystore/EncryptedSharedPreferences) with the
+   existing `secrets.fallback` file only when secure storage is unavailable.
+6. **Backup behavior on Android** — SAF exposes document URIs rather than filesystem paths.
+   `PickFolder` therefore selects an app-managed `backups/` folder for zip backups, while
+   "Restore from file..." still uses the Wails SAF file picker. Desktop keeps its native folder picker.
+7. **Auto-sync lifecycle** — the existing scheduler still runs while Persona is open. On Android,
+   when Cloud Sync is enabled with auto-sync on and fully configured, a low-priority foreground
+   service (`WailsForegroundService`, type `dataSync`) keeps the process alive in the background.
+   Turning sync/auto-sync off or clearing the Sync Key stops the service.
+8. **Mobile UI** — the shared Svelte UI adapts at narrow widths: slide-over navigation drawer,
+   bottom navigation, compact top bar, responsive paddings, wrapping actions/forms, and
+   scrollable full-width dialogs. Desktop layouts are unchanged at `>= 900px`.
+
+---
+
+## 2. Folder structure
+
+```
+Persona/
+├─ main.go                     # shared Wails entrypoint (desktop + Android)
+├─ main_android.go             # Android c-shared entrypoint registration (build tag android)
+├─ platform_android.go         # Android lifecycle/foreground-service hooks (build tag android)
+├─ platform_desktop.go         # no-op desktop hooks (build tag !android)
+├─ appservice_*.go             # shared Wails service adapters
+├─ internal/
+│  ├─ app/
+│  │  ├─ paths.go              # shared path resolution
+│  │  ├─ paths_android.go      # Android sandbox default data dir
+│  │  └─ paths_desktop.go      # Windows/Linux/macOS default data dirs
+│  ├─ secrets/
+│  │  ├─ secrets.go            # shared store API + fallback file
+│  │  ├─ platform_android.go   # Android secure storage
+│  │  └─ platform_keyring.go   # desktop OS keychain
+│  ├─ backupsync/              # SHARED Cloud Sync engine (unchanged)
+│  ├─ backup/                  # SHARED zip backup engine
+│  └─ ...                      # all other shared modules
+├─ frontend/src/               # SHARED Svelte 5 UI (responsive)
+├─ build/
+│  ├─ Taskfile.yml             # shared frontend/bindings tasks
+│  ├─ windows/                 # Windows build + NSIS assets
+│  ├─ linux/                   # Linux build + deb/AppImage assets
+│  └─ android/
+│     ├─ Taskfile.yml          # Android build/package/run tasks
+│     ├─ app/                  # Gradle module: AndroidManifest, Java Wails host, icons
+│     ├─ scripts/androidtool/  # cross-platform Android compile/assemble helper
+│     └─ settings.gradle etc.
+├─ docs/ANDROID.md             # this document (architecture, parity, build, release)
+└─ AGENTS.md                   # AI agent orientation and parity rules
+```
+
+---
+
+## 3. Cross-platform feature parity matrix
+
+| Feature area | Shared source of truth | Windows | Linux | Android | Android platform code |
+|---|---|---|---|---|---|
+| Modules/DB/migrations | `internal/modules/**`, `internal/store/**` | yes | yes | yes | same CGO SQLite + `sqlite_fts5` via NDK |
+| AI/MCP/analysis | `internal/ai`, `internal/mcp`, `internal/analysis` | yes | yes | yes | same |
+| Local HTTP/MCP server | `internal/server`, `main.go` | yes | yes | yes (127.0.0.1:11436) | same |
+| Cloud Sync (Supabase/Firebase) | `internal/backupsync/**`, `appservice_sync.go` | yes | yes | yes | same API/UX; `platform_android.go` foreground service keeps auto-sync alive |
+| Local backup/restore | `internal/backup/**`, `appservice_backup.go` | folder picker | folder picker | app sandbox `backups/`; SAF restore | `appservice_backup.go` platform branch + shared temp dir under `<dataDir>` |
+| Secure secrets | `internal/secrets` | OS keychain | Secret Service | Android Keystore-backed storage | `internal/secrets/platform_android.go` |
+| Data directory | `internal/app/paths.go` | `%APPDATA%\Persona` | XDG data dir | `filesDir/Persona` | `internal/app/paths_android.go` |
+| AI provider/API keys | shared settings/secrets | yes | yes | yes | secure storage |
+| Notes/Skills/Business attachments | shared modules | yes | yes | yes | same sandbox attachments; synced attachments on demand |
+| Svelte UI/screens | `frontend/src/**` | desktop layout | desktop layout | responsive mobile layout | shared media queries + mobile nav |
+| Reminders | shared hooks + `persona:changed`/events | in-app toast | in-app toast | in-app toast; local notification when backgrounded | `platform_android.go` |
+
+### Adding a feature safely
+
+1. Implement in shared Go/Svelte code first.
+2. If it touches OS-specific behavior, add/extend the platform implementations and update the table above.
+3. Keep service method names/payloads identical on every platform so bindings and sync remain stable.
+4. Test desktop (`windows:build` or `linux:build`), Android (`android:package`), Go tests, and `npm run check`.
+
+---
+
+## 4. Android implementation plan (completed milestones)
+
+- [x] Repository analysis and cross-platform architecture/folder plan (this document, `AGENTS.md`).
+- [x] Toolchain: JDK 21, Android SDK platform-tools/build-tools 35/platform 35, NDK 26.3, emulator + API 35 image.
+- [x] Wails Android host project added in `build/android` with Persona id/name/version/icons/manifest.
+- [x] Cross-platform Android build helper + Taskfile tasks (Windows/Linux/macOS).
+- [x] Android paths (`filesDir/Persona`) and Keystore-backed secrets with shared fallback.
+- [x] Backup folder behavior on Android + platform indicator in app status.
+- [x] Auto-sync foreground-service integration on Android (`SyncService` updates on config changes).
+- [x] Reminder local notification hook on Android.
+- [x] Responsive mobile Svelte shell (drawer, bottom navigation, compact top bar, fluid content/dialogs).
+- [x] Shared `sqlite_fts5` tag enabled for Android builds (same search behavior as desktop releases).
+- [x] Build, verify, and produce release APK (`bin/persona.apk`) + checksums.
+- [x] Update architecture, release, README, progress docs and tests.
+
+---
+
+## 5. Android build and packaging
+
+### Prerequisites
+
+- Go 1.26+ (toolchain in `go.mod`), Node 22+, npm, Wails v3 CLI (`wails3`).
+- JDK 21 (`JAVA_HOME`).
+- Android SDK (`ANDROID_HOME` or `ANDROID_SDK_ROOT`):
+  - `platform-tools`
+  - `platforms;android-35`
+  - `build-tools;35.0.0`
+  - `ndk;26.3.11579264` (or set `ANDROID_NDK_HOME`; any NDK r26+ works)
+  - optional: `emulator`, `system-images;android-35;google_apis;x86_64` (emulator) or `arm64-v8a` (Apple Silicon).
+- `build/android/scripts/androidtool` (run via `wails3 task android:install:deps` or
+  `go run ./build/android/scripts/androidtool check-deps`) verifies the same requirements.
+
+Environment variables used by the build:
+
+| Variable | Purpose |
+|---|---|
+| `ANDROID_HOME` / `ANDROID_SDK_ROOT` | SDK location |
+| `ANDROID_NDK_HOME` | Explicit NDK location (otherwise newest under `$ANDROID_HOME/ndk`) |
+| `JAVA_HOME` | JDK 21 for Gradle |
+| `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Optional release signing; otherwise release APK is signed with the debug keystore for install/testing |
+| `PERSONA_DATA_DIR` | Optional runtime data directory override (works on every platform) |
+
+### Build commands
+
+Run from the repository root. Android tasks work on Windows, Linux, and macOS because the
+NDK compile and Gradle wrapper invocation are handled by `build/android/scripts/androidtool`.
+
+```bash
+# Check Android development dependencies (Go, JDK, SDK, NDK, adb, emulator)
+wails3 task android:install:deps
+
+# Compile the shared Go code into libwails.so (plus frontend build) without assembling an APK
+wails3 task android:build
+
+wails3 task android:package          # release APK arm64 -> bin/persona.apk
+wails3 task android:package:fat      # release APK arm64 + x86_64 -> bin/persona.apk
+wails3 task android:bundle           # release AAB arm64 -> bin/persona.aab
+wails3 task android:bundle:fat       # release AAB arm64 + x86_64
+wails3 task android:run              # debug build + install + launch in emulator
+wails3 task android:run:device       # debug build for arm64 + install on connected device
+wails3 task android:deploy-device    # release APK on connected physical device
+wails3 task android:deploy-emulator  # release APK on Android emulator
+wails3 task android:compile:go:shared ARCH=arm64 PRODUCTION=true
+wails3 task android:assemble:apk:release
+```
+
+For the common production release, use one of:
+
+```bash
+wails3 task android:package          # arm64 real devices -> bin/persona.apk
+wails3 task android:package:fat      # arm64 + x86_64 (devices + emulator) -> bin/persona.apk
+```
+
+Artifacts in `bin/` are gitignored and must not be committed. Release APKs are signed with the
+Android debug keystore unless `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`,
+`ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` are set (use an absolute keystore path). Configure
+a real upload key before Play Store distribution (an AAB is required by Play).
+
+### How the Android build works
+
+1. The frontend builds to `frontend/dist` (embedded by `main.go`). For release builds the
+   production frontend build is used; debug builds use the dev frontend build.
+2. `build/android/scripts/androidtool compile` locates the NDK, selects the host toolchain,
+   sets `GOOS=android`, `GOARCH`, `CGO_ENABLED=1`, `CC/CXX` to the NDK API-21 clang wrapper,
+   and runs `go build -buildmode=c-shared` for the root package (which includes
+   `main_android.go` under the `android` tag) with `-tags debug,android,sqlite_fts5` or
+   `-tags production,android,sqlite_fts5`. The output is
+   `build/android/app/src/main/jniLibs/<abi>/libwails.so`. No generated overlay files are
+   created or tracked.
+3. Gradle (`gradlew assembleRelease` / `assembleDebug`, or `bundleRelease` for AAB) packages
+   the Java host, manifest, resources, and only the ABIs present in `jniLibs`. `androidtool
+   assemble` copies the result to `bin/persona.apk` (or `.aab`).
+4. `androidtool` also provides cross-platform emulator/device helpers (`run-apk` installs with
+   `adb install -r` so app data survives redeploys, `ensure-emulator`, `adb`, `logs`, `studio`,
+   `clean`, `check-deps`).
+
+### Branding/version locations (Android)
+
+- `build/android/app/build.gradle`: `versionCode`, `versionName`, `applicationId "com.persona.app"`.
+- `build/android/app/src/main/res/values/strings.xml`: `app_name = Persona`.
+- `build/android/app/src/main/res/mipmap-*/ic_launcher*.png` generated from `build/appicon.png`.
+- `build/android/Taskfile.yml`: `APP_ID` default `com.persona.app`.
+- Keep Android version aligned with `internal/app/app.go`, `build/config.yml`, Windows, Linux.
+
+Package identity note: the Java package/namespace stays `com.wails.app` because Wails' JNI
+symbols are tied to `Java_com_wails_app_*`; only the Android application ID is `com.persona.app`.
+The launcher component is therefore `com.persona.app/com.wails.app.MainActivity` (already used by tasks).
+
+---
+
+## 6. Android runtime specifics
+
+### Data and secrets
+
+- Data root: `application.Mobile.StoragePath()` (Android `getFilesDir()`) + `/Persona`.
+  Contains `persona.db` (WAL), `attachments/`, `logs/`, `exports/`, `backups/`.
+- Secrets: `application.Mobile.SecureSet/SecureGet/SecureDelete` (Keystore-backed
+  `EncryptedSharedPreferences`). If unavailable (e.g. API < 23 or init failure), the store
+  falls back to `secrets.fallback` with `0600` permissions. The same fallback is used on desktop
+  when the OS keychain is unavailable.
+- Cloud Sync Sync Key and provider credentials are stored through this same `secrets.Store`,
+  so Android syncs with the exact same E2E encryption and configuration as desktop.
+
+### Cloud Sync and auto-sync
+
+- `internal/backupsync` and `SyncService` are unchanged. All manual actions (provider setup,
+  Sync Key generate/use/clear, test connection, sync now, download pending attachments) work
+  identically on Android.
+- Auto-sync runs every 60 seconds while the app process is alive, gated by the same settings.
+- When auto-sync is active and fully configured, Android starts `WailsForegroundService`
+  (ongoing notification: "Persona Cloud Sync — Automatic sync is on") so the process is less
+  likely to be killed in the background. Disabling sync/auto-sync or clearing the key stops it;
+  generating or setting a Sync Key and saving provider settings refresh the service state.
+  Android 13+ may ask for notification permission when the service starts; denying it does not
+  disable sync while the app is open. Android 15's six-hour `dataSync` timeout stops the service
+  cleanly, and resuming the app restarts it when sync is still configured and enabled.
+
+### Backups and restore
+
+- On Android, "Choose folder..." in Backup & Data selects the app sandbox folder
+  `<dataDir>/backups` (there is no native directory picker with a filesystem path via SAF).
+- Manual/scheduled backups, retention, validation, restore with safety backup, and Markdown
+  exports all run the same Go code and work on Android. Temporary backup/restore staging files
+  are created under `<dataDir>/persona-backup-*` / `<dataDir>/persona-restore-*` instead of
+  the process temp directory, because Android does not make `/data/local/tmp` writable to apps.
+- "Restore from file..." uses the Wails Android open-file dialog (SAF), which copies the chosen
+  zip into app cache and returns a real path to the existing restore code.
+- Desktop retains the native folder picker unchanged.
+
+### Reminders and events
+
+- In-app reminder events (`reminder:fired`) and all `persona:changed` / sync events work
+  through Wails events as on desktop.
+- On Android, `platform_android.go` also posts a local notification for fired reminders while
+  the app is backgrounded (permission requested by Wails on Android 13+ when needed).
+- The local HTTP server still binds `127.0.0.1:11436` on Android, so `/health` and `/mcp`
+  remain available to local clients on the device.
+
+### Lifecycle
+
+- Wails calls `main()` on a Go goroutine when `MainActivity` initializes; `application.New`
+  creates one fullscreen WebView window.
+- On shutdown `OnShutdown` closes the runtime (stops schedulers/modules, shuts down server, closes DB).
+- `platform_android.go` wires Wails lifecycle events (`Common.ApplicationStarted`,
+  `Android.ActivityResumed/Paused/Stopped`) to foreground tracking and the auto-sync foreground
+  service, without duplicating shared app logic.
+
+---
+
+## 7. Mobile frontend layout
+
+The shared Svelte UI uses `frontend/src/app.css` and `App.svelte` responsive breakpoints:
+
+- `< 900px`: sidebar becomes an off-canvas drawer opened by the header menu button; a bottom
+  navigation bar exposes Today, Todos, Schedule, Notes and a "More" drawer button. The header
+  shows a compact search trigger, Ask AI button, and hides desktop-only status text. Content
+  padding shrinks; page headers wrap actions; modals/drawers fit within the viewport and scroll.
+- `>= 900px`: the original 248 px sidebar and desktop top bar/layout are preserved.
+- Safe areas (`viewport-fit=cover`, `env(safe-area-inset-*)`) are respected for notches/gesture bars.
+- Backup & Data and Cloud Sync panels are verified at phone (390×844) and tablet/desktop widths.
+
+---
+
+## 8. Verification checklist
+
+- `go test ./internal/...`
+- `go test -tags sqlite_fts5 ./internal/...`
+- `cd frontend && npm run check && npm run build`
+- `wails3 task android:package` (release APK) and/or `wails3 task android:package:fat`
+- `wails3 task windows:build` (regression check on shared code)
+- Android emulator install/launch when virtualization/emulator is available:
+  `wails3 task android:run` or `adb install -r bin/persona.apk` + launch
+  `com.persona.app/com.wails.app.MainActivity`; check logcat and live UI.
+- If emulator hardware acceleration is unavailable, verify the APK with `aapt2 dump badging`,
+  `apkanalyzer`, unit tests/builds, and mocked-Wails headless browser QC at mobile viewport.
+- Verify Cloud Sync status/setup flow renders and works in mobile layout (mock provider API in QC,
+  real sync behavior covered by existing `internal/backupsync` tests).
+- Check no secrets or build artifacts are tracked.
+
+### Verified in this environment (Android 15 / API 35 x86_64 emulator)
+
+- Debug APK built through `androidtool`/Gradle, installed and launched on `emulator-5554`.
+- Mobile UI: Today card layout, bottom navigation, "More" slide-over drawer, Backup & Data and
+  Cloud Sync panels at phone width; edge-to-edge status/navigation bars and IME resizing.
+- App sandbox data directory and backup folder (`files/Persona/backups`); "Backup now" produces
+  a valid zip; restoring it creates a safety backup in the same folder and reloads the app.
+- Quick-add task persisted across `am force-stop` and relaunch.
+- Cloud Sync provider/Sync Key setup stored secrets through Android Keystore-backed storage;
+  status changed to ready; auto-sync foreground service started/stopped on toggle; notification
+  permission flow handled by Android without crashing.
+- Reminder notification and foreground-service hooks compile with the `android` build tag and
+  are wired to shared app lifecycle/events.
+- Production fat APK built with `wails3 task android:package:fat` (`bin/persona.apk`, 19,094,222
+  bytes, package `com.persona.app`, versionName `0.1.0`, ABIs `arm64-v8a` and `x86_64`, signed
+  with the debug keystore until release signing env vars are configured). Verified with
+  `aapt2 dump badging` and `apksigner verify --verbose --print-certs`, installed over the
+  debug build with `adb install -r`, launched on `emulator-5554`, and checked for crashes in
+  logcat. SHA-256: `dec03eea9e7098b992ea020e11f2dea2cf1e4649d1fc12d6ad31018be6e13351`
+  (artifact in gitignored `bin/`).
+
+---
+
+## 9. Release notes
+
+For a release build:
+
+1. Bump version in all locations listed in `docs/RELEASE.md`.
+2. Ensure `build/android/app/src/main/res/mipmap-*/` icons are current (from `build/appicon.png`).
+3. Run checks above.
+4. Produce artifacts:
+   - Windows: `bin/persona.exe` (portable), NSIS installer.
+   - Linux: `bin/persona`, `.deb`, `.AppImage`.
+   - Android: `bin/persona.apk` (arm64; or fat APK for emulator+device) and optional `bin/persona.aab`.
+5. Publish SHA-256 checksums for every artifact. Do not commit artifacts.

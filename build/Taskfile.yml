@@ -85,7 +85,10 @@ tasks:
     generates:
       - "windows/icon.ico"
     cmds:
-      - mkdir -p darwin
+      - cmd: powershell -NoProfile -Command "New-Item -ItemType Directory -Force -Path darwin | Out-Null"
+        platforms: [windows]
+      - cmd: mkdir -p darwin
+        platforms: [linux, darwin]
       - wails3 generate icons -input appicon.png -windowsfilename windows/icon.ico -macfilename darwin/icon.icns
 
   dev:frontend:

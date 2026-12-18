@@ -386,7 +386,10 @@ type attachmentEntry struct {
 // buildBackupZip makes a consistent database snapshot, hashes it and writes
 // the zip to a temporary file. The caller must call cleanup.
 func (s *Service) buildBackupZip(ctx context.Context, now time.Time) (string, Manifest, func(), error) {
-	tmpDir, err := os.MkdirTemp("", "persona-backup-*")
+	// Keep temporary files inside Persona's data folder. Android's process
+	// temp directory (/data/local/tmp) is not writable by apps, and the data
+	// folder is guaranteed to exist and be writable on every platform.
+	tmpDir, err := os.MkdirTemp(s.dataDir, "persona-backup-*")
 	cleanup := func() { _ = os.RemoveAll(tmpDir) }
 	if err != nil {
 		return "", Manifest{}, cleanup, err
@@ -440,7 +443,7 @@ func (s *Service) buildBackupZip(ctx context.Context, now time.Time) (string, Ma
 		return "", Manifest{}, cleanup, err
 	}
 
-	tmpZip, err := os.CreateTemp("", "persona-backup-*.zip")
+	tmpZip, err := os.CreateTemp(tmpDir, "persona-backup-*.zip")
 	if err != nil {
 		cleanup()
 		return "", Manifest{}, cleanup, err

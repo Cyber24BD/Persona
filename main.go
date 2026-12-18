@@ -38,10 +38,10 @@ func main() {
 	log.Printf("Data directory: %s", rt.Paths.DataDir)
 
 	rt.Todos.SetReminderHook(func(t todos.Task) {
-		emit("reminder:fired", ReminderEvent{Module: "todos", EntityID: t.ID, Title: t.Title, DueDate: t.DueDate, DueTime: t.DueTime})
+		emitReminder(ReminderEvent{Module: "todos", EntityID: t.ID, Title: t.Title, DueDate: t.DueDate, DueTime: t.DueTime})
 	})
 	rt.Habits.SetReminderHook(func(h habits.Habit) {
-		emit("reminder:fired", ReminderEvent{Module: "habits", EntityID: h.ID, Title: h.Name, DueDate: time.Now().Format("2006-01-02"), DueTime: h.ReminderTime})
+		emitReminder(ReminderEvent{Module: "habits", EntityID: h.ID, Title: h.Name, DueDate: time.Now().Format("2006-01-02"), DueTime: h.ReminderTime})
 	})
 	rt.Schedule.SetReminderHook(func(r schedule.Reminder) {
 		dueDate := r.StartAt
@@ -51,7 +51,7 @@ func main() {
 			dueDate = l.Format("2006-01-02")
 			dueTime = l.Format("15:04")
 		}
-		emit("reminder:fired", ReminderEvent{Module: "schedule", EntityID: r.EventID, Title: r.Title, DueDate: dueDate, DueTime: dueTime})
+		emitReminder(ReminderEvent{Module: "schedule", EntityID: r.EventID, Title: r.Title, DueDate: dueDate, DueTime: dueTime})
 	})
 
 	rt.AI.SetEmit(func(name string, payload any) {
@@ -110,6 +110,8 @@ func main() {
 		BackgroundColour: application.NewRGB(246, 245, 241),
 		URL:              "/",
 	})
+
+	platformAfterStart(wailsApp, rt)
 
 	if err := wailsApp.Run(); err != nil {
 		fmt.Println("Error:", err)

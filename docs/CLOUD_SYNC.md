@@ -1,8 +1,11 @@
 # Cloud Sync
 
 Persona can optionally sync your data, non-secret settings and attachments
-between your own devices through **Supabase** or **Firebase**. Local zip
-backups continue to work independently.
+between your own devices (Windows, Linux, and Android) through **Supabase** or
+**Firebase**. Local zip backups continue to work independently.
+
+Cloud Sync runs on the same shared Go engine on every platform, so the same
+Sync Key and provider configuration work across desktop and Android.
 
 Cloud Sync is end-to-end encrypted on device:
 
@@ -10,9 +13,10 @@ Cloud Sync is end-to-end encrypted on device:
   sync space and derives an AES-256-GCM key with PBKDF2-HMAC-SHA256.
 - Every row, setting and attachment file is encrypted before upload. The
   provider only stores ciphertext.
-- The Sync Key and provider credentials are stored in your OS keychain (or the
-  local 0600 fallback file), never in the database, logs, backups or sync
-  payloads.
+- The Sync Key and provider credentials are stored in your OS keychain
+  (OS keychain on desktop; Android Keystore-backed encrypted storage on Android;
+  the local 0600 fallback file only when secure storage is unavailable), never
+  in the database, logs, backups or sync payloads.
 - There is no Persona account or PIN system. The provider sees only encrypted
   objects and blobs.
 
@@ -93,6 +97,15 @@ Use a dedicated Supabase project for Persona sync.
 - **Sync enabled** turns syncing on or off. **Auto-sync** runs a sync check
   about every 60 seconds while Persona is open, only when enabled, configured
   with a provider and a Sync Key, and auto-sync is on.
+  - On **Android**, while auto-sync is active and fully configured, Persona
+    starts a low-priority `dataSync` foreground service (ongoing notification
+    "Persona Cloud Sync — Automatic sync is on") so the process keeps running
+    in the background. Disabling sync/auto-sync or clearing the Sync Key stops
+    the service. Android 13+ may ask for notification permission when the
+    service starts; denying it does not disable sync while the app is open.
+    Android 15's six-hour `dataSync` timeout is handled cleanly (the service
+    stops without crashing and restarts on the next app resume when auto-sync
+    is still active; the scheduler continues while the app is open).
 - **Sync now** runs one cycle immediately: uploads local changes and downloads
   remote changes plus attachment blobs referenced by new metadata.
 - **Test connection** validates the provider configuration and read access.
@@ -118,7 +131,9 @@ Backup zips exclude Cloud Sync configuration settings and `sync_local`,
 `sync_attachments`, `sync_meta` tables. The device ID lives in
 `<data folder>/sync/device.json` outside the database so a restore never
 duplicates a device identity. Backups also never contain provider credentials or
-the Sync Key.
+the Sync Key. On Android the data folder is the app sandbox
+(`filesDir/Persona`), and backup/restore staging files are kept inside that
+folder rather than the unwritable process temp directory.
 
 Security notes:
 
@@ -136,5 +151,10 @@ Security notes:
 - **Attachment says ready to sync**: the metadata is on this device but the
   file is not. Open a preview while online with the same Sync Key, or fetch it
   from the pending attachments panel.
+- **Android**: set up the provider and Sync Key exactly as on desktop; settings
+  and secrets are stored in Android Keystore-backed storage inside the app
+  sandbox. Use **Sync now** for an immediate cycle while testing.
 - **Other device not seeing changes**: make sure both devices use the same Sync
-  Key and the same provider/project, then click **Sync now** on both.
+  Key and the same provider/project, then click **Sync now** on both. On Android,
+  confirm internet access and that the app was not force-stopped while waiting
+  for background auto-sync.

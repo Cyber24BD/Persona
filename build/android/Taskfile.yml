@@ -1,0 +1,206 @@
+version: '3'
+
+# Android build tasks. All host-specific work (NDK discovery, Go cross
+# compilation, Gradle wrapper invocation, adb/emulator helpers) is done by
+# build/android/scripts/androidtool so the same task names work on Windows,
+# Linux, and macOS.
+
+includes:
+  common: ../Taskfile.yml
+
+vars:
+  APP_NAME: '{{.APP_NAME | default "persona"}}'
+  BIN_DIR: '{{.BIN_DIR | default "bin"}}'
+  APP_ID: '{{.APP_ID | default "com.persona.app"}}'
+  ACTIVITY: 'com.wails.app.MainActivity'
+  TOOL: 'go run ./build/android/scripts/androidtool'
+
+tasks:
+  install:deps:
+    summary: Check Android development dependencies
+    cmds:
+      - '{{.TOOL}} check-deps'
+
+  build:
+    summary: Creates a debug build of the application for Android
+    deps:
+      - task: common:go:mod:tidy
+      - task: common:build:frontend
+        vars:
+          DEV: '{{if eq .PRODUCTION "true"}}false{{else}}true{{end}}'
+    cmds:
+      - '{{.TOOL}} compile -arch {{.ARCH | default "host"}} -production={{.PRODUCTION}}'
+    vars:
+      PRODUCTION: '{{.PRODUCTION | default "false"}}'
+
+  compile:go:shared:
+    summary: Compile Go code to a shared library (.so) for one Android ABI
+    cmds:
+      - '{{.TOOL}} compile -arch {{.ARCH | default "host"}} -production={{.PRODUCTION}}'
+    vars:
+      PRODUCTION: '{{.PRODUCTION | default "false"}}'
+
+  compile:go:all-archs:
+    summary: Compile Go code for all Android architectures (fat APK)
+    cmds:
+      - '{{.TOOL}} compile -arch arm64 -production={{.PRODUCTION}}'
+      - '{{.TOOL}} compile -arch amd64 -production={{.PRODUCTION}} -clean=false'
+    vars:
+      PRODUCTION: '{{.PRODUCTION | default "false"}}'
+
+  package:
+    summary: Packages a production build of the application into a signed release APK
+    desc: |
+      Builds for arm64 by default (covers 99%+ of real devices). Set ARCH=amd64
+      for emulator-only APKs, or use package:fat for a universal APK.
+    deps:
+      - task: build
+        vars:
+          PRODUCTION: "true"
+          ARCH: '{{.ARCH | default "arm64"}}'
+    cmds:
+      - '{{.TOOL}} assemble -variant release -type apk -app-name {{.APP_NAME}} -bin-dir {{.BIN_DIR}}'
+
+  package:fat:
+    summary: Packages a production build for all architectures (fat APK)
+    deps:
+      - task: build
+        vars:
+          PRODUCTION: "true"
+          ARCH: arm64
+    cmds:
+      - '{{.TOOL}} compile -arch amd64 -production=true -clean=false'
+      - '{{.TOOL}} assemble -variant release -type apk -app-name {{.APP_NAME}} -bin-dir {{.BIN_DIR}}'
+
+  bundle:
+    summary: Packages a production AAB (Android App Bundle) for Play Store submission
+    desc: |
+      Builds for arm64 by default. Set ARCH=amd64 for emulator builds, or use
+      bundle:fat for a universal AAB.
+    deps:
+      - task: build
+        vars:
+          PRODUCTION: "true"
+          ARCH: '{{.ARCH | default "arm64"}}'
+    cmds:
+      - '{{.TOOL}} assemble -variant release -type aab -app-name {{.APP_NAME}} -bin-dir {{.BIN_DIR}}'
+
+  bundle:fat:
+    summary: Packages a production AAB for all architectures
+    deps:
+      - task: build
+        vars:
+          PRODUCTION: "true"
+          ARCH: arm64
+    cmds:
+      - '{{.TOOL}} compile -arch amd64 -production=true -clean=false'
+      - '{{.TOOL}} assemble -variant release -type aab -app-name {{.APP_NAME}} -bin-dir {{.BIN_DIR}}'
+
+  assemble:apk:
+    summary: Assembles a debug APK using Gradle
+    cmds:
+      - '{{.TOOL}} assemble -variant debug -type apk -app-name {{.APP_NAME}} -bin-dir {{.BIN_DIR}}'
+
+  assemble:apk:release:
+    summary: Assembles a release APK using Gradle (signed with the debug keystore unless ANDROID_KEYSTORE_FILE is set)
+    cmds:
+      - '{{.TOOL}} assemble -variant release -type apk -app-name {{.APP_NAME}} -bin-dir {{.BIN_DIR}}'
+
+  assemble:aab:
+    summary: Assembles a debug AAB (Android App Bundle) using Gradle
+    cmds:
+      - '{{.TOOL}} assemble -variant debug -type aab -app-name {{.APP_NAME}} -bin-dir {{.BIN_DIR}}'
+
+  assemble:aab:release:
+    summary: Assembles a release AAB for Play Store upload (signed with the debug keystore unless ANDROID_KEYSTORE_FILE is set)
+    cmds:
+      - '{{.TOOL}} assemble -variant release -type aab -app-name {{.APP_NAME}} -bin-dir {{.BIN_DIR}}'
+
+  generate:android:bindings:
+    internal: true
+    summary: Generates TypeScript bindings for Android
+    sources:
+      - "**/*.go"
+      - go.mod
+      - go.sum
+    generates:
+      - frontend/bindings/**/*
+    cmds:
+      # Bindings are generated from the Go AST; CGO is disabled so the NDK
+      # is not required for this step.
+      - wails3 generate bindings -f '-tags android' -clean=true -ts -i
+    env:
+      GOOS: android
+      CGO_ENABLED: 0
+
+  ensure-emulator:
+    summary: Ensure an Android Emulator is running
+    cmds:
+      - '{{.TOOL}} ensure-emulator'
+
+  deploy-emulator:
+    summary: Deploy the packaged release APK to the Android Emulator
+    deps:
+      - task: ensure-emulator
+      - task: package
+        vars:
+          ARCH: '{{.ARCH | default "host"}}'
+    cmds:
+      - '{{.TOOL}} run-apk -emulator -app-name {{.APP_NAME}} -bin-dir {{.BIN_DIR}} -app-id {{.APP_ID}} -activity {{.ACTIVITY}}'
+
+  run:
+    summary: Build, install and launch a debug build in the Android Emulator
+    deps:
+      - task: ensure-emulator
+      - task: build
+        vars:
+          PRODUCTION: "false"
+          ARCH: '{{.ARCH | default "host"}}'
+    cmds:
+      - task: assemble:apk
+      - '{{.TOOL}} run-apk -emulator -app-name {{.APP_NAME}} -bin-dir {{.BIN_DIR}} -app-id {{.APP_ID}} -activity {{.ACTIVITY}}'
+
+  device:list:
+    summary: Lists connected Android devices and emulators (serials)
+    cmds:
+      - '{{.TOOL}} adb devices -l'
+
+  run:device:
+    summary: Build, install and launch a debug build on a connected physical Android device
+    deps:
+      - task: build
+        vars:
+          PRODUCTION: "false"
+          ARCH: '{{.ARCH | default "arm64"}}'
+    cmds:
+      - task: assemble:apk
+      - '{{.TOOL}} run-apk -physical -app-name {{.APP_NAME}} -bin-dir {{.BIN_DIR}} -app-id {{.APP_ID}} -activity {{.ACTIVITY}}{{if .DEVICE_ID}} -device {{.DEVICE_ID}}{{end}}'
+
+  deploy-device:
+    summary: Deploy the packaged release APK to a connected physical Android device
+    deps:
+      - task: package
+        vars:
+          ARCH: '{{.ARCH | default "arm64"}}'
+    cmds:
+      - '{{.TOOL}} run-apk -physical -app-name {{.APP_NAME}} -bin-dir {{.BIN_DIR}} -app-id {{.APP_ID}} -activity {{.ACTIVITY}}{{if .DEVICE_ID}} -device {{.DEVICE_ID}}{{end}}'
+
+  studio:
+    summary: Open the Android host project in Android Studio
+    cmds:
+      - '{{.TOOL}} studio'
+
+  logs:
+    summary: Stream Android logcat filtered to Persona/Wails
+    cmds:
+      - '{{.TOOL}} logs'
+
+  logs:all:
+    summary: Stream all Android logcat (verbose)
+    cmds:
+      - '{{.TOOL}} logs -all'
+
+  clean:
+    summary: Clean Android build artifacts
+    cmds:
+      - '{{.TOOL}} clean'

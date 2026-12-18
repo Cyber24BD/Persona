@@ -3,6 +3,7 @@
   import PageHeader from "../components/PageHeader.svelte";
   import ConfirmDialog from "../components/ConfirmDialog.svelte";
   import { backup } from "../stores/backup.svelte";
+  import { app } from "../stores/app.svelte";
   import CloudSyncPanel from "../backupsync/CloudSyncPanel.svelte";
   import type { Manifest, RestoreResult } from "../../../bindings/persona/internal/backup/models";
   import { errorMessage } from "../format";
@@ -39,6 +40,7 @@
   });
 
   const folderSet = $derived(backup.schedule.folder.trim() !== "");
+  const isAndroid = $derived(app.status?.platform === "android");
   const busy = $derived(backup.backingUp || restoring || validating);
 
   function when(iso: string): string {
@@ -166,7 +168,12 @@ Persona reloads after the restore.`;
         <h3 class="text-[13px] font-semibold text-ink">Backup folder</h3>
       </div>
       <p class="mt-1 text-xs leading-relaxed text-muted">
-        Every backup is one zip file in this folder. Pick any folder, including a Google Drive, Dropbox or OneDrive folder that syncs to the cloud.
+        {#if isAndroid}
+          On Android, backups are stored in Persona's app folder on this device. Use the button below to set it; you can restore any
+          backup zip you pick from device storage.
+        {:else}
+          Every backup is one zip file in this folder. Pick any folder, including a Google Drive, Dropbox or OneDrive folder that syncs to the cloud.
+        {/if}
       </p>
       <label class="label mt-3" for="backup-folder">Folder path</label>
       <input
@@ -179,7 +186,7 @@ Persona reloads after the restore.`;
       />
       <div class="mt-2.5 flex flex-wrap gap-2">
         <button class="btn-secondary !h-8 !px-3 !text-xs" onclick={() => void backup.pickFolder()} disabled={backup.savingFolder || backup.loading}>
-          <FolderOpen size={13} /> Choose folder…
+          <FolderOpen size={13} /> {isAndroid ? "Use app folder" : "Choose folder…"}
         </button>
         <button class="btn-primary !h-8 !px-3 !text-xs" onclick={() => void saveFolder()} disabled={backup.savingFolder}>
           {#if backup.savingFolder}<Loader2 size={13} class="animate-spin" />{:else}<Save size={13} />{/if}

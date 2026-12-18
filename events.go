@@ -33,3 +33,10 @@ func emitChanged(module, action string, ids ...int64) {
 	}
 	emit("persona:changed", ChangedEvent{Module: module, Action: action, IDs: ids})
 }
+
+// emitReminder tells the UI a reminder fired and lets the platform layer add a
+// native notification where supported (Android while backgrounded).
+func emitReminder(ev ReminderEvent) {
+	emit("reminder:fired", ev)
+	platformNotifyReminder(ev)
+}

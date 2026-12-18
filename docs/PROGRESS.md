@@ -1,14 +1,14 @@
 # Progress Tracker
 
 Project: **Persona — AI Personal Management Software**
-Last updated: 2026-12-17
+Last updated: 2026-12-19
 
 ---
 
 ## Current Status
 
-**Phase:** M12 code, checks and docs complete — Windows portable exe built; NSIS installer and Linux `.deb`/AppImage builds still need hosts with `makensis` / the Linux GTK3 + WebKit2GTK toolchain
-**Code written:** Yes (app shell, Projects + Kanban boards, Todos, Habits, Notes & Brainstorm, Skills, Schedule, Business, AI workspace, MCP server + client, Analysis & Updates, Backup & Data, Settings, real Today data)
+**Phase:** M12 + Android (M13) complete — Windows portable exe and Android release APK built; NSIS installer and Linux `.deb`/AppImage builds still need hosts with `makensis` / the Linux GTK3 + WebKit2GTK toolchain
+**Code written:** Yes (app shell, Projects + Kanban boards, Todos, Habits, Notes & Brainstorm, Skills, Schedule, Business, Whiteboards, AI workspace, MCP server + client, Analysis & Updates, Backup & Data, Cloud Sync, Settings, real Today data, Android native host + responsive mobile UI)
 
 ---
 
@@ -113,11 +113,24 @@ Last updated: 2026-12-17
 - [x] README, usage guide, release checklist
 - [x] Checks: `go test ./internal/...`, `go test -tags sqlite_fts5 ./internal/...`, `go vet ./internal/... .`, `svelte-check`, `npm run build`, Windows portable build pass
 
+### M13 — Android platform & cross-platform architecture
+- [x] Repository analysis and architecture/folder plan (`docs/ANDROID.md`, `AGENTS.md`)
+- [x] Wails v3 native Android host in `build/android` (Gradle project, Java WebView host, manifest, Persona id/label/version/icons, edge-to-edge insets)
+- [x] Cross-platform `build/android/scripts/androidtool` + Android Taskfile tasks (compile/assemble/run/device/AAB/check-deps/clean)
+- [x] Android sandbox paths (`internal/app/paths_android.go`) and Keystore-backed secrets (`internal/secrets/platform_android.go`) with shared fallback
+- [x] Android backup folder behavior, platform status indicator, SAF restore path, and app-writable backup/restore temp directories
+- [x] Auto-sync foreground service integration with shared `SyncService` settings; Android 15 timeout handling
+- [x] Background reminder local notification hook
+- [x] Shared responsive mobile Svelte shell (drawer, bottom nav, compact top bar, mobile dialogs/toasts)
+- [x] Android build tags include `sqlite_fts5`; root `main_android.go` entrypoint (no generated overlay)
+- [x] Emulator QC: mobile UI, backup/restore, task persistence across force-stop, Keystore sync setup, foreground service start/stop
+- [x] Production fat release APK (`bin/persona.apk`, arm64 + x86_64) built, verified with `aapt2`/`apksigner`, and launched on the emulator; docs synced
+- [x] Checks: `go test ./internal/...`, `go test -tags sqlite_fts5 ./internal/...`, `go vet`, `npm run check`, `npm run build`, Windows portable regression build, Android debug + release APK builds
+
 ---
 
 ## Later Roadmap
 
-- [ ] Android APK (headless server + WebView wrapper; mobile layout)
 - [ ] Direct Google Drive and Dropbox backup via OAuth
 - [ ] Google Calendar two-way sync, CalDAV, `.ics` export
 - [ ] Optional PIN lock
@@ -197,3 +210,11 @@ Last updated: 2026-12-17
 | 2026-12-17 | M12: `internal/server` health and shutdown tests added; `Taskfile.yml` `test` runs plain + `sqlite_fts5` Go tests and `svelte-check` + frontend build |
 | 2026-12-17 | M12: Windows portable `bin/persona.exe` built with syso resources and `production,sqlite_fts5`; NSIS `project.nsi` set to per-user install (`WAILS_INSTALL_SCOPE "user"`); `docs/RELEASE.md` covers Windows portable/NSIS and Linux deb/AppImage commands (those packages were not built on this Windows host) |
 | 2026-12-17 | M12: `README.md` and `docs/USAGE.md` written for v1 (features, build, data locations, every screen, AI, MCP, backup/restore, troubleshooting) |
+| 2026-12-19 | M13 Android: Wails v3 native Android host in `build/android` loads the same `main.go`/`internal/**`/`frontend/**` code as `libwails.so`; no Android fork of modules, sync, backup or screens |
+| 2026-12-19 | M13 Android: application ID `com.persona.app`, Java/Wails host package stays `com.wails.app` (JNI symbols), label `Persona`, version aligned with desktop; root `main_android.go` registers `main` with `application.RegisterAndroidMain` |
+| 2026-12-19 | M13 Android: app sandbox data dir `filesDir/Persona`; Keystore-backed `application.Mobile.Secure*` secrets with shared fallback; SAF open-file picker for restore; backup folder defaults to `<dataDir>/backups` |
+| 2026-12-19 | M13 Android: auto-sync uses shared scheduler + `WailsForegroundService` (`dataSync`) while enabled/auto/configured; foreground/background lifecycle tracked via Wails Android activity events; background reminders post local notifications |
+| 2026-12-19 | M13 Android: responsive UI switches below 900px to a slide-over navigation drawer, compact top bar and bottom navigation (Today/Todos/Schedule/Notes/More); safe areas and dialogs adapted; desktop layout preserved |
+| 2026-12-19 | M13 Android: backup/restore staging temp dirs moved from process temp (`/data/local/tmp`, unwritable on Android) to `<dataDir>/persona-backup-*` / `<dataDir>/persona-restore-*`; fixes "Backup now" and restore on Android for all platforms |
+| 2026-12-19 | M13 Android: `androidtool` provides cross-platform NDK/Gradle/adb/emulator helpers; `android:package` builds arm64 APK, `android:package:fat` builds arm64+x86_64, `android:bundle` builds AAB; release signing uses `ANDROID_KEYSTORE_*` or debug keystore fallback; installs use `adb install -r` to preserve app data |
+| 2026-12-19 | M13 Android: production fat APK `bin/persona.apk` (19,094,222 bytes, `com.persona.app` 0.1.0, arm64-v8a + x86_64) verified with `aapt2`/`apksigner` and launched on Android 15 emulator; SHA-256 `dec03eea9e7098b992ea020e11f2dea2cf1e4649d1fc12d6ad31018be6e13351` |

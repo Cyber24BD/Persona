@@ -1,15 +1,18 @@
 # Persona — Usage Guide
 
-Persona is a local-first desktop app for one person. It keeps projects, tasks, habits, skills, notes, business records, a calendar, AI chat, MCP tools and backups in one place.
+Persona is a local-first app for one person on Windows, Linux, and Android. It keeps projects, tasks, habits, skills, notes, business records, a calendar, AI chat, MCP tools and backups in one place.
 
 ## First start
 
 1. Start Persona. It creates its data folder and database on first run:
    - Windows: `%APPDATA%\Persona`
    - Linux: `$XDG_DATA_HOME/persona` or `~/.local/share/persona`
+   - Android: the app sandbox `filesDir/Persona` (shown on the **Backup & Data** screen)
 2. Open **Settings** and set your name, timezone, week start and currency.
 3. (Optional) Open **AI Chat → Providers** and add an OpenAI-compatible provider, or use the **KeyRoute preset** (`http://127.0.0.1:11435/v1`) when KeyRoute is running.
-4. (Optional) Open **Backup & Data** and choose a backup folder, for example a Google Drive, Dropbox or OneDrive folder.
+4. (Optional) Open **Backup & Data** and choose a backup folder, for example a Google Drive, Dropbox or OneDrive folder. On Android, backups use the app-managed `backups/` folder ("Use app folder"); you can still restore any zip picked from device storage.
+
+On Android phones, use the bottom navigation (Today, Todos, Schedule, Notes) and the **More** button or top-left menu for every other screen; dialogs fit the screen and scroll. Cloud Sync, backups, AI/MCP settings and modules work the same as on desktop.
 
 All screens except AI chat and ICS calendar sync work fully offline.
 

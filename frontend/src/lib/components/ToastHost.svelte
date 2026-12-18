@@ -3,7 +3,7 @@
   import { CircleCheck, CircleAlert, Info, X } from "lucide-svelte";
 </script>
 
-<div class="pointer-events-none fixed bottom-5 right-5 z-50 flex w-96 max-w-[calc(100vw-2.5rem)] flex-col gap-2">
+<div class="pointer-events-none fixed bottom-20 right-4 left-4 z-50 flex flex-col gap-2 min-[900px]:bottom-5 min-[900px]:left-auto min-[900px]:right-5 min-[900px]:w-96">
   {#each toasts.items as t (t.id)}
     <div
       class="pointer-events-auto flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-[13px] shadow-pop

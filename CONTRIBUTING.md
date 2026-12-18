@@ -1,6 +1,6 @@
 # Contributing to Persona
 
-Thanks for taking the time to contribute! Persona is a local-first desktop app built with Go, Wails v3, SQLite, and Svelte 5. Bug reports, documentation fixes, UI improvements, tests, and new module ideas are all welcome.
+Thanks for taking the time to contribute! Persona is a local-first app for Windows, Linux, and Android built from one shared Go + Wails v3 + SQLite + Svelte 5 codebase. Bug reports, documentation fixes, UI improvements, tests, and new module ideas are all welcome.
 
 Please be respectful and follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 
@@ -10,7 +10,7 @@ Please be respectful and follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 - **Suggest features** with the [feature request template](https://github.com/Cyber24BD/Persona/issues/new?template=feature_request.yml).
 - **Improve docs** — README, usage guides, architecture notes, and examples.
 - **Fix issues** or implement features from the issue tracker.
-- **Test builds** on Windows and Linux, especially packaging flows.
+- **Test builds** on Windows, Linux, and Android, especially packaging flows and responsive mobile UI.
 
 For security vulnerabilities, **do not open a public issue**. Follow [SECURITY.md](SECURITY.md).
 
@@ -25,6 +25,7 @@ For security vulnerabilities, **do not open a public issue**. Follow [SECURITY.m
 | **Node.js 22+** | For the Svelte 5 + Vite 8 frontend |
 | **Windows** | MinGW-w64 gcc (for example `C:\mingw64\bin`) on `PATH` |
 | **Linux** | GTK 3 and WebKit2GTK 4.1 development packages |
+| **Android** | JDK 21, Android SDK platform 35 + build-tools 35.0.0 + platform-tools, NDK 26.3+ |
 
 ### 2. Clone and install frontend dependencies
 
@@ -60,6 +61,7 @@ Generated files live in `frontend/bindings/` and are ignored by git. Do not edit
 - Keep each feature in `internal/modules/<name>/` with its own migrations, types, service, and tool registration.
 - A module owns its tables. Other modules call its service methods instead of querying its tables directly.
 - Keep Wails adapters at the app edge (`appservice_*.go`). Module packages use plain Go.
+- One implementation per feature: Windows, Linux, and Android share `internal/**`, `appservice_*.go`, and `frontend/src/**`. Put only genuine OS differences in tagged platform files (`*_android.go`, `platform_*.go`) and build/host assets in `build/<platform>/`. Read `AGENTS.md`, `docs/ARCHITECTURE.md`, and `docs/ANDROID.md` before platform changes.
 - Validate input in service methods so the UI, AI chat, and MCP server get identical behavior.
 - Use migrations for schema changes; never edit an already-released migration in place.
 - Return clear validation errors and cover new behavior with tests in the module package.
@@ -99,7 +101,7 @@ npm run build
 
 If `task` is installed, `task test` runs the Go suites and frontend checks together.
 
-For UI or module changes, also verify the affected screen manually in the app or browser preview, including light/dark themes when possible.
+For UI or module changes, also verify the affected screen manually in the app or browser preview, including light/dark themes when possible. For Android-affecting changes, run `wails3 task android:install:deps`, `wails3 task android:package` (or `android:run` in an emulator), and update the parity matrix in `docs/ANDROID.md`.
 
 ## Pull request checklist
 

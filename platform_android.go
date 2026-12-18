@@ -1,0 +1,123 @@
+//go:build android
+
+package main
+
+import (
+	"encoding/json"
+	"strings"
+	"sync"
+	"sync/atomic"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
+
+	"persona/internal/app"
+)
+
+var (
+	platformMu       sync.Mutex
+	platformFgActive bool
+	// platformForeground tracks whether the Android activity is visible so
+	// reminders post a local notification only while Persona is backgrounded.
+	platformForeground atomic.Bool
+)
+
+func platformAfterStart(wailsApp *application.App, rt *app.Runtime) {
+	if wailsApp == nil || wailsApp.Event == nil {
+		return
+	}
+	// Android maps ActivityCreated to Common.ApplicationStarted. Start or stop
+	// the auto-sync foreground service once the activity exists, and refresh it
+	// on resume so it reflects the current sync settings.
+	wailsApp.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		platformForeground.Store(true)
+		platformRefreshSyncBackground(rt)
+	})
+	wailsApp.Event.OnApplicationEvent(events.Android.ActivityResumed, func(*application.ApplicationEvent) {
+		platformForeground.Store(true)
+		// Android 15 may have stopped the dataSync service after its daily
+		// timeout while the app was backgrounded. Force a refresh on resume so
+		// the foreground service is re-established when sync still wants it.
+		platformResumeSyncBackground(rt)
+	})
+	wailsApp.Event.OnApplicationEvent(events.Android.ActivityPaused, func(*application.ApplicationEvent) {
+		platformForeground.Store(false)
+	})
+	wailsApp.Event.OnApplicationEvent(events.Android.ActivityStopped, func(*application.ApplicationEvent) {
+		platformForeground.Store(false)
+	})
+}
+
+// platformRefreshSyncBackground reads the shared Cloud Sync status and keeps
+// the Android foreground service in sync with the enabled/auto-sync state.
+// The scheduler and its settings are shared with desktop; only process
+// lifetime differs on Android.
+func platformRefreshSyncBackground(rt *app.Runtime) {
+	if rt == nil || rt.BackupSync == nil {
+		return
+	}
+	st, err := rt.BackupSync.Status()
+	if err != nil {
+		return
+	}
+	platformSetSyncBackground(st.Enabled && st.AutoSync && st.Configured)
+}
+
+// platformResumeSyncBackground re-applies the desired service state on resume.
+// The cached flag can be stale if Android stopped the service (for example on
+// the Android 15 dataSync timeout), so clear it before syncing state.
+func platformResumeSyncBackground(rt *app.Runtime) {
+	platformMu.Lock()
+	platformFgActive = false
+	platformMu.Unlock()
+	platformRefreshSyncBackground(rt)
+}
+
+func platformSetSyncBackground(active bool) {
+	platformMu.Lock()
+	defer platformMu.Unlock()
+	if active == platformFgActive {
+		return
+	}
+	if active {
+		payload, _ := json.Marshal(map[string]string{
+			"title": "Persona Cloud Sync",
+			"text":  "Automatic sync is on",
+		})
+		application.Android.StartForegroundService(string(payload))
+		platformFgActive = true
+		return
+	}
+	application.Android.StopForegroundService()
+	platformFgActive = false
+}
+
+func platformNotifyReminder(ev ReminderEvent) {
+	if platformForeground.Load() {
+		return
+	}
+	title := "Reminder: " + strings.TrimSpace(ev.Title)
+	if strings.TrimSpace(ev.Title) == "" {
+		title = "Persona reminder"
+	}
+	parts := []string{}
+	due := strings.TrimSpace(ev.DueDate)
+	if t := strings.TrimSpace(ev.DueTime); t != "" {
+		if due != "" {
+			due += " "
+		}
+		due += t
+	}
+	if due != "" {
+		parts = append(parts, due)
+	}
+	if ev.Module != "" {
+		parts = append(parts, ev.Module)
+	}
+	body := strings.Join(parts, " · ")
+	if body == "" {
+		body = "You have a reminder in Persona."
+	}
+	payload, _ := json.Marshal(map[string]string{"title": title, "body": body})
+	application.Android.Notify(string(payload))
+}

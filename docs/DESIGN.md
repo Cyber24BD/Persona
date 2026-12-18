@@ -337,11 +337,12 @@ Each screen uses `PageHeader` (eyebrow, title, subtitle, right-side actions) lik
 
 ---
 
-## 7. Responsive and Future Mobile
+## 7. Responsive and Mobile
 
-- Desktop minimum 960×640. Below 1100px the sidebar collapses to 64px icons with tooltips. Content max width 1180px.
-- Tables switch to card rows below 900px.
-- For the future Android app: sidebar becomes a bottom bar with 5 top-level items (Today, Projects, Todos, Habits, More) and a drawer for the rest; modals become full-screen sheets; the AI drawer becomes a full-screen chat. Components are designed with this in mind (no fixed pixel widths on content blocks).
+- Content max width 1180px. Desktop layout (permanent 248 px sidebar) starts at 900px.
+- Below 900px the shared Svelte shell switches to the mobile/Android layout: a compact sticky top bar with menu/search/Ask AI, a slide-over navigation drawer with all screens, a bottom bar (Today, Todos, Schedule, Notes, More), reduced screen padding, wrapping headers/actions, and full-width bottom-sheet dialogs that scroll. Safe-area insets are respected.
+- Components are designed for this in mind (no fixed pixel widths on content blocks); Kanban boards and tables stay horizontally scrollable inside their cards rather than causing page overflow.
+- Android system back/gesture closes modals via Escape handling where applicable; keyboard shortcuts remain desktop-first and work when a hardware keyboard is attached.
 
 ---
 

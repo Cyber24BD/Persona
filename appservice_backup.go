@@ -2,6 +2,8 @@ package main
 
 import (
 	"errors"
+	"path/filepath"
+	"runtime"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -30,7 +32,17 @@ func (s *BackupService) SetFolder(dir string) error {
 }
 
 // PickFolder opens a native folder picker and stores the chosen folder.
+// Android's Storage Access Framework does not provide filesystem directory
+// paths, so Android uses the app's sandbox backups/ folder instead. Restoring
+// an external backup zip still uses the SAF file picker (PickBackupFile).
 func (s *BackupService) PickFolder() (string, error) {
+	if runtime.GOOS == "android" {
+		dir := filepath.Join(s.rt.Paths.DataDir, "backups")
+		if err := s.rt.Backup.SetFolder(dir); err != nil {
+			return "", err
+		}
+		return dir, nil
+	}
 	a := application.Get()
 	if a == nil || a.Dialog == nil {
 		return "", errors.New("the folder picker is only available in the desktop app")

@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"runtime"
 	"strconv"
 	"strings"
 
@@ -21,6 +22,7 @@ func NewAppService(rt *app.Runtime) *AppService {
 type Status struct {
 	AppName       string            `json:"appName"`
 	Version       string            `json:"version"`
+	Platform      string            `json:"platform"`
 	ServerURL     string            `json:"serverUrl"`
 	MCPServerURL  string            `json:"mcpServerUrl"`
 	Host          string            `json:"host"`
@@ -48,6 +50,7 @@ func (s *AppService) GetStatus() (Status, error) {
 	return Status{
 		AppName:       "Persona",
 		Version:       app.Version,
+		Platform:      runtime.GOOS,
 		ServerURL:     rt.Server.BaseURL(),
 		MCPServerURL:  rt.Server.BaseURL() + "/mcp",
 		Host:          rt.Server.Host(),

@@ -161,7 +161,9 @@ func (s *Service) RestoreBackup(ctx context.Context, path string) (RestoreResult
 		return RestoreResult{}, fmt.Errorf("could not make a safety backup before restore: %w", err)
 	}
 
-	tmpDir, err := os.MkdirTemp("", "persona-restore-*")
+	// Extract inside the data folder (see buildBackupZip for why process temp
+	// directories are unusable on Android).
+	tmpDir, err := os.MkdirTemp(s.dataDir, "persona-restore-*")
 	if err != nil {
 		return RestoreResult{}, err
 	}

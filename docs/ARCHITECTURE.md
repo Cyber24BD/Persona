@@ -1,6 +1,6 @@
 # Persona — Architecture
 
-This document describes how Persona is built. It follows the same patterns as KeyRoute (Go + Wails v3 + SQLite + Svelte 5), with a module registry so new features are easy to add.
+This document describes how Persona is built. It follows the same patterns as KeyRoute (Go + Wails v3 + SQLite + Svelte 5), with a module registry so new features are easy to add. Windows, Linux, and Android are three shells around one shared Go backend and one shared Svelte UI.
 
 ---
 
@@ -9,7 +9,7 @@ This document describes how Persona is built. It follows the same patterns as Ke
 1. **Modular monolith**: one binary, one process, one database. Each feature is a Go package with its own tables, migrations, service, tools and UI folder.
 2. **Module owns its data**: a module reads and writes only its own tables. Other modules call its service methods (Go interface) instead of touching its tables.
 3. **One tool registry**: every module registers its operations once. AI chat and the MCP server both use the same tools with the same rules.
-4. **No Wails inside modules**: module packages use plain Go (`context`, `database/sql`, standard types). Wails adapters live at the app edge. This keeps a headless server mode and a future Android build possible.
+4. **No Wails inside modules**: module packages use plain Go (`context`, `database/sql`, standard types). Wails adapters live at the app edge. This keeps a headless server mode possible and lets the same modules run on desktop and Android.
 5. **Local-first**: SQLite + local files. Network only for AI providers, user-added MCP servers and ICS URLs.
 6. **Events, not polling**: backend tells the UI when data changes; UI reloads only what changed.
 
@@ -20,18 +20,18 @@ This document describes how Persona is built. It follows the same patterns as Ke
 | Concern | Choice | Notes |
 |---|---|---|
 | Language | Go 1.27 | Same as KeyRoute |
-| Desktop shell | Wails v3 (`github.com/wailsapp/wails/v3`) | Native webview, events, file dialogs, notifications |
-| Database | SQLite (`github.com/mattn/go-sqlite3`) | CGO, WAL mode, foreign keys, FTS5 (build tag `sqlite_fts5`) |
-| Frontend | Svelte 5 + TypeScript + Vite 8 | Runes (`$state`, `$derived`, `$effect`), same as KeyRoute |
+| App shell | Wails v3 (`github.com/wailsapp/wails/v3`) | Native desktop webview and native Android WebView host (`build/android`, `libwails.so`) |
+| Database | SQLite (`github.com/mattn/go-sqlite3`) | CGO, WAL mode, foreign keys, FTS5 (build tag `sqlite_fts5`; also enabled for Android) |
+| Frontend | Svelte 5 + TypeScript + Vite 8 | Shared responsive UI; mobile drawer/bottom navigation below 900px |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`) | CSS variables for theme tokens, dark variant |
 | Icons | `lucide-svelte` | Same as KeyRoute |
 | Charts | Chart.js | Line, bar, donut; heatmaps drawn with plain HTML/CSS grid |
 | Markdown | `marked` + `dompurify` | Render and sanitize note bodies; editor is a textarea with toolbar |
-| Secrets | `github.com/zalando/go-keyring` | OS keychain + local fallback file, same as KeyRoute |
-| Paths | `github.com/adrg/xdg` (via app paths) | XDG on Linux, `%AppData%` on Windows |
+| Secrets | `github.com/zalando/go-keyring` + `internal/secrets` | Desktop OS keychain; Android Keystore-backed secure storage; shared 0600 fallback file |
+| Paths | `internal/app/paths.go` | Windows `%APPDATA%\Persona`, Linux XDG data dir, Android `filesDir/Persona` |
 | MCP | `github.com/modelcontextprotocol/go-sdk` if it works cleanly with Go 1.27 and Wails | Otherwise a small internal JSON-RPC 2.0 implementation for Streamable HTTP server + stdio/http client |
 | ICS | `github.com/arran4/golang-ical` or a small internal parser | Plus internal RRULE expansion |
-| Task runner | Taskfile (same tasks as KeyRoute) | `task dev`, `task build`, `task test` |
+| Task runner | Taskfile (same tasks as KeyRoute) | `task dev`, `task build`, `task test`, plus Windows/Linux/Android platform task namespaces |
 
 No UI component library. Shared components are small Svelte files, like KeyRoute.
 
@@ -69,6 +69,8 @@ No UI component library. Shared components are small Svelte files, like KeyRoute
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
+Android runs this same Go runtime and Svelte UI through a native Java WebView host (`build/android`) that loads `libwails.so`; only paths, secure storage, backup folder selection, lifecycle/foreground-service hooks, and build assets are platform-specific. See `docs/ANDROID.md`.
+
 External connections (all user-configured, all optional):
 
 - AI provider API (`/v1/models`, `/v1/chat/completions`) — direct or through KeyRoute at `127.0.0.1:11435/v1`.
@@ -82,16 +84,23 @@ External connections (all user-configured, all optional):
 ## 4. Folder Structure
 
 ```
-Project-Manager/
+Persona/
 ├─ docs/
 │  ├─ PLAN.md
 │  ├─ ARCHITECTURE.md
+│  ├─ ANDROID.md
 │  ├─ DESIGN.md
 │  └─ PROGRESS.md
-├─ main.go                       # Wails v3 app shell, embeds frontend/dist
+├─ main.go                       # shared Wails v3 app shell, embeds frontend/dist
+├─ main_android.go               # Android c-shared entrypoint registration (build tag android)
+├─ platform_android.go           # Android lifecycle/foreground-service/notification hooks
+├─ platform_desktop.go           # desktop no-op platform hooks
 ├─ go.mod / go.sum               # module persona
-├─ Taskfile.yml                  # dev, build, run, package, test
-├─ build/                        # icons, Linux nfpm/appimage, Windows nsis (from KeyRoute)
+├─ Taskfile.yml                  # dev, build, run, package, test (includes platform tasks)
+├─ build/                        # platform assets: windows (NSIS), linux (nfpm/AppImage), android (Gradle host)
+│  ├─ android/                   # Android Gradle host, Java Wails host, manifest, icons, androidtool
+│  ├─ windows/                   # Windows build, icon, NSIS assets
+│  └─ linux/                     # Linux build, desktop entry, nfpm/AppImage assets
 ├─ cmd/
 │  └─ personaserver/main.go      # headless mode (later): serves UI + /mcp without GUI
 ├─ internal/
@@ -477,7 +486,7 @@ A small in-process job runner (ticker + job list, no external dependency):
 | Cloud Sync | every 60 s while open (enabled + auto + configured only) | backupsync |
 
 - Jobs are registered by modules in `Start(ctx)`.
-- Reminders create a desktop notification (`internal/notify`, Wails notification or OS native) if enabled in settings. Missed reminders while the app was closed are not replayed in v1 (they are shown as "overdue" in Today instead).
+- Reminders create a desktop notification (`internal/notify`, Wails notification or OS native) if enabled in settings. On Android, reminders also post a local notification while the app is backgrounded (in-app toast while foregrounded). Missed reminders while the app was closed are not replayed in v1 (they are shown as "overdue" in Today instead).
 - Job failures are logged and shown in Settings as last error; they never crash the app.
 
 ---
@@ -519,6 +528,10 @@ type Target interface {
 5. Re-open DB, run migrations (if backup schema is older), restart modules/jobs.
 6. Emit `persona:changed` for all modules; UI reloads. Errors roll back from the safety backup.
 
+Backup staging directories and temp zip files are created inside the data folder
+(`<dataDir>/persona-backup-*` / `<dataDir>/persona-restore-*`), not the process temp directory,
+so the same code works on Android where `/data/local/tmp` is not writable.
+
 Backup snapshots exclude Cloud Sync configuration settings (`sync_*`), device-local
 sync metadata tables (`sync_local`, `sync_attachments`, `sync_meta`) and secrets.
 Restore filters those keys as well. See `docs/CLOUD_SYNC.md`.
@@ -548,14 +561,14 @@ Optional multi-device sync reusing a generic encrypted row-replication model:
    `<dataDir>/sync/device.json` track mappings, hashes, clocks, blob status and device id.
    Changing key/provider/location resets mappings so data uploads fresh into the new space.
 
-The engine is Wails-free and can be reused by future Linux/Android/headless clients.
+The engine is Wails-free and shared by desktop and Android. See `docs/ANDROID.md` for Android's Keystore-backed secret storage and auto-sync foreground service.
 
 ---
 
 ## 12. Security
 
 - Local server binds `127.0.0.1` only. Never `0.0.0.0`.
-- AI keys and MCP tokens: OS keychain via `go-keyring`; fallback protected local file with a warning in UI (same as KeyRoute).
+- AI keys and MCP tokens: OS keychain via `go-keyring` on desktop or Android Keystore-backed encrypted storage on Android through `internal/secrets`; fallback protected local file with a warning in UI.
 - API keys and tokens are never written to logs, backups, exports, or the database (only a `key_ref`).
 - MCP server requires bearer token. Token can be rotated; old token stops working at once.
 - Markdown rendering is sanitized (DOMPurify) before insert.
@@ -567,7 +580,7 @@ The engine is Wails-free and can be reused by future Linux/Android/headless clie
 
 ## 13. Frontend Architecture
 
-- **Shell** (`App.svelte`): sidebar (grouped sections), top bar (global search/command palette trigger, AI drawer toggle, notifications bell, network dot), main content area, AI drawer, toast host, modal host.
+- **Shell** (`App.svelte`): sidebar (grouped sections), top bar (global search/command palette trigger, AI drawer toggle, notifications bell, network dot), main content area, AI drawer, toast host, modal host. On widths below 900px the sidebar becomes a slide-over drawer, a compact top bar appears, and a bottom navigation bar exposes Today, Todos, Schedule, Notes and More; desktop layout is unchanged at >= 900px.
 - **Navigation**: one active screen state, plus sub-route state per screen (for example Business tab, open project id, note id). Simple history stack for Back/Forward inside the app; deep links not needed in v1.
 - **State**: Svelte 5 runes in `lib/stores/`:
   - `app.svelte.ts` — theme, screen, current entity, server status, user profile.
@@ -584,26 +597,41 @@ The engine is Wails-free and can be reused by future Linux/Android/headless clie
 
 ## 14. Platform & Build
 
-Same build setup as KeyRoute (`build/config.yml`, `build/Taskfile.yml`, `Taskfile.yml`, `wails3 generate bindings`, `frontend/bindings/`). Dev Vite port: `9246` (KeyRoute uses `9245`).
+Windows, Linux, and Android share all `internal/**` logic, root `appservice_*.go` adapters, and
+`frontend/src/**`. Platform folders hold only build assets and host plumbing:
+
+- `build/windows/` — Windows build, icon, NSIS installer assets.
+- `build/linux/` — Linux build, desktop entry, nfpm/AppImage assets.
+- `build/android/` — Gradle host project, Java Wails host, manifest/icons, `scripts/androidtool`
+  cross-platform build/device helper.
+
+Platform-specific Go files are limited to genuine OS differences and use build tags:
+`internal/app/paths_android.go` / `paths_desktop.go`, `internal/secrets/platform_android.go` /
+`platform_keyring.go`, root `platform_android.go` / `platform_desktop.go`, and `main_android.go`.
+Android implies the Go `android` and `linux` build tags; desktop-Linux-only files use
+`//go:build linux && !android`.
 
 | Target | Method | Output |
 |---|---|---|
 | Linux dev/run | `task dev` / `task run` | window with WebKitGTK |
 | Linux package | `task package` | `.deb` (nfpm) + AppImage |
 | Windows portable | `task windows:build` (on Windows) | `bin/persona.exe` (single file, embeds UI) |
-| Windows installer | `task windows:package` (NSIS) | `persona-setup-<version>.exe` |
+| Windows installer | `task windows:package` (NSIS) | `persona-amd64-installer.exe` |
+| Android debug | `wails3 task android:run` (or `android:build` + `android:assemble:apk`) | debug APK installed in emulator/device |
+| Android release APK | `wails3 task android:package` (arm64) or `android:package:fat` (arm64 + x86_64) | `bin/persona.apk` |
+| Android Play bundle | `wails3 task android:bundle` / `android:bundle:fat` | `bin/persona.aab` |
 | Headless (later) | `go build -tags server ./cmd/personaserver` | `persona-server` serving UI + `/mcp` |
 
-- CGO is required (`gcc` on Linux, MinGW-w64 on Windows) for `mattn/go-sqlite3`.
-- Build tag `sqlite_fts5` enabled in Taskfile build flags.
+- CGO is required (`gcc` on Linux, MinGW-w64 on Windows, NDK clang for Android) for `mattn/go-sqlite3`.
+- Build tag `sqlite_fts5` is enabled in desktop and Android build flags for matching search behavior.
 - Linux builds add the Wails `gtk3` tag (GTK 3 + WebKit2GTK 4.1). Remove it only on machines with GTK 4 + WebKitGTK 6.0.
-- Frontend toolchain: Node 22 via nvm (or Bun). `npm run build`, `npm run check` (`svelte-check`).
-
-### Android path (later, design only)
-
-- Backend packages have no Wails imports. `cmd/personaserver` exposes the same REST/MCP API and serves the built Svelte UI from embedded `frontend/dist`.
-- A future Android app can be a thin WebView/Capacitor wrapper around the local server binary (Go mobile bind or embedded server). Storage moves to app-private folder. Ports stay on `127.0.0.1`.
-- Mobile layout: sidebar becomes bottom navigation or drawer (see DESIGN.md §7).
+- Android builds use `GOOS=android`, `CGO_ENABLED=1`, `-buildmode=c-shared`, NDK r26+, JDK 21,
+  Android SDK platform 35 and build-tools 35; `androidtool` handles NDK discovery, compiler
+  selection, Gradle wrapping, adb/emulator helpers on Windows/Linux/macOS. See `docs/ANDROID.md`.
+- Frontend toolchain: Node 22+, `npm run build`, `npm run check` (`svelte-check`).
+- Release versions are kept aligned across `internal/app/app.go`, `build/config.yml`, Windows
+  `build/windows/info.json`, Linux `build/linux/nfpm/nfpm.yaml`, and Android
+  `build/android/app/build.gradle` (`versionName`/`versionCode`). See `docs/RELEASE.md`.
 
 ---
 
@@ -636,7 +664,7 @@ Same build setup as KeyRoute (`build/config.yml`, `build/Taskfile.yml`, `Taskfil
 
 | Item | Default |
 |---|---|
-| Data folder | OS user data dir (`XDG_DATA_HOME/persona` on Linux; `%AppData%\persona` on Windows) |
+| Data folder | Windows `%APPDATA%\Persona`; Linux XDG data dir; Android `filesDir/Persona` (override with `PERSONA_DATA_DIR`) |
 | Database | `persona.db`, attachments in `attachments/`, logs in `logs/` |
 | MCP / local server | `127.0.0.1:11436`, path `/mcp` |
 | Dev Vite port | `9246` |

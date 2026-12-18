@@ -3,7 +3,6 @@ package app
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 )
 
 // Paths holds all filesystem locations Persona uses at runtime.
@@ -21,6 +20,7 @@ type Paths struct {
 //   - Windows: %APPDATA%\Persona
 //   - Linux:   $XDG_DATA_HOME/persona or ~/.local/share/persona
 //   - macOS:   ~/Library/Application Support/Persona
+//   - Android: <app files dir>/Persona (app sandbox, see paths_android.go)
 func ResolvePaths(override string) (Paths, error) {
 	base := override
 	if base == "" {
@@ -51,33 +51,4 @@ func ResolvePaths(override string) (Paths, error) {
 		}
 	}
 	return p, nil
-}
-
-func defaultDataDir() (string, error) {
-	switch runtime.GOOS {
-	case "windows":
-		if appData := os.Getenv("APPDATA"); appData != "" {
-			return filepath.Join(appData, "Persona"), nil
-		}
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		return filepath.Join(home, "AppData", "Roaming", "Persona"), nil
-	case "darwin":
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		return filepath.Join(home, "Library", "Application Support", "Persona"), nil
-	default:
-		if xdg := os.Getenv("XDG_DATA_HOME"); xdg != "" {
-			return filepath.Join(xdg, "persona"), nil
-		}
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		return filepath.Join(home, ".local", "share", "persona"), nil
-	}
 }

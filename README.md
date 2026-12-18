@@ -3,14 +3,14 @@
 
   <h1>Persona</h1>
 
-  <p><strong>Your work, habits, notes, money, calendar and AI — in one private desktop workspace.</strong></p>
+  <p><strong>Your work, habits, notes, money, calendar and AI — in one private workspace on Windows, Linux and Android.</strong></p>
 
   <p>
     <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-MIT-4f46e5.svg" alt="MIT License" /></a>
     <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.26+-00ADD8?logo=go&logoColor=white" alt="Go 1.26+" /></a>
     <a href="https://v3.wails.io/"><img src="https://img.shields.io/badge/Wails-v3-E34F26" alt="Wails v3" /></a>
     <a href="frontend/package.json"><img src="https://img.shields.io/badge/Svelte-5-FF3E00?logo=svelte&logoColor=white" alt="Svelte 5" /></a>
-    <a href="#-quick-start"><img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0f7a7a" alt="Windows and Linux" /></a>
+    <a href="#-quick-start"><img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Android-0f7a7a" alt="Windows, Linux and Android" /></a>
     <img src="https://img.shields.io/badge/local--first-no%20telemetry-157f52" alt="Local-first, no telemetry" />
   </p>
 
@@ -27,7 +27,7 @@
 
 ## 💡 Why Persona?
 
-Persona is a **local-first AI personal manager for one person**. It runs as a native desktop app on Windows and Linux, keeps everything in one local SQLite database, and connects your projects, tasks, habits, notes, skills, business, and calendar through a single tool registry that both AI chat and MCP clients can use.
+Persona is a **local-first AI personal manager for one person**. It runs as a native app on Windows, Linux, and Android from one shared Go + Svelte codebase, keeps everything in one local SQLite database, and connects your projects, tasks, habits, notes, skills, business, and calendar through a single tool registry that both AI chat and MCP clients can use.
 
 <table>
   <tr>
@@ -89,7 +89,7 @@ Persona is a **local-first AI personal manager for one person**. It runs as a na
 
 ## 🏗️ Architecture
 
-Persona is a **modular monolith**: one binary, one process, one local database. Each feature is a Go package that owns its tables and register tools once for both AI chat and MCP.
+Persona is a **modular monolith**: one binary (or Android shared library), one process, one local database. Each feature is a Go package that owns its tables and registers tools once for both AI chat and MCP. Windows, Linux, and Android use the same backend, Cloud Sync engine, and responsive Svelte UI; platform folders hold only build assets and native host plumbing.
 
 ```mermaid
 flowchart LR
@@ -109,10 +109,10 @@ flowchart LR
     M -.->|"optional"| ICS["ICS calendar feeds"]
 ```
 
-- **Go 1.26 + Wails v3** for the desktop shell and native webview.
-- **SQLite** (`mattn/go-sqlite3`, CGO) with migrations owned per module and FTS5 under the `sqlite_fts5` build tag.
-- **Svelte 5 + TypeScript + Vite 8 + Tailwind CSS v4** for the UI.
-- **OS keychain** (`zalando/go-keyring`) for AI keys and the MCP token, with a `0600` fallback file when needed.
+- **Go 1.26 + Wails v3** for the desktop shell, native webview, and Android native WebView host (`build/android` loads the shared Go code as `libwails.so`).
+- **SQLite** (`mattn/go-sqlite3`, CGO) with migrations owned per module and FTS5 under the `sqlite_fts5` build tag (enabled on desktop and Android).
+- **Svelte 5 + TypeScript + Vite 8 + Tailwind CSS v4** for one responsive UI: desktop sidebar, or mobile drawer + bottom navigation below 900 px.
+- **OS keychain** (`zalando/go-keyring`) on desktop and **Android Keystore-backed encrypted storage** on Android for AI keys, MCP tokens, Cloud Sync provider keys and Sync Key, with a `0600` fallback file when unavailable.
 - **Local HTTP server** bound only to `127.0.0.1:11436`.
 
 ## 🚀 Quick start
@@ -126,6 +126,7 @@ flowchart LR
 | **Node.js** | 22 or newer for the Svelte/Vite frontend |
 | **Windows** | MinGW-w64 gcc, for example `C:\mingw64\bin`, on `PATH` |
 | **Linux** | GTK 3 and WebKit2GTK 4.1 development packages (`gtk3` build tag) |
+| **Android** | JDK 21 (`JAVA_HOME`), Android SDK platform 35 + build-tools 35.0.0 + platform-tools, NDK 26.3+ (`ANDROID_HOME`; optional emulator + API 35 system image) |
 | **Optional packaging** | NSIS for the Windows installer; `nfpm` and `linuxdeploy` for Linux packages |
 
 ### Clone and run
@@ -167,6 +168,26 @@ Install GTK 3 and WebKit2GTK 4.1 development packages, then build with `-tags gt
 
 </details>
 
+<details>
+<summary><strong>Android build notes</strong></summary>
+
+Set `JAVA_HOME` to JDK 21, `ANDROID_HOME` to the Android SDK, and install platform 35,
+build-tools 35.0.0, platform-tools and NDK 26.3+. `wails3 task android:install:deps` checks the
+toolchain. Then:
+
+```bash
+wails3 task android:run            # debug build in emulator/device
+wails3 task android:package:fat    # release APK (arm64 + x86_64) -> bin/persona.apk
+wails3 task android:package        # release APK (arm64) -> bin/persona.apk
+wails3 task android:bundle         # release AAB -> bin/persona.aab
+```
+
+Release builds use the debug keystore unless `ANDROID_KEYSTORE_FILE` (absolute path),
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` are set. See
+[docs/ANDROID.md](docs/ANDROID.md) for architecture, runtime behavior, and release signing.
+
+</details>
+
 ## 📦 Build, test, and package
 
 ```bash
@@ -196,12 +217,16 @@ go build -tags production,sqlite_fts5 -trimpath -buildvcs=false -o bin/persona .
 | `task build` | Builds the app for the host OS |
 | `wails3 task windows:package` | Builds the Windows installer (needs `makensis`) |
 | `wails3 task linux:package` | Builds the Linux binary, `.deb`, and AppImage |
+| `wails3 task android:package` | Builds a release Android APK (arm64) |
+| `wails3 task android:package:fat` | Builds a release Android APK (arm64 + x86_64) |
+| `wails3 task android:run` | Builds and runs the debug Android app in an emulator |
 
 **Packaging outputs**
 
 - **Windows portable**: `bin/persona.exe` — single file with embedded assets.
 - **Windows installer**: NSIS package via `wails3 task windows:package`.
 - **Linux**: `.deb` and AppImage via `wails3 task linux:package`.
+- **Android**: `bin/persona.apk` (release APK) via `wails3 task android:package` / `android:package:fat`, and `bin/persona.aab` via `wails3 task android:bundle`.
 
 See [docs/RELEASE.md](docs/RELEASE.md) for the full release checklist.
 
@@ -211,15 +236,17 @@ See [docs/RELEASE.md](docs/RELEASE.md) for the full release checklist.
 |---|---|
 | **Windows** | `%APPDATA%\Persona` |
 | **Linux** | `$XDG_DATA_HOME/persona` or `~/.local/share/persona` |
+| **Android** | App sandbox `filesDir/Persona` (shown in Backup & Data) |
 | **Custom** | Set `PERSONA_DATA_DIR` to any folder |
 
-Inside the data folder you will find `persona.db` (SQLite), `attachments/`, `exports/`, `logs/`, and `secrets.fallback` when the OS keychain is unavailable.
+Inside the data folder you will find `persona.db` (SQLite), `attachments/`, `backups/`, `exports/`, `logs/`, and `secrets.fallback` when OS secure storage is unavailable. On Android, backups are stored in the app-managed `backups/` folder and can be restored from there or from a zip picked through Android's file picker.
 
 ## 🔐 Local-first and security
 
 - All app data lives in one local SQLite database and a local attachments folder.
-- AI API keys and the MCP token are stored in the OS keychain; the fallback file uses mode `0600`.
+- AI API keys, the MCP token, Cloud Sync provider credentials and the Sync Key are stored in the OS keychain on desktop or Android Keystore-backed storage on Android; the fallback file uses mode `0600`.
 - Secrets never enter backups, `settings.json`, logs, or the database.
+- Android disables app data backup (`allowBackup="false"`) so secrets and the database are not copied by Android cloud backup.
 - The local server binds only to `127.0.0.1`.
 - No accounts, cloud backend, or telemetry.
 
@@ -231,6 +258,8 @@ Found a security issue? Please follow [SECURITY.md](SECURITY.md) instead of open
 |---|---|
 | [docs/USAGE.md](docs/USAGE.md) | How to use every screen, AI chat, MCP, backup, and restore |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Technical design, module system, and data flow |
+| [docs/ANDROID.md](docs/ANDROID.md) | Android architecture, platform parity, build and release guide |
+| [docs/CLOUD_SYNC.md](docs/CLOUD_SYNC.md) | End-to-end encrypted Supabase/Firebase device sync |
 | [docs/DESIGN.md](docs/DESIGN.md) | UI design language and tokens |
 | [docs/PLAN.md](docs/PLAN.md) | Product plan and scope |
 | [docs/PROGRESS.md](docs/PROGRESS.md) | Milestones and decisions |
@@ -242,22 +271,26 @@ Found a security issue? Please follow [SECURITY.md](SECURITY.md) instead of open
 .
 ├── appservice_*.go        # Thin Wails service adapters
 ├── main.go                # Wails app shell, embeds frontend/dist
+├── main_android.go        # Android c-shared entrypoint registration
+├── platform_*.go          # Android/desktop lifecycle, service, notification hooks
 ├── internal/
 │   ├── app/               # Runtime, paths, config, module wiring
 │   ├── ai/                # Provider client, chat engine, approvals, audit
 │   ├── mcp/               # Local MCP server + stdio/http client
 │   ├── modules/           # One Go package per feature module
 │   ├── store/             # SQLite open, migrations, helpers
-│   ├── secrets/           # OS keychain + fallback
+│   ├── secrets/           # OS keychain / Android Keystore + fallback
 │   ├── scheduler/         # Reminders, backups, reports, ICS refresh
+│   ├── backup/            # Shared zip backup/restore
+│   ├── backupsync/        # Shared encrypted Cloud Sync engine
 │   └── server/            # Local HTTP server (127.0.0.1:11436)
 ├── frontend/src/
 │   ├── lib/components/    # Shared UI components
 │   ├── lib/screens/       # Feature screens
 │   ├── lib/               # Helpers, stores, API bindings
-│   └── app.css            # Theme tokens and component classes
-├── build/                 # Icons, Windows NSIS, Linux nfpm/AppImage
-└── docs/                  # Usage, architecture, design, release docs
+│   └── app.css            # Theme tokens, component classes, mobile layout
+├── build/                 # Platform assets: windows/, linux/, android/
+└── docs/                  # Usage, architecture, Android, cloud sync, release docs
 ```
 
 ## 🗺️ Roadmap
@@ -268,9 +301,10 @@ Found a security issue? Please follow [SECURITY.md](SECURITY.md) instead of open
 - [x] Local MCP server and external MCP client
 - [x] Analysis, reports, backup/restore, and Markdown exports
 - [x] Rich project article editor and category-based schedule planning
+- [x] Cloud Sync (end-to-end encrypted Supabase/Firebase sync with on-demand attachments)
 - [ ] Windows NSIS installer build on a host with `makensis`
 - [ ] Linux `.deb` + AppImage build on a GTK3/WebKit2GTK host
-- [ ] Android companion app
+- [x] Android app (native Wails v3 host, responsive mobile layout, Keystore secrets, backups, Cloud Sync + foreground auto-sync)
 
 Have an idea? [Open a feature request](https://github.com/Cyber24BD/Persona/issues/new/choose).
 

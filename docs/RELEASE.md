@@ -11,6 +11,7 @@ Set the same version in all places:
 - `build/windows/info.json` — `fixed.file_version` and both `ProductVersion` fields
 - `build/linux/nfpm/nfpm.yaml` — `version`
 - `build/linux/persona.desktop` — optional `Version` field
+- `build/android/app/build.gradle` — `versionName` (same semantic version) and increment `versionCode` for every release
 
 Keep the semantic version format `MAJOR.MINOR.PATCH`.
 
@@ -54,7 +55,17 @@ Run the app (`wails3 dev -config ./build/config.yml` or the built binary) and ch
 - [ ] Light and dark themes look correct. No text is cut off at 960 px width and at 1360 px width.
 - [ ] `http://127.0.0.1:11436/health` returns `status: ok`.
 
-Check that no secrets are stored in the database, logs, `settings.json` or backup zips. API keys and the MCP token belong only in the OS keychain or `secrets.fallback`.
+Android smoke test (emulator or device, see `docs/ANDROID.md` for prerequisites):
+
+- [ ] `wails3 task android:install:deps` reports the toolchain is present.
+- [ ] `wails3 task android:run` installs and launches `com.persona.app/com.wails.app.MainActivity`.
+- [ ] Phone layout: bottom navigation, More drawer, compact top bar, modals/dialogs fit and scroll; desktop layout unchanged at >= 900 px.
+- [ ] Quick add task, force-stop and relaunch: task persists in `files/Persona/persona.db`.
+- [ ] Backup & Data: "Use app folder" sets `files/Persona/backups`; Backup now creates a zip; Restore validates it, creates a `persona-safety-*.zip` and reloads.
+- [ ] Cloud Sync provider/Sync Key saves through Android Keystore-backed secure storage, status becomes ready; auto-sync starts/stops `WailsForegroundService` and notification permission denial does not crash.
+- [ ] No crashes in `adb logcat` (`FATAL EXCEPTION`, `AndroidRuntime`) and no unredacted secrets in logs or backups.
+
+Check that no secrets are stored in the database, logs, `settings.json` or backup zips. API keys and the MCP token belong only in the OS keychain, Android Keystore-backed storage, or `secrets.fallback`.
 
 ## 4. Windows packages
 
@@ -116,20 +127,64 @@ Test the packages on a clean Linux system: install the `.deb`, start Persona, an
 
 The package assets live in `build/linux/nfpm/nfpm.yaml`, `build/linux/persona.desktop`, `build/linux/appimage/build.sh` and `build/linux/nfpm/scripts/`.
 
-## 6. Documentation and tracker
+## 6. Android packages
+
+Run on Windows, Linux, or macOS with Go 1.26+, Node 22+, JDK 21 (`JAVA_HOME`), Android SDK
+platform 35, build-tools 35.0.0, NDK 26.3+ (`ANDROID_HOME` or `ANDROID_NDK_HOME`), and
+`wails3`/Task on `PATH`. `build/android/scripts/androidtool` handles NDK/Gradle/adb across hosts.
+
+```bash
+wails3 task android:install:deps
+wails3 task android:package          # release APK for arm64 -> bin/persona.apk
+wails3 task android:package:fat      # release APK arm64 + x86_64 (device + emulator) -> bin/persona.apk
+wails3 task android:bundle           # release AAB arm64 -> bin/persona.aab (Play Store)
+wails3 task android:bundle:fat       # release AAB arm64 + x86_64
+```
+
+Optional release signing (otherwise the debug keystore is used for install/testing; use an
+absolute keystore path):
+
+```bash
+ANDROID_KEYSTORE_FILE=/abs/path/persona-release.jks \
+ANDROID_KEYSTORE_PASSWORD=... \
+ANDROID_KEY_ALIAS=persona \
+ANDROID_KEY_PASSWORD=... \
+wails3 task android:package:fat
+```
+
+The release build runs the production frontend build, compiles the shared Go code with
+`GOOS=android CGO_ENABLED=1 -buildmode=c-shared -tags production,android,sqlite_fts5` into
+`build/android/app/src/main/jniLibs/<abi>/libwails.so`, and packages only the compiled ABIs.
+Verify before publishing:
+
+```bash
+"$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging bin/persona.apk
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs bin/persona.apk
+sha256sum bin/persona.apk
+```
+
+Check package `com.persona.app`, label `Persona`, versionName matching this release, expected
+`native-code` ABIs, and launcher activity `com.wails.app.MainActivity`. Existing app data
+survives `adb install -r` / `wails3 task android:deploy-device` updates.
+
+## 7. Documentation and tracker
 
 - [ ] Update `README.md` and `docs/USAGE.md` for any new feature.
 - [ ] Update `docs/PROGRESS.md` (status, checkboxes, decision log).
 - [ ] Check `docs/PLAN.md` done criteria for v1.
 
-## 7. Artifacts
+## 8. Artifacts
 
-Do not commit build output. `.gitignore` excludes `bin/`, `*.exe`, `*.deb`, `*.AppImage` and other artifacts.
+Do not commit build output. `.gitignore` excludes `bin/`, `*.exe`, `*.deb`, `*.AppImage`,
+`*.apk`, `*.aab`, Android Gradle outputs (`build/android/app/build/`, `build/android/build/`),
+`jniLibs/`, and other artifacts.
 
 For a release, attach these files:
 - `persona-<version>-windows-amd64-portable.exe`
 - `persona-<version>-windows-amd64-installer.exe`
 - `persona_<version>_amd64.deb`
 - `persona-<version>-x86_64.AppImage`
+- `persona-<version>-android-arm64.apk` (or `persona-<version>-android-universal.apk` for the fat build; rename `bin/persona.apk` for release)
+- `persona-<version>-android.aab` when publishing to Google Play
 
 Add SHA-256 checksums for each file.

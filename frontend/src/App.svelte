@@ -9,8 +9,11 @@
     Wifi,
     WifiOff,
     Sparkles,
+    Menu,
+    X,
+    LayoutGrid,
   } from "lucide-svelte";
-  import Logo from "./lib/components/Logo.svelte";
+  import SidebarContent from "./lib/components/SidebarContent.svelte";
   import ToastHost from "./lib/components/ToastHost.svelte";
   import CommandPalette from "./lib/components/CommandPalette.svelte";
   import ModulePlaceholder from "./lib/components/ModulePlaceholder.svelte";
@@ -37,12 +40,14 @@
   import { cloudSync } from "./lib/backupsync/state.svelte";
   import { onReminder } from "./lib/api/events";
   import { toasts } from "./lib/toast.svelte";
-  import { navGroups, screenById } from "./lib/nav";
+  import { navGroups, screenById, type ScreenId } from "./lib/nav";
 
   let netOnline = $state(true);
+  let mobileNavOpen = $state(false);
   let mainEl = $state<HTMLElement>();
   const current = $derived(screenById(app.screen));
   const whiteboardEditor = $derived(app.screen === "whiteboards" && app.whiteboardId != null);
+  const mobileTabs = (["today", "todos", "schedule", "notes"] as ScreenId[]).map((id) => screenById(id));
 
   // Jump back to the top when the visible screen changes (route, project, habit or skill).
   $effect(() => {
@@ -53,11 +58,21 @@
     void app.whiteboardId;
     if (mainEl) mainEl.scrollTop = 0;
   });
-  const mcpLabel = $derived(
-    (app.status?.mcpServerUrl ?? "http://127.0.0.1:11436/mcp").replace("http://", ""),
-  );
+
+  // Close the mobile navigation drawer whenever the active screen changes.
+  let lastScreen = app.screen;
+  $effect(() => {
+    if (app.screen !== lastScreen) {
+      lastScreen = app.screen;
+      mobileNavOpen = false;
+    }
+  });
 
   function onkeydown(e: KeyboardEvent) {
+    if (e.key === "Escape" && mobileNavOpen) {
+      mobileNavOpen = false;
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
       e.preventDefault();
       app.paletteOpen = !app.paletteOpen;
@@ -115,72 +130,43 @@
 
 <svelte:window {onkeydown} />
 
-<div class="flex h-full min-h-screen bg-bg text-ink">
-  <aside class="flex w-[248px] shrink-0 flex-col border-r border-line bg-surface">
-    <div class="flex items-center gap-3 px-5 pb-4 pt-5">
-      <Logo size={36} />
-      <div class="min-w-0">
-        <div class="text-[15px] font-semibold leading-tight tracking-[-0.01em]">Persona</div>
-        <div class="text-[11px] font-medium tracking-[0.02em] text-muted">AI Personal Manager</div>
-      </div>
-    </div>
-
-    <nav class="flex-1 space-y-5 overflow-y-auto px-3 py-4" aria-label="Main navigation">
-      {#each navGroups as group (group.section)}
-        <div>
-          <div class="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted/80">{group.section}</div>
-          <div class="space-y-0.5">
-            {#each group.items as item (item.id)}
-              {@const Icon = item.icon}
-              <button
-                class="group relative flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium transition
-                  {app.screen === item.id
-                    ? 'bg-accentsoft text-accent'
-                    : 'text-ink2 hover:bg-surface2 hover:text-ink'}"
-                onclick={() => app.navigate(item.id)}
-                aria-current={app.screen === item.id ? "page" : undefined}
-              >
-                {#if app.screen === item.id}
-                  <span class="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r-full bg-accent"></span>
-                {/if}
-                <Icon size={17} strokeWidth={2} class={app.screen === item.id ? "text-accent" : "text-muted group-hover:text-ink"} />
-                <span class="flex-1">{item.label}</span>
-                {#if !item.ready}
-                  <span class="text-[10px] font-medium tabular-nums text-muted/70">{item.milestone}</span>
-                {/if}
-              </button>
-            {/each}
-          </div>
-        </div>
-      {/each}
-    </nav>
-
-    <div class="space-y-3 border-t border-line p-3">
-      <div class="rounded-xl border border-line bg-surface2/60 px-3 py-2.5">
-        <div class="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
-          <Zap size={11} class={app.status?.serverRunning ? "text-ok" : "text-muted"} />
-          Local server
-        </div>
-        <div class="mt-1 truncate font-mono text-[11px] text-ink2" title={app.status?.mcpServerUrl ?? ""}>{mcpLabel}</div>
-        <div class="mt-1.5 flex items-center gap-1.5 text-[11px] text-muted">
-          <span class="inline-block h-1.5 w-1.5 rounded-full {app.status?.serverRunning ? 'bg-ok' : 'bg-muted'}"></span>
-          {app.status?.serverRunning ? "Listening on 127.0.0.1" : "Connecting…"}
-        </div>
-      </div>
-      <button class="btn-secondary w-full !justify-start" onclick={() => app.toggleTheme()}>
-        {#if app.dark}
-          <Sun size={16} class="text-muted" /> Light mode
-        {:else}
-          <Moon size={16} class="text-muted" /> Dark mode
-        {/if}
-      </button>
-    </div>
+<div class="flex h-dvh min-h-0 bg-bg text-ink">
+  <!-- Desktop sidebar (>= 900px) -->
+  <aside class="hidden w-[248px] shrink-0 flex-col border-r border-line bg-surface min-[900px]:flex">
+    <SidebarContent />
   </aside>
 
-  <main class="relative min-w-0 flex-1 {whiteboardEditor ? 'overflow-hidden' : 'overflow-y-auto'}" bind:this={mainEl}>
-    <!-- Top bar -->
+  <!-- Mobile navigation drawer (< 900px) -->
+  {#if mobileNavOpen}
+    <div class="fixed inset-0 z-50 flex min-[900px]:hidden">
+      <button
+        class="absolute inset-0 cursor-default bg-ink/40 backdrop-blur-sm"
+        tabindex="-1"
+        aria-label="Close navigation"
+        onclick={() => (mobileNavOpen = false)}
+      ></button>
+      <div
+        class="relative flex h-full w-[286px] max-w-[86vw] flex-col border-r border-line bg-surface shadow-pop"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Navigation"
+      >
+        <button
+          class="icon-btn absolute right-3 top-4 z-10 !h-8 !w-8"
+          aria-label="Close navigation"
+          onclick={() => (mobileNavOpen = false)}
+        >
+          <X size={17} />
+        </button>
+        <SidebarContent onnavigate={() => (mobileNavOpen = false)} />
+      </div>
+    </div>
+  {/if}
+
+  <main class="relative min-h-0 min-w-0 flex-1 {whiteboardEditor ? 'overflow-hidden' : 'overflow-y-auto'}" bind:this={mainEl}>
+    <!-- Desktop top bar -->
     {#if !whiteboardEditor}
-      <div class="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-line bg-bg/85 px-7 py-2.5 backdrop-blur">
+      <div class="sticky top-0 z-20 hidden items-center justify-between gap-4 border-b border-line bg-bg/85 px-7 py-2.5 backdrop-blur min-[900px]:flex">
         <button
           class="group flex h-8 w-full max-w-[320px] items-center gap-2 rounded-[8px] border border-line bg-surface px-3 text-left text-[13px] text-muted transition hover:border-linestrong hover:text-ink"
           onclick={() => (app.paletteOpen = true)}
@@ -214,12 +200,36 @@
           </span>
         </div>
       </div>
+
+      <!-- Mobile top bar -->
+      <div class="sticky top-0 z-20 flex items-center gap-2 border-b border-line bg-bg/90 px-3 py-2 backdrop-blur min-[900px]:hidden">
+        <button class="icon-btn !h-9 !w-9 shrink-0" aria-label="Open navigation" onclick={() => (mobileNavOpen = true)}>
+          <Menu size={18} />
+        </button>
+        <div class="flex min-w-0 flex-1 items-center gap-2">
+          <span class="truncate text-[13px] font-semibold tracking-[-0.01em] text-ink">{current?.label ?? "Persona"}</span>
+          {#if !netOnline}
+            <WifiOff size={13} class="shrink-0 text-warn" aria-label="Offline" />
+          {/if}
+        </div>
+        <button class="icon-btn !h-9 !w-9 shrink-0" aria-label="Search" onclick={() => (app.paletteOpen = true)}>
+          <Search size={17} />
+        </button>
+        <button
+          class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[7px] border border-accent/30 bg-accentsoft px-2.5 text-xs font-medium text-ink transition active:scale-95"
+          onclick={() => app.toggleAiDrawer()}
+          aria-label="Ask AI"
+        >
+          <Sparkles size={14} class="text-accent" />
+          <span>Ask AI</span>
+        </button>
+      </div>
     {/if}
 
     {#if whiteboardEditor}
       <Whiteboards />
     {:else}
-      <div class="mx-auto max-w-[1180px] px-7 py-7">
+      <div class="mx-auto max-w-[1180px] px-4 py-5 pb-24 min-[480px]:px-5 min-[900px]:px-7 min-[900px]:py-7 min-[900px]:pb-7">
         {#if app.screen === "today"}
           <Today />
         {:else if app.screen === "projects"}
@@ -256,6 +266,35 @@
       </div>
     {/if}
   </main>
+
+  <!-- Mobile bottom navigation (< 900px) -->
+  {#if !whiteboardEditor}
+    <nav
+      class="fixed inset-x-0 bottom-0 z-30 flex items-stretch border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(23,24,26,0.06)] backdrop-blur min-[900px]:hidden"
+      aria-label="Primary navigation"
+    >
+      {#each mobileTabs as tab (tab.id)}
+        {@const Icon = tab.icon}
+        <button
+          class="flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition
+            {app.screen === tab.id ? 'text-accent' : 'text-muted active:text-ink'}"
+          onclick={() => app.navigate(tab.id)}
+          aria-current={app.screen === tab.id ? "page" : undefined}
+        >
+          <Icon size={19} strokeWidth={app.screen === tab.id ? 2.4 : 2} />
+          <span>{tab.label === "Backup & Data" ? "Backup" : tab.label}</span>
+        </button>
+      {/each}
+      <button
+        class="flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium {mobileNavOpen ? 'text-accent' : 'text-muted active:text-ink'}"
+        onclick={() => (mobileNavOpen = true)}
+        aria-label="More screens"
+      >
+        <LayoutGrid size={19} strokeWidth={2} />
+        <span>More</span>
+      </button>
+    </nav>
+  {/if}
 </div>
 
 <CommandPalette />
