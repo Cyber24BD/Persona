@@ -223,6 +223,7 @@
             bookIds: null,
             includeHidden: true,
             search: "",
+            category: "",
           })) ?? [];
         const seen = new Set<number>();
         for (const ev of list) {

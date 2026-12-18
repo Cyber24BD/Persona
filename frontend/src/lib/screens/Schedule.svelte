@@ -40,11 +40,21 @@
     rangeForView,
     reminderLabel,
     repeatSummary,
+    rfcDateKey,
+    scheduleViews,
     shiftAnchor,
     syncTimeLabel,
     tint,
     weekdayShort,
+    birthdayOccurrences,
   } from "../schedule";
+  import type { ScheduleView } from "../schedule";
+  import {
+    categoryKey,
+    categoryMeta,
+    compareCategoryNames,
+    normalizeCategoryName,
+  } from "../scheduleCategories";
   import {
     Plus,
     ChevronLeft,
@@ -59,18 +69,13 @@
     Pencil,
     AlertTriangle,
     Clock,
+    Cake,
+    Layers,
+    X,
   } from "lucide-svelte";
-
-  type View = "month" | "week" | "day" | "agenda";
 
   const HOUR_H = 48;
   const hours = Array.from({ length: 24 }, (_, i) => i);
-  const views: { id: View; label: string }[] = [
-    { id: "month", label: "Month" },
-    { id: "week", label: "Week" },
-    { id: "day", label: "Day" },
-    { id: "agenda", label: "Agenda" },
-  ];
 
   const initial = untrack(() => {
     const t = todayISO();
@@ -83,12 +88,14 @@
 
   let books = $state<CalendarBook[]>([]);
   let occurrences = $state<EventOccurrence[]>([]);
+  let upcomingBirthdays = $state<EventOccurrence[]>([]);
   let loading = $state(true);
   let refreshing = $state(false);
   let error = $state("");
   let today = $state(initial.today);
   let anchor = $state(initial.anchor);
-  let view = $state<View>("month");
+  let view = $state<ScheduleView>("month");
+  let categoryFilter = $state("");
   let now = $state(new Date());
   let busyBookId = $state<number | null>(null);
 
@@ -104,34 +111,79 @@
 
   let firstLoad = true;
   let eventReq = 0;
+  let birthdayReq = 0;
 
   const range = $derived(rangeForView(view, anchor));
   const monthDays = $derived(monthGridDays(anchor));
   const weekDays = $derived(Array.from({ length: 7 }, (_, i) => addDays(range.start, i)));
   const agendaDays = $derived(Array.from({ length: 14 }, (_, i) => addDays(range.start, i)));
-  const byDay = $derived(groupOccurrencesByDay(occurrences));
+  const filteredOccurrences = $derived.by(() => {
+    if (view === "birthdays") return birthdayOccurrences(occurrences);
+    if (!categoryFilter) return occurrences;
+    const key = categoryKey(categoryFilter);
+    return occurrences.filter((o) => categoryKey(o.category) === key);
+  });
+  const byDay = $derived(groupOccurrencesByDay(filteredOccurrences));
   const weekLayouts = $derived(
-    weekDays.map((day) => ({ day, timed: layoutDayTimed(occurrences, day) })),
+    weekDays.map((day) => ({ day, timed: layoutDayTimed(filteredOccurrences, day) })),
   );
   const weekAllDay = $derived(
     weekDays.map((day) => ({
       day,
-      events: occurrencesOnDay(occurrences, day).filter((o) => o.allDay),
+      events: occurrencesOnDay(filteredOccurrences, day).filter((o) => o.allDay),
     })),
   );
-  const dayList = $derived(occurrencesOnDay(occurrences, anchor));
+  const dayList = $derived(occurrencesOnDay(filteredOccurrences, anchor));
   const agendaGroups = $derived(
     agendaDays
-      .map((day) => ({ day, events: occurrencesOnDay(occurrences, day) }))
+      .map((day) => ({ day, events: occurrencesOnDay(filteredOccurrences, day) }))
       .filter((g) => g.events.length > 0),
   );
+  const birthdayList = $derived(birthdayOccurrences(filteredOccurrences));
+  const upcomingBirthdayList = $derived(birthdayOccurrences(upcomingBirthdays));
+  const planGroups = $derived.by(() => {
+    const groups = new Map<string, { meta: ReturnType<typeof categoryMeta>; events: EventOccurrence[] }>();
+    for (const occ of filteredOccurrences) {
+      const meta = categoryMeta(occ.category);
+      const group = groups.get(meta.key);
+      if (group) group.events.push(occ);
+      else groups.set(meta.key, { meta, events: [occ] });
+    }
+    return [...groups.values()].sort((a, b) => compareCategoryNames(a.meta.name, b.meta.name));
+  });
+  const categoryRows = $derived.by(() => {
+    const map = new Map<string, { meta: ReturnType<typeof categoryMeta>; count: number }>();
+    for (const occ of occurrences) {
+      const meta = categoryMeta(occ.category);
+      const row = map.get(meta.key);
+      if (row) row.count++;
+      else map.set(meta.key, { meta, count: 1 });
+    }
+    // Keep categories visible while a filter is active, even if the current
+    // date window has no events for them yet.
+    const active = categoryFilter || view === "birthdays" ? "Birthday" : "";
+    if (active) {
+      const meta = categoryMeta(active);
+      if (!map.has(meta.key)) map.set(meta.key, { meta, count: 0 });
+    }
+    return [...map.values()].sort((a, b) => compareCategoryNames(a.meta.name, b.meta.name));
+  });
+  const activeCategoryMeta = $derived(categoryFilter ? categoryMeta(categoryFilter) : null);
 
   const rangeLabel = $derived.by(() => {
+    const last = addDays(range.end, -1);
+    const withYear =
+      (view === "day" ? anchor : range.start).slice(0, 4) !== today.slice(0, 4) ||
+      last.slice(0, 4) !== range.start.slice(0, 4);
     if (view === "month") return formatMonthYear(anchor);
     if (view === "week") return formatWeekTitle(range.start);
     if (view === "day") return formatDayLong(anchor);
-    const last = addDays(range.end, -1);
-    const withYear = anchor.slice(0, 4) !== today.slice(0, 4);
+    if (view === "plan") {
+      return `Category plan · ${formatDay(range.start, withYear)} – ${formatDay(last, withYear)}`;
+    }
+    if (view === "birthdays") {
+      return `Upcoming birthdays · ${formatDay(range.start, withYear)} – ${formatDay(last, withYear)}`;
+    }
     return `${formatDay(range.start, withYear)} – ${formatDay(last, withYear)}`;
   });
 
@@ -143,16 +195,21 @@
       await loadBooks();
       if (initial.wantsNew) openNew(initial.anchor);
     })();
+    void loadBirthdays();
     const off = onChanged((e) => {
       if (e.module === "schedule") {
         void loadBooks(true);
         void reloadEvents(true);
+        void loadBirthdays();
       }
     });
     const timer = setInterval(() => {
       now = new Date();
       const t = todayISO();
-      if (t !== today) today = t;
+      if (t !== today) {
+        today = t;
+        void loadBirthdays();
+      }
     }, 30000);
     return () => {
       off();
@@ -192,6 +249,7 @@
         bookIds: null,
         includeHidden: false,
         search: "",
+        category: "",
       });
       if (req !== eventReq) return;
       occurrences = res ?? [];
@@ -209,6 +267,24 @@
     }
   }
 
+  async function loadBirthdays() {
+    const req = ++birthdayReq;
+    try {
+      const res = await ScheduleService.ListEvents({
+        start: localDayStartISO(todayISO()),
+        end: localDayStartISO(addDays(todayISO(), 366)),
+        bookIds: null,
+        includeHidden: false,
+        search: "",
+        category: "Birthday",
+      });
+      if (req !== birthdayReq) return;
+      upcomingBirthdays = res ?? [];
+    } catch {
+      if (req === birthdayReq) upcomingBirthdays = [];
+    }
+  }
+
   function reloadEvents(silent = true) {
     const r = rangeForView(view, anchor);
     return loadEvents(localDayStartISO(r.start), localDayStartISO(r.end), silent);
@@ -217,6 +293,7 @@
   function retryAll() {
     void loadBooks();
     void reloadEvents(false);
+    void loadBirthdays();
   }
 
   function goToday() {
@@ -228,18 +305,56 @@
     anchor = shiftAnchor(anchor, view, dir);
   }
 
-  function openNew(dateKey: string, hour = 9) {
+  function selectView(next: ScheduleView) {
+    view = next;
+    if (next === "birthdays") categoryFilter = "";
+  }
+
+  function toggleCategoryFilter(name: string) {
+    const next = normalizeCategoryName(name);
+    if (view === "birthdays") {
+      view = "plan";
+      categoryFilter = next;
+      return;
+    }
+    categoryFilter = categoryFilter && categoryKey(categoryFilter) === categoryKey(next) ? "" : next;
+  }
+
+  function clearCategoryFilter() {
+    categoryFilter = "";
+  }
+
+  function openNew(dateKey: string, hour = 9, overrides: Partial<EventInput> = {}) {
     const locals = books.filter((b) => b.kind === "local");
     const book = locals.find((b) => b.visible) ?? locals[0];
-    const times = defaultEventDates(dateKey, hour, false);
+    const baseCategory = normalizeCategoryName(overrides.category || categoryFilter || "General");
+    const isBirthday = categoryKey(baseCategory) === "birthday";
+    const allDay = overrides.allDay ?? isBirthday;
+    const times = defaultEventDates(dateKey, hour, allDay);
     formEvent = null;
     formDefaults = {
       bookId: book?.id ?? 0,
       startAt: times.startAt,
       endAt: times.endAt,
-      allDay: false,
+      allDay,
+      ...(isBirthday && !overrides.rrule ? { rrule: "FREQ=YEARLY;INTERVAL=1" } : {}),
+      ...overrides,
+      category: baseCategory,
     };
     showForm = true;
+  }
+
+  function openNewBirthday() {
+    openNew(today, 9, {
+      category: "Birthday",
+      allDay: true,
+      rrule: "FREQ=YEARLY;INTERVAL=1",
+      reminderMinutes: [1440],
+    });
+  }
+
+  function openNewPlan(category?: string) {
+    openNew(anchor, 9, { category: category || categoryFilter || "General" });
   }
 
   async function openEdit(occ: EventOccurrence) {
@@ -272,6 +387,7 @@
       detailOcc = null;
       toasts.success(`"${title}" deleted`);
       await reloadEvents(true);
+      await loadBirthdays();
     } catch (e) {
       toasts.error(errorMessage(e));
     } finally {
@@ -302,6 +418,7 @@
       }
       await loadBooks(true);
       await reloadEvents(true);
+      await loadBirthdays();
     } catch (e) {
       toasts.error(errorMessage(e));
     } finally {
@@ -321,6 +438,7 @@
       }
       await loadBooks(true);
       await reloadEvents(true);
+      await loadBirthdays();
     } catch (e) {
       toasts.error(errorMessage(e));
       await loadBooks(true);
@@ -353,14 +471,48 @@
 
   function monthChipTitle(occ: EventOccurrence): string {
     const when = occ.allDay ? "All day" : formatEventTimeCompact(occ);
-    return `${when ? when + " · " : ""}${occ.title}${occ.location ? ` · ${occ.location}` : ""}`;
+    const category = categoryMeta(occ.category);
+    return `${when ? when + " · " : ""}${occ.title}${category.key !== "general" ? ` · ${category.name}` : ""}${occ.location ? ` · ${occ.location}` : ""}`;
+  }
+
+  function occDay(occ: EventOccurrence): string {
+    return rfcDateKey(occ.startAt);
+  }
+
+  function occMonthShort(occ: EventOccurrence): string {
+    const d = parseISODate(occDay(occ));
+    return isNaN(d.getTime()) ? "" : d.toLocaleDateString(undefined, { month: "short" });
+  }
+
+  function occDayNumber(occ: EventOccurrence): number {
+    return parseISODate(occDay(occ)).getDate();
+  }
+
+  function planTimeLabel(occ: EventOccurrence): string {
+    return occ.allDay ? "All day" : formatEventTimeCompact(occ);
+  }
+
+  function daysUntil(day: string, from = today): number {
+    const a = parseISODate(from).getTime();
+    const b = parseISODate(day).getTime();
+    if (isNaN(a) || isNaN(b)) return 0;
+    return Math.round((b - a) / 86400000);
+  }
+
+  function countdownLabel(day: string): string {
+    const diff = daysUntil(day);
+    if (diff === 0) return "Today";
+    if (diff === 1) return "Tomorrow";
+    if (diff > 1) return `In ${diff} days`;
+    if (diff === -1) return "Yesterday";
+    return `${Math.abs(diff)} days ago`;
   }
 </script>
 
 <PageHeader
   eyebrow="Plan"
   title="Schedule"
-  subtitle="Calendar books, events and read-only subscriptions."
+  subtitle="Calendars, categories, birthdays and plans in one place."
 >
   {#snippet actions()}
     <div class="flex flex-wrap items-center gap-1.5">
@@ -373,20 +525,28 @@
           <ChevronRight size={16} />
         </button>
       </div>
-      <div class="flex rounded-[7px] border border-line bg-surface p-0.5" role="tablist" aria-label="Calendar view">
-        {#each views as v (v.id)}
+      <div class="flex max-w-full items-center overflow-x-auto rounded-[7px] border border-line bg-surface p-0.5" role="tablist" aria-label="Calendar view">
+        {#each scheduleViews as v (v.id)}
           <button
-            class="h-7 rounded-[5px] px-2.5 text-xs font-medium transition {view === v.id ? 'bg-accentsoft text-accent' : 'text-muted hover:text-ink'}"
+            class="h-7 shrink-0 rounded-[5px] px-2.5 text-xs font-medium transition {view === v.id ? 'bg-accentsoft text-accent' : 'text-muted hover:text-ink'}"
             role="tab"
             aria-selected={view === v.id}
-            onclick={() => (view = v.id)}
+            onclick={() => selectView(v.id)}
           >
             {v.label}
           </button>
         {/each}
       </div>
-      <button class="btn-accent btn-sm" onclick={() => openNew(anchor)} disabled={!hasLocalBook}>
-        <Plus size={14} /> New event
+      <button
+        class="btn-accent btn-sm"
+        onclick={() => (view === "birthdays" ? openNewBirthday() : view === "plan" ? openNewPlan() : openNew(anchor))}
+        disabled={!hasLocalBook}
+      >
+        {#if view === "birthdays"}
+          <Cake size={14} /> Add birthday
+        {:else}
+          <Plus size={14} /> {view === "plan" ? "New plan" : "New event"}
+        {/if}
       </button>
       <button class="btn-secondary btn-sm" onclick={() => (managerOpen = true)}>
         <CalendarDays size={14} /> Calendars
@@ -395,8 +555,25 @@
   {/snippet}
 </PageHeader>
 
-<div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_248px]">
+<div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_264px]">
   <div class="min-w-0 space-y-3">
+    {#if activeCategoryMeta}
+      {@const ActiveCatIcon = activeCategoryMeta.icon}
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-[12px]">
+        <div class="flex min-w-0 items-center gap-2 text-ink2">
+          <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md" style="background:{tint(activeCategoryMeta.color)};color:{activeCategoryMeta.color}">
+            <ActiveCatIcon size={13} />
+          </span>
+          <span class="truncate">
+            Showing <strong class="font-semibold text-ink">{activeCategoryMeta.name}</strong>
+            {#if view !== "birthdays"} · {filteredOccurrences.length} event{filteredOccurrences.length === 1 ? "" : "s"}{/if}
+          </span>
+        </div>
+        <button class="btn-ghost !h-6 !px-1.5 !text-[11px]" onclick={clearCategoryFilter}>
+          <X size={12} /> Clear filter
+        </button>
+      </div>
+    {/if}
     {#if error && occurrences.length > 0}
       <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-bad/30 bg-badsoft px-3 py-2 text-[12px] text-bad">
         <span>Calendar refresh failed: {error}</span>
@@ -430,7 +607,9 @@
               <RefreshCw size={12} class="animate-spin" />
               <span>Updating…</span>
             {/if}
-            <span>{occurrences.length} event{occurrences.length === 1 ? "" : "s"} in view</span>
+            <span>
+              {filteredOccurrences.length} event{filteredOccurrences.length === 1 ? "" : "s"}{#if categoryFilter && view !== "birthdays"} of {occurrences.length}{/if} in view
+            </span>
             <button class="btn-ghost !h-7 !px-1.5" aria-label="Refresh events" title="Refresh" onclick={() => void reloadEvents(true)}>
               <RefreshCw size={12} />
             </button>
@@ -617,6 +796,7 @@
           {:else}
             <div class="divide-y divide-line">
               {#each dayList as occ (occ.key)}
+                {@const cat = categoryMeta(occ.category)}
                 <div class="flex items-start gap-3 px-4 py-3.5 transition hover:bg-surface2/40">
                   <div class="w-[92px] shrink-0 pt-0.5 text-right">
                     {#if occ.allDay}
@@ -638,6 +818,14 @@
                       </button>
                       {#if occ.source === "ics"}
                         <span class="chip-teal"><Lock size={10} /> ICS</span>
+                      {/if}
+                      {#if cat.key !== "general"}
+                        <span
+                          class="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10.5px] font-medium"
+                          style="background:{tint(cat.color)};color:{cat.color}"
+                        >
+                          {cat.name}
+                        </span>
                       {/if}
                       <span class="chip-neutral">{occ.bookName}</span>
                       {#if occ.rrule}
@@ -689,6 +877,140 @@
               {/each}
             </div>
           {/if}
+        {:else if view === "plan"}
+          {#if planGroups.length === 0}
+            <EmptyState
+              icon={Layers}
+              title={categoryFilter ? `No ${normalizeCategoryName(categoryFilter)} plans yet` : "No plans in this window"}
+              hint="Plans are grouped by category so you can see what needs attention next."
+              tone={toneTiles.info}
+            >
+              {#snippet action()}
+                <button class="btn-accent btn-sm" onclick={() => openNewPlan()} disabled={!hasLocalBook}>
+                  <Plus size={14} /> New plan
+                </button>
+              {/snippet}
+            </EmptyState>
+          {:else}
+            <div class="grid gap-3 p-4 md:grid-cols-2">
+              {#each planGroups as group (group.meta.key)}
+                {@const GroupIcon = group.meta.icon}
+                <section class="rounded-xl border border-line bg-surface p-3">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="flex min-w-0 items-center gap-2.5">
+                      <span
+                        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                        style="background:{tint(group.meta.color)};color:{group.meta.color}"
+                      >
+                        <GroupIcon size={16} />
+                      </span>
+                      <div class="min-w-0">
+                        <h3 class="truncate text-[13px] font-semibold text-ink">{group.meta.name}</h3>
+                        <p class="text-[11px] text-muted">
+                          {group.events.length} plan{group.events.length === 1 ? "" : "s"} in this window
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn-ghost !h-7 !w-7 shrink-0 !px-0"
+                      title={`Add ${group.meta.name} plan`}
+                      aria-label={`Add ${group.meta.name} plan`}
+                      onclick={() => openNewPlan(group.meta.name)}
+                      disabled={!hasLocalBook}
+                    >
+                      <Plus size={14} />
+                    </button>
+                  </div>
+                  <div class="mt-2.5 space-y-0.5">
+                    {#each group.events as occ (occ.key)}
+                      <button
+                        type="button"
+                        class="flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-left transition hover:bg-surface2/60"
+                        onclick={() => (detailOcc = occ)}
+                      >
+                        <span class="flex w-10 shrink-0 flex-col items-center justify-center rounded-md bg-surface2 px-1 py-1 leading-none">
+                          <span class="text-[9px] font-semibold uppercase tracking-[0.08em] text-muted">{occMonthShort(occ)}</span>
+                          <span class="mt-0.5 text-[13px] font-semibold tabular-nums text-ink">{occDayNumber(occ)}</span>
+                        </span>
+                        <span class="min-w-0 flex-1">
+                          <span class="block truncate text-[12.5px] font-medium text-ink">{occ.title}</span>
+                          <span class="block truncate text-[11px] text-muted">
+                            {planTimeLabel(occ)}{occ.location ? ` · ${occ.location}` : ""}
+                          </span>
+                        </span>
+                        {#if occ.source === "ics"}<Lock size={11} class="shrink-0 text-muted" />{/if}
+                      </button>
+                    {/each}
+                  </div>
+                </section>
+              {/each}
+            </div>
+          {/if}
+        {:else if view === "birthdays"}
+          {#if birthdayList.length === 0}
+            <EmptyState
+              icon={Cake}
+              title="No birthdays yet"
+              hint="Add a birthday once and it repeats yearly in your calendar, plan view and birthday list."
+              tone={toneTiles.rose}
+            >
+              {#snippet action()}
+                <button class="btn-accent btn-sm" onclick={openNewBirthday} disabled={!hasLocalBook}>
+                  <Cake size={14} /> Add birthday
+                </button>
+              {/snippet}
+            </EmptyState>
+          {:else}
+            <div class="divide-y divide-line">
+              {#each birthdayList as occ (occ.key)}
+                {@const bdayColor = categoryMeta("Birthday").color}
+                <div class="flex items-center gap-3 px-4 py-3.5 transition hover:bg-surface2/30">
+                  <span
+                    class="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl leading-none"
+                    style="background:{tint(bdayColor)};color:{bdayColor}"
+                  >
+                    <span class="text-[9px] font-semibold uppercase tracking-[0.08em]">{occMonthShort(occ)}</span>
+                    <span class="mt-0.5 text-[15px] font-semibold tabular-nums">{occDayNumber(occ)}</span>
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        class="text-left text-[13.5px] font-semibold text-ink transition hover:text-rose"
+                        onclick={() => (detailOcc = occ)}
+                      >
+                        {occ.title}
+                      </button>
+                      {#if occ.rrule}
+                        <span class="chip-neutral"><Repeat size={10} /> Yearly</span>
+                      {/if}
+                      {#if occ.source === "ics"}
+                        <span class="chip-teal"><Lock size={10} /> ICS</span>
+                      {/if}
+                    </div>
+                    <div class="mt-0.5 flex flex-wrap items-center gap-2 text-[12px] text-muted">
+                      <span>{formatDayLong(occDay(occ))}</span>
+                      <span class="inline-flex items-center rounded-full bg-rosesoft px-2 py-0.5 text-[10.5px] font-semibold text-rose">
+                        {countdownLabel(occDay(occ))}
+                      </span>
+                    </div>
+                  </div>
+                  {#if occ.source !== "ics"}
+                    <button
+                      type="button"
+                      class="btn-ghost !h-8 !w-8 shrink-0 !px-0"
+                      aria-label={`Edit ${occ.title}`}
+                      title="Edit birthday"
+                      onclick={() => requestEdit(occ)}
+                    >
+                      <Pencil size={14} />
+                    </button>
+                  {/if}
+                </div>
+              {/each}
+            </div>
+          {/if}
         {:else}
           {#if agendaGroups.length === 0}
             <EmptyState
@@ -713,6 +1035,7 @@
                   </div>
                   <div class="space-y-1.5">
                     {#each group.events as occ (occ.key)}
+                      {@const cat = categoryMeta(occ.category)}
                       <button
                         type="button"
                         class="flex w-full items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2.5 text-left transition hover:border-linestrong hover:bg-surface2/40"
@@ -725,6 +1048,14 @@
                         <span class="min-w-0 flex-1">
                           <span class="flex flex-wrap items-center gap-1.5">
                             <span class="truncate text-[13px] font-semibold text-ink">{occ.title}</span>
+                            {#if cat.key !== "general"}
+                              <span
+                                class="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10.5px] font-medium"
+                                style="background:{tint(cat.color)};color:{cat.color}"
+                              >
+                                {cat.name}
+                              </span>
+                            {/if}
                             {#if occ.source === "ics"}
                               <span class="chip-teal"><Lock size={10} /> ICS</span>
                             {/if}
@@ -750,69 +1081,169 @@
   <aside class="card p-3 xl:sticky xl:top-[62px]">
     <div class="mb-2 flex items-center justify-between px-1">
       <div class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-        <Clock size={12} /> Calendars
+        <Layers size={12} /> Categories
       </div>
-      <span class="text-[10.5px] text-muted">{visibleBooks}/{books.length} shown</span>
+      {#if categoryFilter}
+        <button class="text-[10.5px] font-medium text-accent hover:underline" onclick={clearCategoryFilter}>All</button>
+      {:else}
+        <span class="text-[10.5px] text-muted">All</span>
+      {/if}
     </div>
-
-    {#if books.length === 0}
-      <p class="px-1 py-2 text-[12px] text-muted">No calendars loaded yet.</p>
+    {#if categoryRows.length === 0}
+      <p class="px-1 pb-1 text-[11px] leading-relaxed text-muted">Categories appear here as you add events.</p>
     {:else}
       <div class="space-y-0.5">
-        {#each books as b (b.id)}
-          {@const sub = b.subscription}
-          <div class="flex items-start gap-2 rounded-lg px-1.5 py-1.5 transition hover:bg-surface2/60 {b.visible ? '' : 'opacity-60'}">
-            <input
-              type="checkbox"
-              class="mt-1 h-3.5 w-3.5 shrink-0 cursor-pointer accent-[var(--teal)]"
-              checked={b.visible}
-              disabled={busyBookId === b.id}
-              aria-label={`Show ${b.name} in the calendar`}
-              onchange={() => toggleBook(b)}
-            />
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-1.5">
-                <span class="h-2.5 w-2.5 shrink-0 rounded-full" style="background:{b.color}"></span>
-                <span class="truncate text-[12.5px] font-medium text-ink2" title={b.name}>{b.name}</span>
-                {#if b.kind === "ics"}<Lock size={11} class="shrink-0 text-muted" />{/if}
-              </div>
-              <div class="mt-0.5 text-[10.5px] text-muted">
-                {b.eventCount} event{b.eventCount === 1 ? "" : "s"}
-                {#if b.kind === "ics" && sub}
-                  <span> · {syncTimeLabel(sub.lastSyncedAt)}</span>
-                {/if}
-              </div>
-              {#if b.kind === "ics" && sub?.lastError}
-                <div class="mt-1 flex items-start gap-1 rounded-md bg-badsoft px-1.5 py-1 text-[10.5px] leading-snug text-bad" title={sub.lastError}>
-                  <AlertTriangle size={11} class="mt-0.5 shrink-0" />
-                  <span class="line-clamp-2">{sub.lastError}</span>
-                </div>
-              {/if}
-            </div>
-            {#if b.kind === "ics"}
-              <button
-                type="button"
-                class="btn-ghost !h-7 !w-7 shrink-0 !px-0"
-                title="Sync now"
-                aria-label={`Sync ${b.name} now`}
-                disabled={busyBookId === b.id}
-                onclick={() => syncBook(b)}
-              >
-                <RefreshCw size={12} class={busyBookId === b.id ? "animate-spin" : ""} />
-              </button>
-            {/if}
-          </div>
+        {#each categoryRows as row (row.meta.key)}
+          {@const Icon = row.meta.icon}
+          {@const active = categoryKey(categoryFilter) === row.meta.key}
+          <button
+            type="button"
+            class="flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition
+              {active ? 'bg-surface2 ring-1 ring-inset ring-linestrong' : 'hover:bg-surface2/60'}"
+            aria-pressed={active}
+            onclick={() => toggleCategoryFilter(row.meta.name)}
+          >
+            <span
+              class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
+              style="background:{tint(row.meta.color)};color:{row.meta.color}"
+            >
+              <Icon size={13} />
+            </span>
+            <span class="min-w-0 flex-1 truncate text-[12px] font-medium text-ink2">{row.meta.name}</span>
+            <span class="shrink-0 text-[10.5px] tabular-nums text-muted">{row.count}</span>
+          </button>
         {/each}
       </div>
     {/if}
 
-    <div class="mt-2 border-t border-line pt-2">
-      <button class="btn-secondary btn-sm w-full" onclick={() => (managerOpen = true)}>
-        <CalendarDays size={13} /> Manage calendars
-      </button>
-      {#if books.some((b) => b.kind === "ics")}
-        <p class="mt-2 px-1 text-[10.5px] leading-relaxed text-muted">ICS calendars are read-only and sync in the background.</p>
+    <div class="mt-3 border-t border-line px-1 pt-2.5">
+      <div class="mb-1.5 flex items-center justify-between">
+        <button
+          type="button"
+          class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted transition hover:text-ink"
+          onclick={() => selectView("birthdays")}
+        >
+          <Cake size={12} /> Birthdays
+        </button>
+        {#if hasLocalBook}
+          <button
+            type="button"
+            class="btn-ghost !h-6 !w-6 !px-0"
+            title="Add birthday"
+            aria-label="Add birthday"
+            onclick={openNewBirthday}
+          >
+            <Plus size={12} />
+          </button>
+        {/if}
+      </div>
+      {#if upcomingBirthdayList.length === 0}
+        <p class="px-0.5 pb-1 text-[11px] leading-relaxed text-muted">No upcoming birthdays. Add one to see it here every year.</p>
+      {:else}
+        <div class="space-y-0.5">
+          {#each upcomingBirthdayList.slice(0, 4) as occ (occ.key)}
+            <button
+              type="button"
+              class="flex w-full items-center gap-2 rounded-lg px-1 py-1.5 text-left transition hover:bg-surface2/60"
+              onclick={() => {
+                if (view === "birthdays") detailOcc = occ;
+                else {
+                  view = "plan";
+                  categoryFilter = "Birthday";
+                  anchor = occDay(occ);
+                }
+              }}
+            >
+              <span class="flex h-7 w-7 shrink-0 flex-col items-center justify-center rounded-md bg-rosesoft leading-none text-rose">
+                <span class="text-[8px] font-semibold uppercase tracking-[0.06em]">{occMonthShort(occ)}</span>
+                <span class="mt-0.5 text-[11px] font-semibold tabular-nums">{occDayNumber(occ)}</span>
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-[12px] font-medium text-ink2">{occ.title}</span>
+                <span class="block text-[10.5px] text-muted">{countdownLabel(occDay(occ))}</span>
+              </span>
+            </button>
+          {/each}
+          {#if upcomingBirthdayList.length > 4}
+            <button
+              type="button"
+              class="w-full rounded-lg px-1 py-1 text-left text-[11px] font-medium text-accent transition hover:bg-surface2/60"
+              onclick={() => selectView("birthdays")}
+            >
+              View all {upcomingBirthdayList.length} birthdays
+            </button>
+          {/if}
+        </div>
       {/if}
+    </div>
+
+    <div class="mt-3 border-t border-line pt-2.5">
+      <div class="mb-2 flex items-center justify-between px-1">
+        <div class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+          <Clock size={12} /> Calendars
+        </div>
+        <span class="text-[10.5px] text-muted">{visibleBooks}/{books.length} shown</span>
+      </div>
+
+      {#if books.length === 0}
+        <p class="px-1 py-2 text-[12px] text-muted">No calendars loaded yet.</p>
+      {:else}
+        <div class="space-y-0.5">
+          {#each books as b (b.id)}
+            {@const sub = b.subscription}
+            <div class="flex items-start gap-2 rounded-lg px-1.5 py-1.5 transition hover:bg-surface2/60 {b.visible ? '' : 'opacity-60'}">
+              <input
+                type="checkbox"
+                class="mt-1 h-3.5 w-3.5 shrink-0 cursor-pointer accent-[var(--teal)]"
+                checked={b.visible}
+                disabled={busyBookId === b.id}
+                aria-label={`Show ${b.name} in the calendar`}
+                onchange={() => toggleBook(b)}
+              />
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="h-2.5 w-2.5 shrink-0 rounded-full" style="background:{b.color}"></span>
+                  <span class="truncate text-[12.5px] font-medium text-ink2" title={b.name}>{b.name}</span>
+                  {#if b.kind === "ics"}<Lock size={11} class="shrink-0 text-muted" />{/if}
+                </div>
+                <div class="mt-0.5 text-[10.5px] text-muted">
+                  {b.eventCount} event{b.eventCount === 1 ? "" : "s"}
+                  {#if b.kind === "ics" && sub}
+                    <span> · {syncTimeLabel(sub.lastSyncedAt)}</span>
+                  {/if}
+                </div>
+                {#if b.kind === "ics" && sub?.lastError}
+                  <div class="mt-1 flex items-start gap-1 rounded-md bg-badsoft px-1.5 py-1 text-[10.5px] leading-snug text-bad" title={sub.lastError}>
+                    <AlertTriangle size={11} class="mt-0.5 shrink-0" />
+                    <span class="line-clamp-2">{sub.lastError}</span>
+                  </div>
+                {/if}
+              </div>
+              {#if b.kind === "ics"}
+                <button
+                  type="button"
+                  class="btn-ghost !h-7 !w-7 shrink-0 !px-0"
+                  title="Sync now"
+                  aria-label={`Sync ${b.name} now`}
+                  disabled={busyBookId === b.id}
+                  onclick={() => syncBook(b)}
+                >
+                  <RefreshCw size={12} class={busyBookId === b.id ? "animate-spin" : ""} />
+                </button>
+              {/if}
+            </div>
+          {/each}
+        </div>
+      {/if}
+
+      <div class="mt-2 border-t border-line pt-2">
+        <button class="btn-secondary btn-sm w-full" onclick={() => (managerOpen = true)}>
+          <CalendarDays size={13} /> Manage calendars
+        </button>
+        {#if books.some((b) => b.kind === "ics")}
+          <p class="mt-2 px-1 text-[10.5px] leading-relaxed text-muted">ICS calendars are read-only and sync in the background.</p>
+        {/if}
+      </div>
     </div>
   </aside>
 </div>
@@ -826,6 +1257,7 @@
     onsaved={() => {
       void loadBooks(true);
       void reloadEvents(true);
+      void loadBirthdays();
     }}
   />
 {/if}
@@ -858,7 +1290,7 @@
 
 {#if dayDetail}
   {@const detailDay = dayDetail}
-  {@const detailList = occurrencesOnDay(occurrences, detailDay)}
+  {@const detailList = occurrencesOnDay(filteredOccurrences, detailDay)}
   <Modal
     title={formatDayLong(detailDay)}
     subtitle={`${detailList.length} event${detailList.length === 1 ? "" : "s"} on this day`}
@@ -919,6 +1351,7 @@
     onchanged={() => {
       void loadBooks(true);
       void reloadEvents(true);
+      void loadBirthdays();
     }}
   />
 {/if}

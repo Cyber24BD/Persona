@@ -468,10 +468,10 @@ func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *not
 			return sc.GetEvent(id)
 		})
 	addCreate(reg, "events_create", "schedule", "Create a calendar event. Times are RFC 3339 or local YYYY-MM-DDTHH:MM.",
-		s(map[string]string{"bookId": tInteger, "title": tString, "description": tString, "location": tString, "startAt": tString, "endAt": tString, "allDay": tBool, "color": tString, "rrule": tString, "rruleUntil": tString, "reminderMinutes": tInts}, "bookId", "title", "startAt"),
+		s(map[string]string{"bookId": tInteger, "title": tString, "description": tString, "location": tString, "category": tString, "startAt": tString, "endAt": tString, "allDay": tBool, "color": tString, "rrule": tString, "rruleUntil": tString, "reminderMinutes": tInts}, "bookId", "title", "startAt"),
 		sc.CreateEvent, undoDelete(sc.DeleteEvent))
 	addUpdate(reg, "events_update", "schedule", "Update a manual calendar event. Send id plus only the fields to change.", s(map[string]string{
-		"id": tInteger, "bookId": tInteger, "title": tString, "description": tString, "location": tString, "startAt": tString, "endAt": tString,
+		"id": tInteger, "bookId": tInteger, "title": tString, "description": tString, "location": tString, "category": tString, "startAt": tString, "endAt": tString,
 		"allDay": tBool, "color": tString, "rrule": tString, "rruleUntil": tString, "reminderMinutes": tInts,
 	}, "id"), sc.UpdateEvent, sc.GetEvent)
 	addDelete(reg, "events_delete", "schedule", "Delete a manual calendar event. Always asks approval.", s(map[string]string{"id": tInteger}, "id"),

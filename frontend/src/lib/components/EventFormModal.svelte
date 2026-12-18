@@ -31,10 +31,11 @@
     tint,
   } from "../schedule";
   import { emptyNoteFilter } from "../notes";
+  import { CATEGORY_PRESETS, categoryKey, categoryMeta, normalizeCategoryName } from "../scheduleCategories";
   import { todayISO } from "../tasks";
   import { errorMessage } from "../format";
   import { toasts } from "../toast.svelte";
-  import { Check, Plus, Trash2 } from "lucide-svelte";
+  import { Check, Plus, Tag, Trash2 } from "lucide-svelte";
 
   let {
     event = null,
@@ -87,6 +88,8 @@
   let endTime = $state(base.allDay ? "10:00" : rfcTimeValue(fallbackEnd));
   let location = $state(base.location);
   let description = $state(base.description);
+  let category = $state(normalizeCategoryName(base.category));
+  let customCategoryOpen = $state(!CATEGORY_PRESETS.some((p) => p.key === categoryKey(base.category)));
   let color = $state(base.color ?? "");
   let repeatFreq = $state<string>(parsedRepeat.freq === "none" ? "none" : parsedRepeat.freq);
   let repeatInterval = $state(parsedRepeat.interval || 1);
@@ -110,7 +113,14 @@
 
   const linkModules = ["projects", "todos", "notes", "skills"];
   const customReminders = $derived(reminders.filter((m) => !reminderPresets.some((p) => p.minutes === m)));
-  const previewColor = $derived(color || localBooks.find((b) => b.id === bookId)?.color || calendarColors[0]);
+  const activeCategory = $derived(categoryMeta(category));
+  const isCustomCategory = $derived(customCategoryOpen || !activeCategory.preset);
+  const previewColor = $derived(
+    color ||
+      (activeCategory.key !== "general" ? activeCategory.color : "") ||
+      localBooks.find((b) => b.id === bookId)?.color ||
+      calendarColors[0],
+  );
 
   onMount(() => {
     void loadLinkOptions();
@@ -173,6 +183,28 @@
     if (allDay) {
       if (endDate < startDate) endDate = startDate;
     }
+  }
+
+  function selectCategory(name: string) {
+    category = normalizeCategoryName(name);
+    customCategoryOpen = false;
+    if (categoryKey(category) === "birthday") {
+      if (!allDay) {
+        allDay = true;
+        if (endDate < startDate) endDate = startDate;
+      }
+      if (repeatFreq === "none") {
+        repeatFreq = "yearly";
+        repeatInterval = 1;
+        repeatEnds = "never";
+        repeatUntil = "";
+      }
+    }
+  }
+
+  function openCustomCategory() {
+    customCategoryOpen = true;
+    if (activeCategory.preset) category = "";
   }
 
   function togglePreset(minutes: number) {
@@ -274,6 +306,7 @@
       title: title.trim(),
       description: description.trim(),
       location: location.trim(),
+      category: normalizeCategoryName(category),
       startAt,
       endAt: endAtInput,
       allDay,
@@ -320,6 +353,54 @@
         <label class="label" for="event-title">Title</label>
         <input id="event-title" class="input" bind:value={title} placeholder="What is happening?" use:focusOnMount />
       </div>
+    </div>
+
+    <div>
+      <span class="label">Category</span>
+      <div class="flex flex-wrap gap-1.5" role="group" aria-label="Event category">
+        {#each CATEGORY_PRESETS as c (c.key)}
+          {@const Icon = c.icon}
+          {@const active = !customCategoryOpen && activeCategory.key === c.key}
+          <button
+            type="button"
+            class="inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11.5px] font-medium transition
+              {active ? '' : 'border-line bg-surface text-muted hover:border-linestrong hover:text-ink'}"
+            style={active ? `border-color:${c.color};background:${tint(c.color)};color:${c.color}` : ""}
+            aria-pressed={active}
+            onclick={() => selectCategory(c.name)}
+          >
+            <Icon size={13} />
+            {c.name}
+          </button>
+        {/each}
+        <button
+          type="button"
+          class="inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11.5px] font-medium transition
+            {isCustomCategory ? '' : 'border-line bg-surface text-muted hover:border-linestrong hover:text-ink'}"
+          style={isCustomCategory ? `border-color:${activeCategory.color};background:${tint(activeCategory.color)};color:${activeCategory.color}` : ""}
+          aria-pressed={isCustomCategory}
+          onclick={openCustomCategory}
+        >
+          <Tag size={13} />
+          Custom
+        </button>
+      </div>
+      {#if isCustomCategory}
+        <input
+          id="event-category"
+          class="input mt-2 !h-9"
+          bind:value={category}
+          maxlength="60"
+          placeholder="e.g. Volunteering, Music, Clients…"
+          aria-label="Custom category"
+          autocomplete="off"
+        />
+      {/if}
+      {#if customCategoryOpen && category.trim() === ""}
+        <p class="mt-1.5 text-[11px] leading-relaxed text-muted">Leave blank to use General.</p>
+      {:else if activeCategory.key === "birthday"}
+        <p class="mt-1.5 text-[11px] leading-relaxed text-muted">Birthday preset: all-day and repeats yearly. You can still adjust time or repeat below.</p>
+      {/if}
     </div>
 
     <div class="grid gap-3 sm:grid-cols-2">
@@ -404,6 +485,7 @@
             <option value="daily">Daily</option>
             <option value="weekly">Weekly</option>
             <option value="monthly">Monthly</option>
+            <option value="yearly">Yearly</option>
           </select>
         </div>
         {#if repeatFreq !== "none"}
@@ -412,7 +494,13 @@
             <div class="flex items-center gap-2">
               <input id="event-interval" type="number" min="1" max="999" class="input" bind:value={repeatInterval} />
               <span class="shrink-0 text-xs text-muted">
-                {repeatFreq === "daily" ? (repeatInterval === 1 ? "day" : "days") : repeatFreq === "weekly" ? (repeatInterval === 1 ? "week" : "weeks") : repeatInterval === 1 ? "month" : "months"}
+                {repeatFreq === "daily"
+                  ? (repeatInterval === 1 ? "day" : "days")
+                  : repeatFreq === "weekly"
+                    ? (repeatInterval === 1 ? "week" : "weeks")
+                    : repeatFreq === "yearly"
+                      ? (repeatInterval === 1 ? "year" : "years")
+                      : repeatInterval === 1 ? "month" : "months"}
               </span>
             </div>
           </div>

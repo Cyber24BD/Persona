@@ -5,6 +5,18 @@ import type {
   EventOccurrence,
 } from "../../bindings/persona/internal/modules/schedule/models";
 import { addDays, formatDay, formatISODate, parseISODate, todayISO } from "./tasks";
+import { categoryKey, categoryMeta, isBirthdayCategory } from "./scheduleCategories";
+
+export type ScheduleView = "month" | "week" | "day" | "agenda" | "plan" | "birthdays";
+
+export const scheduleViews: { id: ScheduleView; label: string }[] = [
+  { id: "month", label: "Month" },
+  { id: "week", label: "Week" },
+  { id: "day", label: "Day" },
+  { id: "agenda", label: "Agenda" },
+  { id: "plan", label: "Plan" },
+  { id: "birthdays", label: "Birthdays" },
+];
 
 export const scheduleColors = [
   "#0f7a7a",
@@ -75,8 +87,11 @@ export function calendarColorStyle(hex: string, alpha = "22"): string {
 
 export const tint = calendarColorStyle;
 
-export function occurrenceColor(occ: Pick<EventOccurrence, "color" | "bookColor">): string {
-  return occ.color || occ.bookColor || defaultScheduleColor;
+export function occurrenceColor(occ: Pick<EventOccurrence, "color" | "bookColor" | "category">): string {
+  if (occ.color) return occ.color;
+  const meta = categoryMeta(occ.category);
+  if (meta.key !== "general") return meta.color;
+  return occ.bookColor || defaultScheduleColor;
 }
 
 // --- Local date / time helpers ---
@@ -157,7 +172,7 @@ export function anchorDateKey(anchor: string): string {
   return anchor;
 }
 
-export function shiftAnchor(anchor: string, view: "month" | "week" | "day" | "agenda", dir: number): string {
+export function shiftAnchor(anchor: string, view: ScheduleView, dir: number): string {
   if (view === "month") {
     const d = parseISODate(anchor);
     const target = new Date(d.getFullYear(), d.getMonth() + dir, 1);
@@ -165,13 +180,17 @@ export function shiftAnchor(anchor: string, view: "month" | "week" | "day" | "ag
   }
   if (view === "week") return addDays(anchor, dir * 7);
   if (view === "agenda") return addDays(anchor, dir * 14);
+  if (view === "plan") return addDays(anchor, dir * 30);
+  if (view === "birthdays") return addDays(anchor, dir * 365);
   return addDays(anchor, dir);
 }
 
-export function rangeForView(view: "month" | "week" | "day" | "agenda", anchor: string): DateRange {
+export function rangeForView(view: ScheduleView, anchor: string): DateRange {
   if (view === "month") return monthGridRange(anchor);
   if (view === "week") return weekRange(anchor);
   if (view === "agenda") return agendaRange(anchor);
+  if (view === "plan") return { start: anchor, end: addDays(anchor, 30) };
+  if (view === "birthdays") return { start: anchor, end: addDays(anchor, 366) };
   return dayRange(anchor);
 }
 
@@ -280,7 +299,7 @@ export function syncTimeLabel(rfc: string): string {
 // --- Repeat rules ---
 
 export interface ParsedRepeat {
-  freq: "none" | "daily" | "weekly" | "monthly";
+  freq: "none" | "daily" | "weekly" | "monthly" | "yearly";
   interval: number;
   weekdays: number[];
   count: number;
@@ -301,7 +320,7 @@ export function parseRRule(rrule: string, rruleUntil = ""): ParsedRepeat {
     const val = part.slice(idx + 1).trim();
     if (key === "FREQ") {
       const f = val.toLowerCase();
-      if (f === "daily" || f === "weekly" || f === "monthly") out.freq = f;
+      if (f === "daily" || f === "weekly" || f === "monthly" || f === "yearly") out.freq = f;
     } else if (key === "INTERVAL") {
       const n = Number(val);
       if (Number.isFinite(n) && n > 0) out.interval = Math.round(n);
@@ -366,6 +385,8 @@ export function repeatSummary(rrule: string, rruleUntil = "", allDay = false): s
       .map((d) => weekdayShort[(d + 6) % 7]);
     const every = n === 1 ? "Repeats weekly" : `Repeats every ${n} weeks`;
     base = names.length ? `${every} on ${names.join(", ")}` : every;
+  } else if (p.freq === "yearly") {
+    base = n === 1 ? "Repeats yearly" : `Repeats every ${n} years`;
   } else {
     base = n === 1 ? "Repeats monthly" : `Repeats every ${n} months`;
   }
@@ -399,6 +420,32 @@ export function occurrencesOnDay(occurrences: EventOccurrence[], dayKey: string)
       if (ta !== tb) return ta - tb;
       return a.title.localeCompare(b.title);
     });
+}
+
+// nextOccurrencePerEvent picks the first occurrence for each stored event from
+// a sorted occurrence list. Used by birthdays so a yearly series appears once.
+export function nextOccurrencePerEvent(occurrences: EventOccurrence[]): EventOccurrence[] {
+  const seen = new Set<number>();
+  const out: EventOccurrence[] = [];
+  for (const occ of occurrences) {
+    if (seen.has(occ.eventId)) continue;
+    seen.add(occ.eventId);
+    out.push(occ);
+  }
+  return out;
+}
+
+export function categoryOccurrences(
+  occurrences: EventOccurrence[],
+  category: string,
+): EventOccurrence[] {
+  const key = categoryKey(category);
+  if (!key) return occurrences;
+  return occurrences.filter((o) => categoryKey(o.category) === key);
+}
+
+export function birthdayOccurrences(occurrences: EventOccurrence[]): EventOccurrence[] {
+  return nextOccurrencePerEvent(occurrences.filter((o) => isBirthdayCategory(o.category)));
 }
 
 export function groupOccurrencesByDay(occurrences: EventOccurrence[]): Record<string, EventOccurrence[]> {
@@ -503,6 +550,7 @@ export function emptyEventInput(overrides: Partial<EventInput> = {}): EventInput
     title: "",
     description: "",
     location: "",
+    category: "General",
     startAt: "",
     endAt: "",
     allDay: false,
@@ -522,6 +570,7 @@ export function eventToInput(ev: Event, overrides: Partial<EventInput> = {}): Ev
     title: ev.title,
     description: ev.description,
     location: ev.location,
+    category: ev.category || "General",
     startAt: ev.startAt,
     endAt: ev.endAt,
     allDay: ev.allDay,

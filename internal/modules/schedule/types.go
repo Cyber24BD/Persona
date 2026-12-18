@@ -63,6 +63,7 @@ type Event struct {
 	Title           string      `json:"title"`
 	Description     string      `json:"description"`
 	Location        string      `json:"location"`
+	Category        string      `json:"category"`
 	StartAt         string      `json:"startAt"`
 	EndAt           string      `json:"endAt"`
 	AllDay          bool        `json:"allDay"`
@@ -87,6 +88,7 @@ type EventOccurrence struct {
 	Title           string      `json:"title"`
 	Description     string      `json:"description"`
 	Location        string      `json:"location"`
+	Category        string      `json:"category"`
 	StartAt         string      `json:"startAt"`
 	EndAt           string      `json:"endAt"`
 	AllDay          bool        `json:"allDay"`
@@ -124,6 +126,7 @@ type EventInput struct {
 	Title           string           `json:"title"`
 	Description     string           `json:"description"`
 	Location        string           `json:"location"`
+	Category        string           `json:"category"`
 	StartAt         string           `json:"startAt"`
 	EndAt           string           `json:"endAt"`
 	AllDay          bool             `json:"allDay"`
@@ -141,6 +144,7 @@ type EventFilter struct {
 	BookIDs       []int64 `json:"bookIds"`
 	IncludeHidden bool    `json:"includeHidden"`
 	Search        string  `json:"search"`
+	Category      string  `json:"category"`
 }
 
 // Reminder is passed to the reminder hook when an event reminder is due.

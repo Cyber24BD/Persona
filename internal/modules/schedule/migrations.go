@@ -77,4 +77,12 @@ SELECT 'Personal', '#0f7a7a', 1, 'local', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
 WHERE NOT EXISTS (SELECT 1 FROM calendar_books);
 `,
 	},
+	{
+		Version: 2,
+		Name:    "schedule: event categories",
+		SQL: `
+ALTER TABLE events ADD COLUMN category TEXT NOT NULL DEFAULT 'General';
+CREATE INDEX IF NOT EXISTS idx_events_category ON events(category);
+`,
+	},
 }

@@ -26,7 +26,9 @@ const (
 	maxEventTitle     = 300
 	maxEventDesc      = 20000
 	maxEventLocation  = 300
+	maxEventCategory  = 60
 	maxReminderMin    = 43200 // 30 days
+	defaultCategory   = "General"
 )
 
 var allowedLinkModules = map[string]bool{
@@ -518,7 +520,7 @@ func (s *Service) UpdateICSSubscription(in ICSSubscriptionUpdateInput) (Calendar
 
 // --- Event helpers ---
 
-const eventSelect = `SELECT e.id, e.book_id, e.uid, e.source, e.title, e.description, e.location,
+const eventSelect = `SELECT e.id, e.book_id, e.uid, e.source, e.title, e.description, e.location, e.category,
 	e.start_at, e.end_at, e.all_day, e.color, e.rrule, e.rrule_until, e.reminder_minutes_json,
 	e.created_at, e.updated_at, b.name, b.color, b.kind, b.visible
 	FROM events e JOIN calendar_books b ON b.id = e.book_id`
@@ -531,6 +533,7 @@ type eventRow struct {
 	Title        string
 	Description  string
 	Location     string
+	Category     string
 	StartAt      string
 	EndAt        string
 	AllDay       bool
@@ -550,7 +553,7 @@ func scanEventRow(scanner interface{ Scan(dest ...any) error }) (eventRow, error
 	var row eventRow
 	var allDay, visible int
 	err := scanner.Scan(
-		&row.ID, &row.BookID, &row.UID, &row.Source, &row.Title, &row.Description, &row.Location,
+		&row.ID, &row.BookID, &row.UID, &row.Source, &row.Title, &row.Description, &row.Location, &row.Category,
 		&row.StartAt, &row.EndAt, &allDay, &row.Color, &row.RRule, &row.RRuleUntil, &row.ReminderJSON,
 		&row.CreatedAt, &row.UpdatedAt, &row.BookName, &row.BookColor, &row.BookKind, &visible,
 	)
@@ -623,6 +626,13 @@ func normalizeEventInput(in EventInput) (EventInput, error) {
 	in.Location = strings.TrimSpace(in.Location)
 	if utf8.RuneCountInString(in.Location) > maxEventLocation {
 		return in, errors.New("location is too long")
+	}
+	in.Category = strings.Join(strings.Fields(in.Category), " ")
+	if in.Category == "" {
+		in.Category = defaultCategory
+	}
+	if utf8.RuneCountInString(in.Category) > maxEventCategory {
+		return in, errors.New("category is too long")
 	}
 	in.Color = strings.TrimSpace(in.Color)
 	if in.Color != "" && !validHexColor(in.Color) {
@@ -782,6 +792,7 @@ func rowToEvent(row eventRow, links []EventLink) Event {
 		Title:           row.Title,
 		Description:     row.Description,
 		Location:        row.Location,
+		Category:        row.Category,
 		StartAt:         row.StartAt,
 		EndAt:           row.EndAt,
 		AllDay:          row.AllDay,
@@ -831,9 +842,9 @@ func (s *Service) CreateEvent(in EventInput) (Event, error) {
 		return Event{}, err
 	}
 	res, err := tx.Exec(
-		`INSERT INTO events(book_id, uid, source, title, description, location, start_at, end_at, all_day, color, rrule, rrule_until, reminder_minutes_json, created_at, updated_at)
-		 VALUES(?, ?, 'local', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		in.BookID, randomUID(), in.Title, in.Description, in.Location, in.StartAt, in.EndAt,
+		`INSERT INTO events(book_id, uid, source, title, description, location, category, start_at, end_at, all_day, color, rrule, rrule_until, reminder_minutes_json, created_at, updated_at)
+		 VALUES(?, ?, 'local', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		in.BookID, randomUID(), in.Title, in.Description, in.Location, in.Category, in.StartAt, in.EndAt,
 		boolInt(in.AllDay), in.Color, in.RRule, in.RRuleUntil, encodeReminders(in.ReminderMinutes), now, now,
 	)
 	if err != nil {
@@ -892,10 +903,10 @@ func (s *Service) UpdateEvent(in EventInput) (Event, error) {
 		return Event{}, err
 	}
 	if _, err := tx.Exec(
-		`UPDATE events SET book_id = ?, title = ?, description = ?, location = ?, start_at = ?, end_at = ?,
+		`UPDATE events SET book_id = ?, title = ?, description = ?, location = ?, category = ?, start_at = ?, end_at = ?,
 		 all_day = ?, color = ?, rrule = ?, rrule_until = ?, reminder_minutes_json = ?, updated_at = ?
 		 WHERE id = ?`,
-		in.BookID, in.Title, in.Description, in.Location, in.StartAt, in.EndAt, boolInt(in.AllDay),
+		in.BookID, in.Title, in.Description, in.Location, in.Category, in.StartAt, in.EndAt, boolInt(in.AllDay),
 		in.Color, in.RRule, in.RRuleUntil, encodeReminders(in.ReminderMinutes), now, in.ID,
 	); err != nil {
 		_ = tx.Rollback()
@@ -1005,6 +1016,7 @@ func (s *Service) ListEvents(filter EventFilter) ([]EventOccurrence, error) {
 		bookSet[id] = true
 	}
 	search := strings.ToLower(strings.TrimSpace(filter.Search))
+	category := strings.ToLower(strings.TrimSpace(filter.Category))
 	linksByEvent, err := s.loadAllEventLinks()
 	if err != nil {
 		return nil, err
@@ -1022,8 +1034,11 @@ func (s *Service) ListEvents(filter EventFilter) ([]EventOccurrence, error) {
 		if len(bookSet) > 0 && !bookSet[row.BookID] {
 			continue
 		}
+		if category != "" && strings.ToLower(row.Category) != category {
+			continue
+		}
 		if search != "" {
-			hay := strings.ToLower(row.Title + " " + row.Description + " " + row.Location + " " + row.BookName)
+			hay := strings.ToLower(row.Title + " " + row.Description + " " + row.Location + " " + row.Category + " " + row.BookName)
 			if !strings.Contains(hay, search) {
 				continue
 			}
@@ -1048,6 +1063,7 @@ func (s *Service) ListEvents(filter EventFilter) ([]EventOccurrence, error) {
 				Title:           row.Title,
 				Description:     row.Description,
 				Location:        row.Location,
+				Category:        row.Category,
 				StartAt:         occ.Start.UTC().Format(time.RFC3339),
 				EndAt:           occ.End.UTC().Format(time.RFC3339),
 				AllDay:          row.AllDay,

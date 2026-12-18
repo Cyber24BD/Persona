@@ -188,6 +188,78 @@ func TestEventCRUDValidationAndLinks(t *testing.T) {
 	}
 }
 
+func TestEventCategoriesAndYearlyBirthday(t *testing.T) {
+	e := newEnv(t)
+	svc := e.svc
+
+	plain, err := svc.CreateEvent(EventInput{
+		BookID: e.personal.ID, Title: "Lunch", Category: "   ",
+		StartAt: localRFC(2026, 4, 2, 12, 0), EndAt: localRFC(2026, 4, 2, 13, 0),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plain.Category != defaultCategory {
+		t.Fatalf("expected default category %q, got %q", defaultCategory, plain.Category)
+	}
+	if _, err := svc.CreateEvent(EventInput{
+		BookID: e.personal.ID, Title: "Too long", Category: strings.Repeat("x", maxEventCategory+1),
+		StartAt: localRFC(2026, 4, 2, 12, 0), EndAt: localRFC(2026, 4, 2, 13, 0),
+	}); err == nil {
+		t.Fatal("expected overlong category to fail")
+	}
+
+	birthday, err := svc.CreateEvent(EventInput{
+		BookID: e.personal.ID, Title: "Sara's birthday", Category: "  Birthday  ", AllDay: true,
+		StartAt: "1992-05-10", EndAt: "1992-05-10",
+		RRule: "FREQ=YEARLY;INTERVAL=1", ReminderMinutes: []int{1440},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if birthday.Category != "Birthday" || !strings.Contains(birthday.RRule, "FREQ=YEARLY") {
+		t.Fatalf("unexpected birthday event: %+v", birthday)
+	}
+
+	occs, err := svc.ListEvents(EventFilter{Start: "2026-05-01", End: "2026-05-15", Category: "birthday"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(occs) != 1 || occs[0].Title != "Sara's birthday" || occs[0].Category != "Birthday" {
+		t.Fatalf("expected one birthday occurrence, got %+v", occs)
+	}
+	if occs[0].StartAt != localRFC(2026, 5, 10, 0, 0) {
+		t.Fatalf("expected birthday occurrence on 2026-05-10, got %s", occs[0].StartAt)
+	}
+	occs, err = svc.ListEvents(EventFilter{Start: "2027-05-01", End: "2027-05-15", Category: "Birthday"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(occs) != 1 || occs[0].StartAt != localRFC(2027, 5, 10, 0, 0) {
+		t.Fatalf("expected birthday to repeat in 2027, got %+v", occs)
+	}
+
+	// Category search and update carry through to occurrences.
+	occs, err = svc.ListEvents(EventFilter{Start: "2026-04-01", End: "2026-04-03", Search: "lunch"})
+	if err != nil || len(occs) != 1 || occs[0].Category != defaultCategory {
+		t.Fatalf("expected default category occurrence, got %+v (%v)", occs, err)
+	}
+	updated, err := svc.UpdateEvent(EventInput{
+		ID: plain.ID, BookID: e.personal.ID, Title: "Lunch", Category: "  Family   meal ",
+		StartAt: plain.StartAt, EndAt: plain.EndAt,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Category != "Family meal" {
+		t.Fatalf("category not normalized on update: %q", updated.Category)
+	}
+	occs, err = svc.ListEvents(EventFilter{Start: "2026-04-01", End: "2026-04-03", Category: "family meal"})
+	if err != nil || len(occs) != 1 || occs[0].Category != "Family meal" {
+		t.Fatalf("expected updated category occurrence, got %+v (%v)", occs, err)
+	}
+}
+
 func TestAllDayAndRepeatExpansion(t *testing.T) {
 	e := newEnv(t)
 	svc := e.svc
@@ -408,6 +480,7 @@ UID:evt-1
 SUMMARY:Team Sync
 DESCRIPTION:Line one\nLine two
 LOCATION:Room A
+CATEGORIES:Work
 DTSTART:20260105T140000Z
 DTEND:20260105T150000Z
 RRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,WE;COUNT=4
@@ -481,10 +554,10 @@ END:VCALENDAR
 		}
 	}
 	if syncOcc == nil || syncOcc.Source != "ics" || syncOcc.BookKind != "ics" || syncOcc.Location != "Room A" ||
-		!strings.Contains(syncOcc.Description, "Line one\nLine two") || len(syncOcc.ReminderMinutes) != 1 || syncOcc.ReminderMinutes[0] != 15 {
+		syncOcc.Category != "Work" || !strings.Contains(syncOcc.Description, "Line one\nLine two") || len(syncOcc.ReminderMinutes) != 1 || syncOcc.ReminderMinutes[0] != 15 {
 		t.Fatalf("unexpected ICS event: %+v", syncOcc)
 	}
-	if holiday == nil || !holiday.AllDay || holiday.StartAt != localRFC(2026, 1, 10, 0, 0) || holiday.EndAt != localRFC(2026, 1, 11, 0, 0) {
+	if holiday == nil || !holiday.AllDay || holiday.Category != defaultCategory || holiday.StartAt != localRFC(2026, 1, 10, 0, 0) || holiday.EndAt != localRFC(2026, 1, 11, 0, 0) {
 		t.Fatalf("unexpected all-day ICS event: %+v", holiday)
 	}
 

@@ -8,7 +8,9 @@
     occurrenceTimeRange,
     reminderLabel,
     repeatSummary,
+    tint,
   } from "../schedule";
+  import { categoryMeta } from "../scheduleCategories";
   import { todayISO } from "../tasks";
   import {
     CalendarDays,
@@ -41,6 +43,8 @@
   const links = $derived(occ.links ?? []);
   const isRepeating = $derived(!!occ.rrule);
   const today = $derived(todayISO());
+  const category = $derived(categoryMeta(occ.category));
+  const CategoryIcon = $derived(category.icon);
 </script>
 
 <Modal title={occ.title} subtitle={occ.bookName} onclose={onclose}>
@@ -63,6 +67,16 @@
             <span>{repeatSummary(occ.rrule, occ.rruleUntil, occ.allDay)}</span>
           </div>
         {/if}
+        <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+          <span
+            class="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold"
+            style="background:{tint(category.color)};color:{category.color}"
+          >
+            <CategoryIcon size={11} />
+            {category.name}
+          </span>
+          <span class="chip-neutral">{occ.bookName}</span>
+        </div>
       </div>
     </div>
 

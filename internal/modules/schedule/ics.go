@@ -29,6 +29,7 @@ type icsParsedEvent struct {
 	Title           string
 	Description     string
 	Location        string
+	Category        string
 	StartAt         string
 	EndAt           string
 	AllDay          bool
@@ -387,6 +388,22 @@ func parseICSEvent(props []icsProp, reminders []int) (icsParsedEvent, bool) {
 	if utf8.RuneCountInString(title) > 300 {
 		title = string([]rune(title)[:300])
 	}
+	category := ""
+	if p, ok := byName["CATEGORIES"]; ok {
+		for _, raw := range strings.Split(unescapeICSText(p.Value), ",") {
+			c := strings.Join(strings.Fields(raw), " ")
+			if c != "" {
+				category = c
+				break
+			}
+		}
+	}
+	if category == "" {
+		category = defaultCategory
+	}
+	if utf8.RuneCountInString(category) > maxEventCategory {
+		category = string([]rune(category)[:maxEventCategory])
+	}
 
 	uid := strings.TrimSpace(byName["UID"].Value)
 	if uid == "" {
@@ -422,6 +439,7 @@ func parseICSEvent(props []icsProp, reminders []int) (icsParsedEvent, bool) {
 		Title:           title,
 		Description:     description,
 		Location:        location,
+		Category:        category,
 		StartAt:         start.UTC().Format(time.RFC3339),
 		EndAt:           end.UTC().Format(time.RFC3339),
 		AllDay:          allDay,
@@ -625,10 +643,10 @@ func (s *Service) SyncICSSubscription(bookID int64) (CalendarBook, error) {
 	for _, ev := range events {
 		if id, ok := existing[ev.UID]; ok {
 			if _, err := tx.Exec(
-				`UPDATE events SET source = 'ics', title = ?, description = ?, location = ?, start_at = ?, end_at = ?,
+				`UPDATE events SET source = 'ics', title = ?, description = ?, location = ?, category = ?, start_at = ?, end_at = ?,
 				 all_day = ?, rrule = ?, rrule_until = ?, reminder_minutes_json = ?, updated_at = ?
 				 WHERE id = ?`,
-				ev.Title, ev.Description, ev.Location, ev.StartAt, ev.EndAt, boolInt(ev.AllDay),
+				ev.Title, ev.Description, ev.Location, ev.Category, ev.StartAt, ev.EndAt, boolInt(ev.AllDay),
 				ev.RRule, ev.RRuleUntil, encodeReminders(ev.ReminderMinutes), now, id,
 			); err != nil {
 				_ = tx.Rollback()
@@ -637,9 +655,9 @@ func (s *Service) SyncICSSubscription(bookID int64) (CalendarBook, error) {
 			continue
 		}
 		if _, err := tx.Exec(
-			`INSERT INTO events(book_id, uid, source, title, description, location, start_at, end_at, all_day, color, rrule, rrule_until, reminder_minutes_json, created_at, updated_at)
-			 VALUES(?, ?, 'ics', ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?)`,
-			bookID, ev.UID, ev.Title, ev.Description, ev.Location, ev.StartAt, ev.EndAt, boolInt(ev.AllDay),
+			`INSERT INTO events(book_id, uid, source, title, description, location, category, start_at, end_at, all_day, color, rrule, rrule_until, reminder_minutes_json, created_at, updated_at)
+			 VALUES(?, ?, 'ics', ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?)`,
+			bookID, ev.UID, ev.Title, ev.Description, ev.Location, ev.Category, ev.StartAt, ev.EndAt, boolInt(ev.AllDay),
 			ev.RRule, ev.RRuleUntil, encodeReminders(ev.ReminderMinutes), now, now,
 		); err != nil {
 			_ = tx.Rollback()
