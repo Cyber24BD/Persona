@@ -2,6 +2,7 @@ package main
 
 import (
 	"persona/internal/app"
+	"persona/internal/modules/business"
 	"persona/internal/modules/projects"
 	"persona/internal/modules/todos"
 	"persona/internal/store"
@@ -24,11 +25,14 @@ type ColumnCards struct {
 
 // ProjectWorkspace is the full project detail payload.
 type ProjectWorkspace struct {
-	Project    projects.Project `json:"project"`
-	Boards     []projects.Board `json:"boards"`
-	Board      projects.Board   `json:"board"`
-	Columns    []ColumnCards    `json:"columns"`
-	Activities []store.Activity `json:"activities"`
+	Project       projects.Project         `json:"project"`
+	Boards        []projects.Board         `json:"boards"`
+	Board         projects.Board           `json:"board"`
+	Columns       []ColumnCards            `json:"columns"`
+	Activities    []store.Activity         `json:"activities"`
+	Collaborators []projects.Collaborator  `json:"collaborators"`
+	Updates       []projects.ProjectUpdate `json:"updates"`
+	Client        business.Client          `json:"client"`
 }
 
 func applyProjectStats(stats map[int64]todos.ProjectStats, list []projects.Project) []projects.Project {
@@ -48,12 +52,41 @@ func applyProjectStats(stats map[int64]todos.ProjectStats, list []projects.Proje
 func (s *ProjectsService) enrich(p projects.Project) projects.Project {
 	stats, _ := s.rt.Todos.ProjectStats()
 	list := applyProjectStats(stats, []projects.Project{p})
+	if s.rt.Business != nil && list[0].ClientID > 0 {
+		if c, err := s.rt.Business.GetClient(list[0].ClientID); err == nil {
+			list[0].ClientName = c.Name
+		}
+	}
 	return list[0]
 }
 
 func (s *ProjectsService) enrichAll(list []projects.Project) []projects.Project {
 	stats, _ := s.rt.Todos.ProjectStats()
-	return applyProjectStats(stats, list)
+	list = applyProjectStats(stats, list)
+	needsClients := false
+	for _, p := range list {
+		if p.ClientID > 0 {
+			needsClients = true
+			break
+		}
+	}
+	if !needsClients || s.rt.Business == nil {
+		return list
+	}
+	clients, err := s.rt.Business.ListClients(business.ClientFilter{})
+	if err != nil {
+		return list
+	}
+	names := map[int64]string{}
+	for _, c := range clients {
+		names[c.ID] = c.Name
+	}
+	for i := range list {
+		if name, ok := names[list[i].ClientID]; ok {
+			list[i].ClientName = name
+		}
+	}
+	return list
 }
 
 // ListProjects returns projects with task counts and progress.
@@ -166,12 +199,35 @@ func (s *ProjectsService) GetWorkspace(projectID, boardID int64) (ProjectWorkspa
 	if boards == nil {
 		boards = []projects.Board{}
 	}
+	collaborators, err := s.rt.Projects.ListCollaborators(projectID)
+	if err != nil {
+		return ProjectWorkspace{}, err
+	}
+	if collaborators == nil {
+		collaborators = []projects.Collaborator{}
+	}
+	updates, err := s.rt.Projects.ListProjectUpdates(projectID)
+	if err != nil {
+		return ProjectWorkspace{}, err
+	}
+	if updates == nil {
+		updates = []projects.ProjectUpdate{}
+	}
+	var client business.Client
+	if p.ClientID > 0 && s.rt.Business != nil {
+		if c, err := s.rt.Business.GetClient(p.ClientID); err == nil {
+			client = c
+		}
+	}
 	return ProjectWorkspace{
-		Project:    p,
-		Boards:     boards,
-		Board:      selected,
-		Columns:    columns,
-		Activities: acts,
+		Project:       p,
+		Boards:        boards,
+		Board:         selected,
+		Columns:       columns,
+		Activities:    acts,
+		Collaborators: collaborators,
+		Updates:       updates,
+		Client:        client,
 	}, nil
 }
 
@@ -247,4 +303,93 @@ func (s *ProjectsService) ReorderColumns(boardID int64, ids []int64) error {
 	}
 	emitChanged("projects", "columns_reordered")
 	return nil
+}
+
+// --- Collaborators ---
+
+// ListCollaborators returns the people linked to a project.
+func (s *ProjectsService) ListCollaborators(projectID int64) ([]projects.Collaborator, error) {
+	return s.rt.Projects.ListCollaborators(projectID)
+}
+
+// AddCollaborator adds a collaborator to a project.
+func (s *ProjectsService) AddCollaborator(in projects.CollaboratorInput) (projects.Collaborator, error) {
+	c, err := s.rt.Projects.CreateCollaborator(in)
+	if err != nil {
+		return projects.Collaborator{}, err
+	}
+	emitChanged("projects", "collaborator_added", c.ProjectID)
+	return c, nil
+}
+
+// UpdateCollaborator updates a collaborator.
+func (s *ProjectsService) UpdateCollaborator(in projects.CollaboratorInput) (projects.Collaborator, error) {
+	c, err := s.rt.Projects.UpdateCollaborator(in)
+	if err != nil {
+		return projects.Collaborator{}, err
+	}
+	emitChanged("projects", "collaborator_updated", c.ProjectID)
+	return c, nil
+}
+
+// RemoveCollaborator removes a collaborator from a project.
+func (s *ProjectsService) RemoveCollaborator(id int64) error {
+	if err := s.rt.Projects.DeleteCollaborator(id); err != nil {
+		return err
+	}
+	emitChanged("projects", "collaborator_removed")
+	return nil
+}
+
+// --- Project updates ---
+
+// ListProjectUpdates returns the update timeline of a project.
+func (s *ProjectsService) ListProjectUpdates(projectID int64) ([]projects.ProjectUpdate, error) {
+	return s.rt.Projects.ListProjectUpdates(projectID)
+}
+
+// AddProjectUpdate adds an update entry to a project.
+func (s *ProjectsService) AddProjectUpdate(in projects.ProjectUpdateInput) (projects.ProjectUpdate, error) {
+	u, err := s.rt.Projects.CreateProjectUpdate(in)
+	if err != nil {
+		return projects.ProjectUpdate{}, err
+	}
+	emitChanged("projects", "update_added", u.ProjectID)
+	return u, nil
+}
+
+// UpdateProjectUpdate edits an update entry.
+func (s *ProjectsService) UpdateProjectUpdate(in projects.ProjectUpdateInput) (projects.ProjectUpdate, error) {
+	u, err := s.rt.Projects.UpdateProjectUpdate(in)
+	if err != nil {
+		return projects.ProjectUpdate{}, err
+	}
+	emitChanged("projects", "update_edited", u.ProjectID)
+	return u, nil
+}
+
+// DeleteProjectUpdate removes an update entry.
+func (s *ProjectsService) DeleteProjectUpdate(id int64) error {
+	if err := s.rt.Projects.DeleteProjectUpdate(id); err != nil {
+		return err
+	}
+	emitChanged("projects", "update_deleted")
+	return nil
+}
+
+// --- Tags and categories ---
+
+// ListProjectTags returns project tags with usage counts, filtered by search.
+func (s *ProjectsService) ListProjectTags(search string) ([]projects.TagCount, error) {
+	return s.rt.Projects.ListProjectTags(search)
+}
+
+// RelatedProjectTags returns tags that often appear together with a tag.
+func (s *ProjectsService) RelatedProjectTags(tag string) ([]projects.TagCount, error) {
+	return s.rt.Projects.RelatedProjectTags(tag)
+}
+
+// ListProjectCategories returns the distinct project categories in use.
+func (s *ProjectsService) ListProjectCategories() ([]string, error) {
+	return s.rt.Projects.ListProjectCategories()
 }

@@ -183,7 +183,7 @@
 
   async function loadLists() {
     try {
-      projects = (await ProjectsService.ListProjects({ status: "all", search: "" })) ?? [];
+      projects = (await ProjectsService.ListProjects({ status: "all", search: "", category: "", tag: "" })) ?? [];
     } catch {
       // keep the previous list
     }

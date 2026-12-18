@@ -159,3 +159,171 @@ func TestProjectBoardColumnsAndDelete(t *testing.T) {
 		t.Fatal("expected project to be gone")
 	}
 }
+
+func TestProjectCategoriesTagsCollaboratorsAndUpdates(t *testing.T) {
+	ps, _ := newEnv(t)
+
+	p1, err := ps.CreateProject(projects.ProjectInput{
+		Name:     "Website rebuild",
+		Category: "Client Work",
+		Tags:     []string{"#web", "Design", "web", " "},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p1.Category != "Client Work" {
+		t.Fatalf("category = %q", p1.Category)
+	}
+	if len(p1.Tags) != 2 || p1.Tags[0] != "Design" || p1.Tags[1] != "web" {
+		t.Fatalf("unexpected tags: %+v", p1.Tags)
+	}
+	p2, err := ps.CreateProject(projects.ProjectInput{Name: "Landing page", Category: "Marketing", Tags: []string{"web", "SEO"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p3, err := ps.CreateProject(projects.ProjectInput{Name: "Internal tools", Tags: []string{"design"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p3.Category != "General" {
+		t.Fatalf("default category = %q", p3.Category)
+	}
+
+	tags, err := ps.ListProjectTags("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	counts := map[string]int{}
+	for _, tg := range tags {
+		counts[tg.Name] = tg.Count
+	}
+	if counts["web"] != 2 || counts["Design"] != 1 || counts["SEO"] != 1 {
+		t.Fatalf("tag counts: %+v", tags)
+	}
+	searchTags, err := ps.ListProjectTags("se")
+	if err != nil || len(searchTags) != 1 || searchTags[0].Name != "SEO" {
+		t.Fatalf("searched tags: %+v, %v", searchTags, err)
+	}
+	related, err := ps.RelatedProjectTags("web")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(related) != 2 {
+		t.Fatalf("expected 2 related tags, got %+v", related)
+	}
+	relCounts := map[string]int{}
+	for _, r := range related {
+		relCounts[r.Name] = r.Count
+	}
+	if relCounts["Design"] != 1 || relCounts["SEO"] != 1 {
+		t.Fatalf("related tag counts: %+v", related)
+	}
+
+	cats, err := ps.ListProjectCategories()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cats) != 3 || cats[0] != "Client Work" || cats[1] != "General" || cats[2] != "Marketing" {
+		t.Fatalf("categories: %+v", cats)
+	}
+
+	byCat, err := ps.ListProjects(projects.ProjectFilter{Status: "all", Category: "client work"})
+	if err != nil || len(byCat) != 1 || byCat[0].ID != p1.ID {
+		t.Fatalf("category filter: %+v, %v", byCat, err)
+	}
+	byTag, err := ps.ListProjects(projects.ProjectFilter{Status: "all", Tag: "#web"})
+	if err != nil || len(byTag) != 2 {
+		t.Fatalf("tag filter: %+v, %v", byTag, err)
+	}
+	bySearch, err := ps.ListProjects(projects.ProjectFilter{Status: "all", Search: "SEO"})
+	if err != nil || len(bySearch) != 1 || bySearch[0].ID != p2.ID {
+		t.Fatalf("tag search: %+v, %v", bySearch, err)
+	}
+
+	// Collaborators.
+	if _, err := ps.CreateCollaborator(projects.CollaboratorInput{ProjectID: p1.ID, Name: " "}); err == nil {
+		t.Fatal("expected empty collaborator name to fail")
+	}
+	collab, err := ps.CreateCollaborator(projects.CollaboratorInput{ProjectID: p1.ID, Name: "Maya Chen", Role: "Designer", Email: "maya@example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if collab.ProjectID != p1.ID || collab.Role != "Designer" {
+		t.Fatalf("collaborator: %+v", collab)
+	}
+	collab, err = ps.UpdateCollaborator(projects.CollaboratorInput{ID: collab.ID, Name: "Maya Chen", Role: "Lead designer", Email: "maya@example.com"})
+	if err != nil || collab.Role != "Lead designer" {
+		t.Fatalf("update collaborator: %+v, %v", collab, err)
+	}
+	list, err := ps.ListCollaborators(p1.ID)
+	if err != nil || len(list) != 1 || list[0].ID != collab.ID {
+		t.Fatalf("list collaborators: %+v, %v", list, err)
+	}
+
+	// Project updates.
+	if _, err := ps.CreateProjectUpdate(projects.ProjectUpdateInput{ProjectID: p1.ID, Title: ""}); err == nil {
+		t.Fatal("expected empty update title to fail")
+	}
+	if _, err := ps.CreateProjectUpdate(projects.ProjectUpdateInput{ProjectID: p1.ID, Title: "Bad kind", Kind: "nope"}); err == nil {
+		t.Fatal("expected invalid update kind to fail")
+	}
+	upd1, err := ps.CreateProjectUpdate(projects.ProjectUpdateInput{ProjectID: p1.ID, Title: "Kickoff", BodyMD: "**Aligned** on scope.", Kind: "milestone", UpdateDate: "2026-01-10", Author: "Alex"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	upd2, err := ps.CreateProjectUpdate(projects.ProjectUpdateInput{ProjectID: p1.ID, Title: "Risk noted", BodyMD: "Waiting on copy."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if upd2.Kind != "update" || upd2.UpdateDate == "" {
+		t.Fatalf("defaults not applied: %+v", upd2)
+	}
+	upd1, err = ps.UpdateProjectUpdate(projects.ProjectUpdateInput{ID: upd1.ID, Title: "Kickoff complete", BodyMD: "Done.", Kind: "update", UpdateDate: "2026-01-11"})
+	if err != nil || upd1.Title != "Kickoff complete" || upd1.Kind != "update" {
+		t.Fatalf("update entry: %+v, %v", upd1, err)
+	}
+	updates, err := ps.ListProjectUpdates(p1.ID)
+	if err != nil || len(updates) != 2 || updates[0].UpdateDate < updates[1].UpdateDate {
+		t.Fatalf("updates order: %+v, %v", updates, err)
+	}
+	got, err := ps.GetProject(p1.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.CollaboratorCount != 1 || got.UpdateCount != 2 {
+		t.Fatalf("derived counts: %+v", got)
+	}
+	if err := ps.DeleteCollaborator(collab.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := ps.DeleteProjectUpdate(upd2.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ps.ListCollaborators(p1.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Updating a project keeps tags and category when supplied, and replacing
+	// tags removes stale links.
+	updated, err := ps.UpdateProject(projects.ProjectInput{ID: p1.ID, Name: p1.Name, Category: "Client Work", Tags: []string{"web"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(updated.Tags) != 1 || updated.Tags[0] != "web" {
+		t.Fatalf("updated tags: %+v", updated.Tags)
+	}
+
+	// Deleting the project removes its tags, collaborators and updates.
+	if err := ps.DeleteProject(p1.ID); err != nil {
+		t.Fatal(err)
+	}
+	tags, _ = ps.ListProjectTags("")
+	for _, tg := range tags {
+		if tg.Name == "Design" {
+			t.Fatalf("stale tag survived project delete: %+v", tags)
+		}
+	}
+	if _, err := ps.ListCollaborators(p1.ID); err == nil {
+		t.Fatal("expected collaborators of deleted project to be unavailable")
+	}
+}

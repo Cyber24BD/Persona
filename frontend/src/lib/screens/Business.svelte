@@ -200,7 +200,7 @@
         BusinessService.ListMoneyEntries({ kind: "", categoryId: 0, clientId: 0, from: "", to: "", search: "" }),
         BusinessService.ListTimeEntries({ projectId: 0, clientId: 0, from: "", to: "", billable: false, search: "" }),
         BusinessService.RunningTimer(),
-        ProjectsService.ListProjects({ status: "", search: "" }),
+        ProjectsService.ListProjects({ status: "", search: "", category: "", tag: "" }),
       ]);
       overview = ovData
         ? {

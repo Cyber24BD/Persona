@@ -6,9 +6,12 @@
   import ProjectFormModal from "../components/ProjectFormModal.svelte";
   import TaskModal from "../components/TaskModal.svelte";
   import EmptyState from "../components/EmptyState.svelte";
+  import MarkdownView from "../components/MarkdownView.svelte";
+  import CollaboratorModal from "../components/CollaboratorModal.svelte";
+  import ProjectUpdateModal from "../components/ProjectUpdateModal.svelte";
   import * as ProjectsService from "../../../bindings/persona/projectsservice";
   import * as TodosService from "../../../bindings/persona/todosservice";
-  import type { Project, Column } from "../../../bindings/persona/internal/modules/projects/models";
+  import type { Project, Column, Collaborator, ProjectUpdate, TagCount } from "../../../bindings/persona/internal/modules/projects/models";
   import type { ProjectWorkspace } from "../../../bindings/persona/models";
   import type { Task, TaskInput } from "../../../bindings/persona/internal/modules/todos/models";
   import { app } from "../stores/app.svelte";
@@ -16,8 +19,9 @@
   import { errorMessage } from "../format";
   import { toasts } from "../toast.svelte";
   import { toneTiles } from "../nav";
-  import { projectIcon, tint, projectStatusMeta } from "../projectStyle";
-  import { priorityMeta, dueInfo, dueChipClass, todayISO, emptyTaskInput, formatTimestamp, repeatLabel } from "../tasks";
+  import { projectIcon, tint, projectStatusMeta, plainPreview, projectUpdateKindMeta } from "../projectStyle";
+  import { clientStatusMeta } from "../business";
+  import { priorityMeta, dueInfo, dueChipClass, todayISO, emptyTaskInput, formatTimestamp, repeatLabel, formatDay } from "../tasks";
   import {
     ArrowLeft,
     Plus,
@@ -36,6 +40,23 @@
     Repeat,
     Activity,
     RefreshCw,
+    NotebookPen,
+    Layers,
+    Tags,
+    Users,
+    Briefcase,
+    Building2,
+    Mail,
+    Phone,
+    Globe,
+    MapPin,
+    ExternalLink,
+    History,
+    Sparkles,
+    MessageSquarePlus,
+    Milestone,
+    TriangleAlert,
+    Flag,
   } from "lucide-svelte";
 
   let { projectId }: { projectId: number } = $props();
@@ -71,6 +92,15 @@
   let newCardTitle = $state("");
   let addCardInput: HTMLInputElement | undefined = $state();
 
+  let relatedTags = $state<TagCount[]>([]);
+  let focusedTag = $state("");
+  let collaboratorModal = $state<{ collaborator: Collaborator | null } | null>(null);
+  let deletingCollaborator = $state<Collaborator | null>(null);
+  let collaboratorBusy = $state(false);
+  let updateModal = $state<{ update: ProjectUpdate | null } | null>(null);
+  let deletingUpdate = $state<ProjectUpdate | null>(null);
+  let updateBusy = $state(false);
+
   interface BoardColumn {
     column: Column;
     cards: Task[];
@@ -80,6 +110,10 @@
   const columns = $derived.by<BoardColumn[]>(() => (ws?.columns ?? []).map((c) => ({ column: c.column, cards: c.cards ?? [] })));
   const boards = $derived(ws?.boards ?? []);
   const activities = $derived(ws?.activities ?? []);
+  const collaborators = $derived(ws?.collaborators ?? []);
+  const updates = $derived(ws?.updates ?? []);
+  const client = $derived(ws?.client ?? null);
+  const hasClient = $derived((client?.id ?? 0) > 0);
   const Icon = $derived(projectIcon(project?.icon ?? "folder"));
   const tabs: { id: "board" | "list" | "about"; label: string }[] = [
     { id: "board", label: "Board" },
@@ -108,6 +142,11 @@
       ws = data;
       selectedBoardId = data.board?.id ?? 0;
       today = todayISO();
+      const projectTags = data.project?.tags ?? [];
+      if (!focusedTag || !projectTags.includes(focusedTag)) {
+        focusedTag = projectTags[0] ?? "";
+      }
+      void loadRelatedTags(focusedTag);
     } catch (e) {
       error = errorMessage(e);
       if (!silent) ws = null;
@@ -127,7 +166,7 @@
 
   async function loadLists() {
     try {
-      allProjects = (await ProjectsService.ListProjects({ status: "all", search: "" })) ?? [];
+      allProjects = (await ProjectsService.ListProjects({ status: "all", search: "", category: "", tag: "" })) ?? [];
     } catch {
       // keep the previous list
     }
@@ -144,6 +183,82 @@
     void load(true);
   }
 
+  async function loadRelatedTags(tag: string) {
+    const clean = tag.trim();
+    if (!clean) {
+      relatedTags = [];
+      return;
+    }
+    try {
+      relatedTags = (await ProjectsService.RelatedProjectTags(clean)) ?? [];
+    } catch {
+      relatedTags = [];
+    }
+  }
+
+  function focusTag(tag: string) {
+    focusedTag = tag;
+    void loadRelatedTags(tag);
+  }
+
+  function initials(name: string): string {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return "?";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
+  function websiteHref(url: string): string {
+    const clean = url.trim();
+    if (!clean) return "";
+    return /^https?:\/\//i.test(clean) ? clean : `https://${clean}`;
+  }
+
+  function updateKindIcon(kind: string) {
+    switch (kind) {
+      case "milestone":
+        return Milestone;
+      case "risk":
+        return TriangleAlert;
+      case "decision":
+        return Flag;
+      default:
+        return MessageSquare;
+    }
+  }
+
+  async function confirmDeleteCollaborator() {
+    const c = deletingCollaborator;
+    if (!c || collaboratorBusy) return;
+    collaboratorBusy = true;
+    try {
+      await ProjectsService.RemoveCollaborator(c.id);
+      deletingCollaborator = null;
+      toasts.success("Collaborator removed");
+      await load(true);
+    } catch (e) {
+      toasts.error(errorMessage(e));
+    } finally {
+      collaboratorBusy = false;
+    }
+  }
+
+  async function confirmDeleteUpdate() {
+    const u = deletingUpdate;
+    if (!u || updateBusy) return;
+    updateBusy = true;
+    try {
+      await ProjectsService.DeleteProjectUpdate(u.id);
+      deletingUpdate = null;
+      toasts.success("Update deleted");
+      await load(true);
+    } catch (e) {
+      toasts.error(errorMessage(e));
+    } finally {
+      updateBusy = false;
+    }
+  }
+
   async function togglePin() {
     if (!project) return;
     try {
@@ -151,6 +266,8 @@
         id: project.id,
         name: project.name,
         descriptionMd: project.descriptionMd,
+        category: project.category,
+        tags: [...(project.tags ?? [])],
         color: project.color,
         icon: project.icon,
         status: project.status,
@@ -437,8 +554,30 @@
             </button>
           {/if}
         </div>
-        {#if project?.descriptionMd}
-          <p class="page-sub line-clamp-2">{project.descriptionMd}</p>
+        {#if project}
+          <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+            {#if project.category}
+              <span class="chip-neutral"><Layers size={11} /> {project.category}</span>
+            {/if}
+            {#each (project.tags ?? []).slice(0, 6) as tag (tag)}
+              <button
+                class="inline-flex items-center gap-0.5 rounded-md bg-surface2 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-muted transition hover:bg-accentsoft hover:text-accent"
+                title={`Show related tags for #${tag}`}
+                onclick={() => {
+                  tab = "about";
+                  focusTag(tag);
+                }}
+              >
+                #{tag}
+              </button>
+            {/each}
+            {#if (project.tags ?? []).length > 6}
+              <span class="text-[11px] text-muted">+{(project.tags ?? []).length - 6}</span>
+            {/if}
+          </div>
+        {/if}
+        {#if plainPreview(project?.descriptionMd ?? "", 240)}
+          <p class="page-sub line-clamp-2">{plainPreview(project?.descriptionMd ?? "", 240)}</p>
         {/if}
       </div>
     </div>
@@ -761,43 +900,335 @@
   {:else}
     <!-- About tab -->
     <div class="grid gap-5 lg:grid-cols-5">
-      <section class="card p-5 lg:col-span-3">
-        <h2 class="text-sm font-semibold tracking-[-0.01em]">Description</h2>
-        {#if project.descriptionMd}
-          <p class="mt-3 whitespace-pre-wrap text-[13px] leading-relaxed text-ink2">{project.descriptionMd}</p>
-        {:else}
-          <p class="mt-3 text-[13px] text-muted">No description yet. Use Edit to add one.</p>
-        {/if}
-      </section>
-      <section class="card p-5 lg:col-span-2">
-        <h2 class="text-sm font-semibold tracking-[-0.01em]">Details</h2>
-        <dl class="mt-3 space-y-2.5 text-[12px]">
-          <div class="flex items-center justify-between gap-3">
-            <dt class="text-muted">Status</dt>
-            <dd><span class={projectStatusMeta(project.status).chip}>{projectStatusMeta(project.status).label}</span></dd>
+      <div class="space-y-5 lg:col-span-3">
+        <section class="card p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <NotebookPen size={14} class="text-muted" />
+              <h2 class="text-sm font-semibold tracking-[-0.01em]">About this project</h2>
+            </div>
+            <button class="btn-secondary btn-sm" onclick={() => (showEditProject = true)}>
+              <Pencil size={13} /> Edit details
+            </button>
           </div>
-          <div class="flex items-center justify-between gap-3">
-            <dt class="text-muted">Start date</dt>
-            <dd class="text-ink2">{project.startDate || "—"}</dd>
+          {#if project.descriptionMd}
+            <div class="mt-3">
+              <MarkdownView content={project.descriptionMd} />
+            </div>
+          {:else}
+            <div class="mt-4 rounded-lg border border-dashed border-line bg-surface2/40 px-4 py-5 text-center">
+              <p class="text-[13px] text-muted">No description yet. Add goals, scope, links or a checklist with Markdown.</p>
+              <button class="btn-secondary btn-sm mt-3" onclick={() => (showEditProject = true)}>
+                <Pencil size={13} /> Add description
+              </button>
+            </div>
+          {/if}
+          <div class="mt-4 flex flex-wrap items-center gap-1.5 border-t border-line pt-3">
+            <button class="btn-ghost !h-8" onclick={() => (updateModal = { update: null })}>
+              <MessageSquarePlus size={14} /> Add update
+            </button>
+            <button class="btn-ghost !h-8" onclick={() => (collaboratorModal = { collaborator: null })}>
+              <Users size={14} /> Add collaborator
+            </button>
+            <button class="btn-ghost !h-8" onclick={() => (tab = "board")}>
+              <ListChecks size={14} /> Open board
+            </button>
           </div>
-          <div class="flex items-center justify-between gap-3">
-            <dt class="text-muted">Due date</dt>
-            <dd class="text-ink2">{project.dueDate || "—"}</dd>
+        </section>
+
+        <section class="card p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <History size={14} class="text-muted" />
+              <h2 class="text-sm font-semibold tracking-[-0.01em]">Project updates</h2>
+              <span class="chip-neutral num">{updates.length}</span>
+            </div>
+            <button class="btn-secondary btn-sm" onclick={() => (updateModal = { update: null })}>
+              <Plus size={13} /> Add update
+            </button>
           </div>
-          <div class="flex items-center justify-between gap-3">
-            <dt class="text-muted">Boards</dt>
-            <dd class="text-ink2">{boards.length}</dd>
+          {#if updates.length === 0}
+            <div class="mt-4 rounded-lg border border-dashed border-line bg-surface2/40 px-4 py-5 text-center">
+              <p class="text-[13px] text-muted">No updates yet. Post milestones, decisions, risks or progress notes to keep a clear timeline.</p>
+              <button class="btn-secondary btn-sm mt-3" onclick={() => (updateModal = { update: null })}>
+                <MessageSquarePlus size={13} /> Post first update
+              </button>
+            </div>
+          {:else}
+            <ol class="mt-4 space-y-4">
+              {#each updates as u (u.id)}
+                {@const km = projectUpdateKindMeta(u.kind)}
+                {@const KIcon = updateKindIcon(u.kind)}
+                <li class="group relative border-l border-line pl-4">
+                  <span class="absolute -left-[9px] top-0.5 flex h-[18px] w-[18px] items-center justify-center rounded-full border border-line bg-surface text-muted">
+                    <KIcon size={11} />
+                  </span>
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class={km.chip}>{km.label}</span>
+                        <h3 class="text-[13px] font-semibold text-ink">{u.title}</h3>
+                      </div>
+                      <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted">
+                        <span class="inline-flex items-center gap-1">
+                          <Calendar size={11} />
+                          {u.updateDate
+                            ? formatDay(u.updateDate, u.updateDate.slice(0, 4) !== today.slice(0, 4))
+                            : "—"}
+                        </span>
+                        {#if u.author}<span>· {u.author}</span>{/if}
+                      </p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-0.5 opacity-100 transition focus-within:opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
+                      <button
+                        class="btn-ghost !h-7 !w-7 !px-0"
+                        title="Edit update"
+                        aria-label={`Edit update ${u.title}`}
+                        onclick={() => (updateModal = { update: u })}
+                      >
+                        <Pencil size={12} />
+                      </button>
+                      <button
+                        class="btn-ghost !h-7 !w-7 !px-0 hover:!bg-badsoft hover:!text-bad"
+                        title="Delete update"
+                        aria-label={`Delete update ${u.title}`}
+                        onclick={() => (deletingUpdate = u)}
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  </div>
+                  {#if u.bodyMd}
+                    <div class="mt-2 rounded-lg bg-surface2/40 px-3 py-2.5">
+                      <MarkdownView content={u.bodyMd} />
+                    </div>
+                  {/if}
+                </li>
+              {/each}
+            </ol>
+          {/if}
+        </section>
+      </div>
+
+      <div class="space-y-5 lg:col-span-2">
+        <section class="card p-5">
+          <h2 class="text-sm font-semibold tracking-[-0.01em]">Details</h2>
+          <dl class="mt-3 space-y-2.5 text-[12px]">
+            <div class="flex items-center justify-between gap-3">
+              <dt class="text-muted">Category</dt>
+              <dd>
+                <span class="chip-neutral"><Layers size={11} /> {project.category || "General"}</span>
+              </dd>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <dt class="text-muted">Status</dt>
+              <dd><span class={projectStatusMeta(project.status).chip}>{projectStatusMeta(project.status).label}</span></dd>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <dt class="text-muted">Progress</dt>
+              <dd class="num font-semibold text-ink2">{project.progress}%</dd>
+            </div>
+            <div class="h-1.5 overflow-hidden rounded-full bg-surface2">
+              <div class="h-full rounded-full transition-all" style="width:{project.progress}%;background:{project.color}"></div>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <dt class="text-muted">Tasks</dt>
+              <dd class="text-ink2">{project.doneCount} done · {project.openCount} open · {project.taskCount} total</dd>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <dt class="text-muted">Start date</dt>
+              <dd class="text-ink2">{project.startDate || "—"}</dd>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <dt class="text-muted">Due date</dt>
+              <dd class="text-ink2">{project.dueDate || "—"}</dd>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <dt class="text-muted">Boards</dt>
+              <dd class="text-ink2">{boards.length}</dd>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <dt class="text-muted">Created</dt>
+              <dd class="text-ink2">{formatTimestamp(project.createdAt)}</dd>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <dt class="text-muted">Updated</dt>
+              <dd class="text-ink2">{formatTimestamp(project.updatedAt)}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="card p-5">
+          <div class="flex items-center gap-2">
+            <Tags size={14} class="text-muted" />
+            <h2 class="text-sm font-semibold tracking-[-0.01em]">Tags</h2>
+            <span class="chip-neutral num">{(project.tags ?? []).length}</span>
           </div>
-          <div class="flex items-center justify-between gap-3">
-            <dt class="text-muted">Created</dt>
-            <dd class="text-ink2">{formatTimestamp(project.createdAt)}</dd>
+          {#if (project.tags ?? []).length === 0}
+            <p class="mt-3 text-[12px] text-muted">No tags yet. Edit the project to add searchable tags.</p>
+          {:else}
+            <div class="mt-3 flex flex-wrap gap-1.5">
+              {#each project.tags ?? [] as tag (tag)}
+                <button
+                  class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition {focusedTag.toLowerCase() === tag.toLowerCase()
+                    ? 'bg-accentsoft text-accent'
+                    : 'bg-surface2 text-ink2 hover:bg-accentsoft hover:text-accent'}"
+                  aria-pressed={focusedTag.toLowerCase() === tag.toLowerCase()}
+                  onclick={() => focusTag(tag)}
+                >
+                  #{tag}
+                </button>
+              {/each}
+            </div>
+            {#if focusedTag}
+              <div class="mt-3 border-t border-line pt-3">
+                <p class="flex items-center gap-1.5 text-[11px] font-medium text-muted">
+                  <Sparkles size={12} /> Related to #{focusedTag}
+                </p>
+                {#if relatedTags.length === 0}
+                  <p class="mt-1.5 text-[11px] text-muted">No related tags used on other projects yet.</p>
+                {:else}
+                  <div class="mt-2 flex flex-wrap gap-1.5">
+                    {#each relatedTags as r (r.name)}
+                      <button
+                        class="chip-neutral transition hover:bg-accentsoft hover:text-accent"
+                        title={`Open projects tagged #${r.name}`}
+                        onclick={() => app.openProjectsWithTag(r.name)}
+                      >
+                        #{r.name} <span class="num opacity-60">{r.count}</span>
+                      </button>
+                    {/each}
+                  </div>
+                {/if}
+              </div>
+            {/if}
+          {/if}
+        </section>
+
+        <section class="card p-5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <Building2 size={14} class="text-muted" />
+              <h2 class="text-sm font-semibold tracking-[-0.01em]">Client</h2>
+            </div>
+            <button class="btn-ghost !h-7 !px-2" title="Change linked client" aria-label="Change linked client" onclick={() => (showEditProject = true)}>
+              <Pencil size={12} />
+            </button>
           </div>
-          <div class="flex items-center justify-between gap-3">
-            <dt class="text-muted">Updated</dt>
-            <dd class="text-ink2">{formatTimestamp(project.updatedAt)}</dd>
+          {#if hasClient && client}
+            {@const cmeta = clientStatusMeta(client.status)}
+            <div class="mt-3 flex items-start gap-3">
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accentsoft text-accent">
+                <Building2 size={16} />
+              </span>
+              <div class="min-w-0 flex-1">
+                <h3 class="truncate text-[13px] font-semibold">{client.name}</h3>
+                {#if client.company}<p class="text-[12px] text-muted">{client.company}</p>{/if}
+                <div class="mt-1.5 flex flex-wrap gap-1.5">
+                  <span class={cmeta.chip}>{cmeta.label}</span>
+                  <span class="chip-neutral">{client.kind === "company" ? "Company" : "Person"}</span>
+                </div>
+              </div>
+            </div>
+            <div class="mt-3 space-y-1.5 border-t border-line pt-3 text-[12px]">
+              {#if client.email}
+                <a class="flex items-center gap-2 text-ink2 transition hover:text-accent" href={`mailto:${client.email}`}>
+                  <Mail size={13} class="shrink-0 text-muted" />
+                  <span class="truncate">{client.email}</span>
+                </a>
+              {/if}
+              {#if client.phone}
+                <a class="flex items-center gap-2 text-ink2 transition hover:text-accent" href={`tel:${client.phone}`}>
+                  <Phone size={13} class="shrink-0 text-muted" />
+                  <span>{client.phone}</span>
+                </a>
+              {/if}
+              {#if client.website}
+                <a class="flex items-center gap-2 text-ink2 transition hover:text-accent" href={websiteHref(client.website)} target="_blank" rel="noreferrer">
+                  <Globe size={13} class="shrink-0 text-muted" />
+                  <span class="truncate">{client.website}</span>
+                  <ExternalLink size={11} class="shrink-0" />
+                </a>
+              {/if}
+              {#if client.address}
+                <p class="flex items-start gap-2 text-ink2">
+                  <MapPin size={13} class="mt-0.5 shrink-0 text-muted" />
+                  <span>{client.address}</span>
+                </p>
+              {/if}
+              {#if !client.email && !client.phone && !client.website && !client.address}
+                <p class="text-[12px] text-muted">No contact details on file. Update the client in Business.</p>
+              {/if}
+            </div>
+            <p class="mt-3 flex flex-wrap gap-x-3 gap-y-1 border-t border-line pt-2 text-[11px] text-muted">
+              <span class="num">{client.dealCount} deal{client.dealCount === 1 ? "" : "s"}</span>
+              <span class="num">{client.invoiceCount} invoice{client.invoiceCount === 1 ? "" : "s"}</span>
+            </p>
+          {:else}
+            <p class="mt-3 text-[12px] text-muted">No client linked. Connect a client to keep contact details and deal context alongside this project.</p>
+            <button class="btn-secondary btn-sm mt-3" onclick={() => (showEditProject = true)}>
+              <Plus size={13} /> Link a client
+            </button>
+          {/if}
+        </section>
+
+        <section class="card p-5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <Users size={14} class="text-muted" />
+              <h2 class="text-sm font-semibold tracking-[-0.01em]">Collaborators</h2>
+              <span class="chip-neutral num">{collaborators.length}</span>
+            </div>
+            <button class="btn-secondary btn-sm" onclick={() => (collaboratorModal = { collaborator: null })}>
+              <Plus size={13} /> Add
+            </button>
           </div>
-        </dl>
-      </section>
+          {#if collaborators.length === 0}
+            <p class="mt-3 text-[12px] text-muted">No collaborators yet. Add the people working on this project with their roles and contact info.</p>
+          {:else}
+            <ul class="mt-3 divide-y divide-line">
+              {#each collaborators as c (c.id)}
+                <li class="group flex items-start gap-2.5 py-2.5 first:pt-0 last:pb-0">
+                  <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accentsoft text-[11px] font-semibold uppercase text-accent">
+                    {initials(c.name)}
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <h3 class="truncate text-[13px] font-semibold">{c.name}</h3>
+                      {#if c.role}<span class="chip-neutral">{c.role}</span>{/if}
+                    </div>
+                    {#if c.email}
+                      <a class="mt-0.5 inline-flex max-w-full items-center gap-1 text-[11px] text-muted transition hover:text-accent" href={`mailto:${c.email}`}>
+                        <Mail size={11} class="shrink-0" />
+                        <span class="truncate">{c.email}</span>
+                      </a>
+                    {/if}
+                  </div>
+                  <div class="flex shrink-0 items-center gap-0.5 opacity-100 transition focus-within:opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
+                    <button
+                      class="btn-ghost !h-7 !w-7 !px-0"
+                      title="Edit collaborator"
+                      aria-label={`Edit ${c.name}`}
+                      onclick={() => (collaboratorModal = { collaborator: c })}
+                    >
+                      <Pencil size={12} />
+                    </button>
+                    <button
+                      class="btn-ghost !h-7 !w-7 !px-0 hover:!bg-badsoft hover:!text-bad"
+                      title="Remove collaborator"
+                      aria-label={`Remove ${c.name}`}
+                      onclick={() => (deletingCollaborator = c)}
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </section>
+      </div>
+
       <section class="card p-5 lg:col-span-5">
         <div class="flex items-center gap-2">
           <Activity size={14} class="text-muted" />
@@ -887,6 +1318,42 @@
         void load(true);
         void loadLists();
       }}
+    />
+  {/if}
+  {#if collaboratorModal}
+    <CollaboratorModal
+      projectId={projectId}
+      collaborator={collaboratorModal.collaborator}
+      onclose={() => (collaboratorModal = null)}
+      onsaved={() => void load(true)}
+    />
+  {/if}
+  {#if deletingCollaborator}
+    <ConfirmDialog
+      title="Remove collaborator"
+      message={`Remove ${deletingCollaborator.name} from this project?`}
+      confirmLabel="Remove collaborator"
+      busy={collaboratorBusy}
+      onclose={() => (deletingCollaborator = null)}
+      onconfirm={confirmDeleteCollaborator}
+    />
+  {/if}
+  {#if updateModal}
+    <ProjectUpdateModal
+      projectId={projectId}
+      update={updateModal.update}
+      onclose={() => (updateModal = null)}
+      onsaved={() => void load(true)}
+    />
+  {/if}
+  {#if deletingUpdate}
+    <ConfirmDialog
+      title="Delete update"
+      message={`Delete the update "${deletingUpdate.title}"?`}
+      confirmLabel="Delete update"
+      busy={updateBusy}
+      onclose={() => (deletingUpdate = null)}
+      onconfirm={confirmDeleteUpdate}
     />
   {/if}
 {/if}

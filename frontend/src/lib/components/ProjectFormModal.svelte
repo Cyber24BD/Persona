@@ -1,13 +1,18 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import { onMount } from "svelte";
   import Modal from "./Modal.svelte";
+  import ProjectTagInput from "./ProjectTagInput.svelte";
+  import BusinessClientModal from "./BusinessClientModal.svelte";
   import { focusOnMount } from "../actions";
   import * as ProjectsService from "../../../bindings/persona/projectsservice";
+  import * as BusinessService from "../../../bindings/persona/businessservice";
   import type { Project, ProjectInput } from "../../../bindings/persona/internal/modules/projects/models";
+  import type { Client } from "../../../bindings/persona/internal/modules/business/models";
   import { projectColors, projectIcons, projectIcon, projectStatuses, tint } from "../projectStyle";
   import { errorMessage } from "../format";
   import { toasts } from "../toast.svelte";
-  import { Check } from "lucide-svelte";
+  import { Check, Plus, Building2 } from "lucide-svelte";
 
   let {
     project = null,
@@ -22,6 +27,9 @@
   const initial = untrack(() => project);
   let name = $state(initial?.name ?? "");
   let descriptionMd = $state(initial?.descriptionMd ?? "");
+  let category = $state(initial?.category ?? "General");
+  let tags = $state<string[]>([...(initial?.tags ?? [])]);
+  let clientId = $state(initial?.clientId ?? 0);
   let color = $state(initial?.color ?? projectColors[0]);
   let icon = $state(initial?.icon ?? "folder");
   let status = $state(initial?.status ?? "active");
@@ -31,8 +39,36 @@
   let busy = $state(false);
   let error = $state("");
 
+  let clients = $state<Client[]>([]);
+  let categories = $state<string[]>([]);
+  let showNewClient = $state(false);
+
   const isEdit = initial != null;
   const PreviewIcon = $derived(projectIcon(icon));
+  const selectedClient = $derived(clients.find((c) => c.id === clientId) ?? null);
+
+  onMount(() => {
+    void loadOptions();
+  });
+
+  async function loadOptions() {
+    try {
+      categories = (await ProjectsService.ListProjectCategories()) ?? [];
+    } catch {
+      // keep the previous list
+    }
+    try {
+      clients = (await BusinessService.ListClients({ search: "", status: "", kind: "" })) ?? [];
+    } catch {
+      // keep the previous list
+    }
+  }
+
+  function onClientCreated(c: Client) {
+    clients = [...clients.filter((x) => x.id !== c.id), c];
+    clientId = c.id;
+    showNewClient = false;
+  }
 
   async function save(e?: Event) {
     e?.preventDefault();
@@ -47,12 +83,14 @@
       id: initial?.id ?? 0,
       name: name.trim(),
       descriptionMd: descriptionMd.trim(),
+      category: category.trim() || "General",
+      tags: tags.map((t) => t.trim()).filter(Boolean),
       color,
       icon,
       status,
       startDate: startDate || "",
       dueDate: dueDate || "",
-      clientId: initial?.clientId ?? 0,
+      clientId,
       pinned,
     };
     try {
@@ -81,8 +119,69 @@
     </div>
 
     <div>
-      <label class="label" for="project-description">Description</label>
-      <textarea id="project-description" class="input min-h-[78px] resize-y !py-2" bind:value={descriptionMd} placeholder="What is this project about?"></textarea>
+      <div class="mb-1.5 flex items-baseline justify-between gap-2">
+        <label class="label !mb-0" for="project-description">Description</label>
+        <span class="text-[11px] text-muted">Markdown supported — shown on the About tab</span>
+      </div>
+      <textarea id="project-description" class="input min-h-[78px] resize-y !py-2" bind:value={descriptionMd} placeholder="What is this project about? Add goals, scope or links."></textarea>
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label class="label" for="project-category">Category</label>
+        <input id="project-category" class="input !py-2 !text-[13px]" list="project-category-options" bind:value={category} placeholder="General" />
+        <datalist id="project-category-options">
+          {#each categories as cat (cat)}
+            <option value={cat}></option>
+          {/each}
+        </datalist>
+      </div>
+      <div>
+        <label class="label" for="project-status">Status</label>
+        <select id="project-status" class="input !py-2 !text-[13px]" value={status} onchange={(e) => (status = (e.currentTarget as HTMLSelectElement).value)}>
+          {#each projectStatuses as s (s.value)}
+            {#if s.value !== "archived"}
+              <option value={s.value}>{s.label}</option>
+            {/if}
+          {/each}
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <label class="label" for="project-tags">Tags</label>
+      <ProjectTagInput id="project-tags" bind:tags />
+    </div>
+
+    <div>
+      <div class="mb-1.5 flex items-center justify-between gap-2">
+        <label class="label !mb-0" for="project-client">Client</label>
+        <button type="button" class="btn-ghost !h-7 !px-1.5" onclick={() => (showNewClient = true)}>
+          <Plus size={13} /> New client
+        </button>
+      </div>
+      <select
+        id="project-client"
+        class="input !py-2 !text-[13px]"
+        value={clientId}
+        onchange={(e) => (clientId = Number((e.currentTarget as HTMLSelectElement).value))}
+      >
+        <option value={0}>No client linked</option>
+        {#each clients as c (c.id)}
+          <option value={c.id}>{c.name}{c.company ? ` · ${c.company}` : ""}</option>
+        {/each}
+      </select>
+      {#if selectedClient}
+        <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line bg-surface2/50 px-3 py-2 text-[11px] text-muted">
+          <span class="inline-flex items-center gap-1.5 font-medium text-ink2">
+            <Building2 size={12} /> {selectedClient.company || selectedClient.name}
+          </span>
+          {#if selectedClient.email}<span>{selectedClient.email}</span>{/if}
+          {#if selectedClient.phone}<span>{selectedClient.phone}</span>{/if}
+        </div>
+      {:else if clients.length === 0}
+        <p class="mt-1.5 text-[11px] text-muted">Clients come from the Business module. Add one here or there.</p>
+      {/if}
     </div>
 
     <div class="grid gap-4 sm:grid-cols-2">
@@ -123,17 +222,7 @@
       </div>
     </div>
 
-    <div class="grid gap-4 sm:grid-cols-3">
-      <div>
-        <label class="label" for="project-status">Status</label>
-        <select id="project-status" class="input !py-2 !text-[13px]" value={status} onchange={(e) => (status = (e.currentTarget as HTMLSelectElement).value)}>
-          {#each projectStatuses as s (s.value)}
-            {#if s.value !== "archived"}
-              <option value={s.value}>{s.label}</option>
-            {/if}
-          {/each}
-        </select>
-      </div>
+    <div class="grid gap-4 sm:grid-cols-2">
       <div>
         <label class="label" for="project-start">Start date</label>
         <input id="project-start" type="date" class="input !px-2.5 !py-2 !text-[12px]" bind:value={startDate} />
@@ -159,3 +248,7 @@
     </div>
   {/snippet}
 </Modal>
+
+{#if showNewClient}
+  <BusinessClientModal onclose={() => (showNewClient = false)} onsaved={onClientCreated} />
+{/if}

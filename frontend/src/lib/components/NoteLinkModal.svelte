@@ -60,7 +60,7 @@
     error = "";
     try {
       const [projs, tsks, notes] = await Promise.all([
-        ProjectsService.ListProjects({ status: "", search: "" }),
+        ProjectsService.ListProjects({ status: "", search: "", category: "", tag: "" }),
         TodosService.ListTasks({
           view: "all",
           projectId: 0,

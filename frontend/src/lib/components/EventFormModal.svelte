@@ -120,7 +120,7 @@
     linksLoading = true;
     try {
       const [projs, tasks, notes, skills] = await Promise.allSettled([
-        ProjectsService.ListProjects({ status: "all", search: "" }),
+        ProjectsService.ListProjects({ status: "all", search: "", category: "", tag: "" }),
         TodosService.ListTasks({
           view: "all",
           projectId: 0,

@@ -63,3 +63,35 @@ export const projectStatuses = [
 export function projectStatusMeta(status: string): { value: string; label: string; chip: string } {
   return projectStatuses.find((s) => s.value === status) ?? projectStatuses[0];
 }
+
+export const projectUpdateKinds = [
+  { value: "update", label: "Update", chip: "chip-info" },
+  { value: "milestone", label: "Milestone", chip: "chip-ok" },
+  { value: "risk", label: "Risk", chip: "chip-warn" },
+  { value: "decision", label: "Decision", chip: "chip-violet" },
+];
+
+export function projectUpdateKindMeta(kind: string): { value: string; label: string; chip: string } {
+  return projectUpdateKinds.find((k) => k.value === kind) ?? projectUpdateKinds[0];
+}
+
+// plainPreview turns lightweight Markdown into one plain-text line for cards.
+export function plainPreview(md: string, maxLen = 180): string {
+  let text = (md ?? "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, target: string, label?: string) => label || target)
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+    .replace(/^\s{0,3}>\s?/gm, "")
+    .replace(/^\s*[-*+]\s+(?:\[[ xX]\]\s+)?/gm, "")
+    .replace(/^\s*\d+\.\s+/gm, "")
+    .replace(/(\*\*|__)(.*?)\1/g, "$2")
+    .replace(/([*_~])(.*?)\1/g, "$2")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (text.length > maxLen) text = text.slice(0, maxLen).trimEnd() + "…";
+  return text;
+}

@@ -123,7 +123,7 @@
 
   async function loadLists() {
     try {
-      allProjects = (await ProjectsService.ListProjects({ status: "all", search: "" })) ?? [];
+      allProjects = (await ProjectsService.ListProjects({ status: "all", search: "", category: "", tag: "" })) ?? [];
     } catch {
       // keep the previous list
     }

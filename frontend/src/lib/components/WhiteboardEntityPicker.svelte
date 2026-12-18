@@ -132,7 +132,7 @@
 
     await Promise.all([
       run(async () => {
-        const list = (await ProjectsService.ListProjects({ status: "", search: "" })) ?? [];
+        const list = (await ProjectsService.ListProjects({ status: "", search: "", category: "", tag: "" })) ?? [];
         for (const p of list) {
           out.push({
             module: "projects",

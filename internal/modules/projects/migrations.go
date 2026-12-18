@@ -46,4 +46,37 @@ CREATE TABLE IF NOT EXISTS board_columns (
 CREATE INDEX IF NOT EXISTS idx_columns_board ON board_columns(board_id, position);
 `,
 	},
+	{
+		Version: 2,
+		Name:    "projects: category, collaborators and update list",
+		SQL: `
+ALTER TABLE projects ADD COLUMN category TEXT NOT NULL DEFAULT 'General';
+
+CREATE TABLE IF NOT EXISTS project_collaborators (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+	name TEXT NOT NULL,
+	role TEXT NOT NULL DEFAULT '',
+	email TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_project_collaborators_project ON project_collaborators(project_id, id);
+
+CREATE TABLE IF NOT EXISTS project_updates (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+	title TEXT NOT NULL,
+	body_md TEXT NOT NULL DEFAULT '',
+	kind TEXT NOT NULL DEFAULT 'update',
+	update_date TEXT NOT NULL DEFAULT '',
+	author TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_project_updates_project ON project_updates(project_id, update_date, id);
+`,
+	},
 }

@@ -12,6 +12,8 @@ class AppState {
   statusError = $state("");
   // The open project detail, or null for the projects list.
   projectId = $state<number | null>(null);
+  // Optional tag filter to apply when opening the projects list.
+  projectListTag = $state<string | null>(null);
   // The open habit detail, or null for the habits list.
   habitId = $state<number | null>(null);
   // The open skill detail, or null for the skills list.
@@ -48,6 +50,15 @@ class AppState {
   openProject(id: number) {
     this.screen = "projects";
     this.projectId = id;
+    this.projectListTag = null;
+    this.whiteboardId = null;
+    this.paletteOpen = false;
+  }
+
+  openProjectsWithTag(tag: string) {
+    this.screen = "projects";
+    this.projectId = null;
+    this.projectListTag = tag;
     this.whiteboardId = null;
     this.paletteOpen = false;
   }
