@@ -87,13 +87,13 @@ jobs:
 
       - name: Install Wails CLI and Linux build dependencies
         run: |
-          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+          go install -tags gtk3 github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential pkg-config \
             libgtk-3-dev libwebkit2gtk-4.1-dev \
-            libfuse2 xvfb file binutils
+            xvfb file binutils
 
       - name: Build frontend and Linux packages
         run: |
