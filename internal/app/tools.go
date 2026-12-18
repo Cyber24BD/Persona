@@ -17,6 +17,7 @@ import (
 	"persona/internal/modules/schedule"
 	"persona/internal/modules/skills"
 	"persona/internal/modules/todos"
+	"persona/internal/modules/whiteboards"
 )
 
 const (
@@ -189,10 +190,12 @@ func addDelete[In any, Out any](reg *ai.Registry, name, module, desc string, s j
 	})
 }
 
-func s(props map[string]string, required ...string) json.RawMessage { return objSchema(props, required...) }
+func s(props map[string]string, required ...string) json.RawMessage {
+	return objSchema(props, required...)
+}
 
 // BuildTools registers every module operation for AI chat (and MCP later).
-func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *notes.Service, sk *skills.Service, sc *schedule.Service, b *business.Service) *ai.Registry {
+func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *notes.Service, sk *skills.Service, sc *schedule.Service, b *business.Service, wb *whiteboards.Service) *ai.Registry {
 	reg := ai.NewRegistry()
 	today := func() string { return time.Now().Format("2006-01-02") }
 
@@ -582,5 +585,60 @@ func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *not
 			return b.StopTimer(id)
 		},
 	})
+
+	// --- Whiteboards ---
+	if wb != nil {
+		addRead(reg, "whiteboards_list", "whiteboards", "List planning whiteboards with node and link counts.", s(map[string]string{"search": tString, "pinnedOnly": tBool}),
+			func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var f whiteboards.WhiteboardFilter
+				if err := decodeArgs(raw, &f); err != nil {
+					return nil, err
+				}
+				return wb.ListWhiteboards(f)
+			})
+		addRead(reg, "whiteboards_get", "whiteboards", "Get one whiteboard with all nodes and connectors.", s(map[string]string{"id": tInteger}, "id"),
+			func(ctx context.Context, raw json.RawMessage) (any, error) {
+				id := idFrom(raw)
+				if id <= 0 {
+					return nil, errors.New("id is required")
+				}
+				return wb.GetWhiteboard(id)
+			})
+		addCreate(reg, "whiteboards_create", "whiteboards",
+			"Create a planning whiteboard. Optional template: blank, mindmap, business-model, project-roadmap, skill-roadmap, retrospective, swot, weekly-plan, strategy-page.",
+			s(map[string]string{"title": tString, "description": tString, "background": tString, "accent": tString, "pinned": tBool, "template": tString}, "title"),
+			wb.CreateWhiteboard, func(after json.RawMessage) error {
+				id := idFrom(after)
+				if id <= 0 {
+					return errors.New("could not find the created whiteboard")
+				}
+				return wb.DeleteWhiteboard(id)
+			})
+		getBoard := func(id int64) (whiteboards.Whiteboard, error) {
+			detail, err := wb.GetWhiteboard(id)
+			if err != nil {
+				return whiteboards.Whiteboard{}, err
+			}
+			return detail.Whiteboard, nil
+		}
+		addUpdate(reg, "whiteboards_update", "whiteboards", "Update whiteboard title, description, background, accent or pinned state. Send id plus only the fields to change.",
+			s(map[string]string{"id": tInteger, "title": tString, "description": tString, "background": tString, "accent": tString, "pinned": tBool}, "id"),
+			wb.UpdateWhiteboard, getBoard)
+		addCreate(reg, "whiteboards_add_node", "whiteboards",
+			"Add a node to a whiteboard. kind: sticky, text, shape, frame or card. Link it with linkedModule + linkedId (projects, todos, skills, notes, habits, schedule, business_client, business_deal, business_invoice, business_product).",
+			s(map[string]string{
+				"boardId": tInteger, "kind": tString, "shape": tString, "x": tNumber, "y": tNumber, "w": tNumber, "h": tNumber,
+				"color": tString, "title": tString, "body": tString, "linkedModule": tString, "linkedId": tInteger,
+				"linkedLabel": tString, "linkedSubtitle": tString, "z": tInteger,
+			}, "boardId"),
+			wb.CreateNode, undoDelete(wb.DeleteNode))
+		addCreate(reg, "whiteboards_add_edge", "whiteboards",
+			"Connect two whiteboard nodes with an arrow or line. style: solid, dashed or dotted.",
+			s(map[string]string{
+				"boardId": tInteger, "fromNodeId": tInteger, "toNodeId": tInteger, "label": tString, "color": tString,
+				"style": tString, "arrowStart": tBool, "arrowEnd": tBool,
+			}, "boardId", "fromNodeId", "toNodeId"),
+			wb.CreateEdge, undoDelete(wb.DeleteEdge))
+	}
 	return reg
 }

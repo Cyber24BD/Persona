@@ -27,6 +27,11 @@
       { label: "Today's agenda", prompt: "List today's events in time order, with a short note of how much free time I have." },
       { label: "Plan a focus block", prompt: "Find a 90-minute free slot in the next two days and offer to schedule a focus block." },
     ],
+    whiteboards: [
+      { label: "Review my boards", prompt: "List my whiteboards and summarize what each one is for." },
+      { label: "Brainstorm a board", prompt: "Create a whiteboard called " },
+      { label: "Map a project", prompt: "Create a project roadmap whiteboard for my active projects and link the main project and tasks." },
+    ],
     habits: [
       { label: "Check in on habits", prompt: "Show my habits for today and tell me which ones are still missing." },
       { label: "Streak review", prompt: "Summarize my habit streaks and weekly progress. What is slipping?" },

@@ -19,6 +19,7 @@ import (
 	"persona/internal/modules/schedule"
 	"persona/internal/modules/skills"
 	"persona/internal/modules/todos"
+	"persona/internal/modules/whiteboards"
 	"persona/internal/secrets"
 	"persona/internal/server"
 	"persona/internal/store"
@@ -38,22 +39,23 @@ type Config struct {
 
 // Runtime bundles all long-lived Persona services.
 type Runtime struct {
-	Paths    Paths
-	Store    *store.Store
-	Registry *modules.Registry
-	Server   *server.Server
-	Projects *projects.Service
-	Todos    *todos.Service
-	Habits   *habits.Service
-	Notes    *notes.Service
-	Skills   *skills.Service
-	Schedule *schedule.Service
-	Business *business.Service
-	Secrets  *secrets.Store
-	AI       *ai.Service
-	MCP      *mcp.Service
-	Analysis *analysis.Service
-	Backup   *backup.Service
+	Paths       Paths
+	Store       *store.Store
+	Registry    *modules.Registry
+	Server      *server.Server
+	Projects    *projects.Service
+	Todos       *todos.Service
+	Habits      *habits.Service
+	Notes       *notes.Service
+	Skills      *skills.Service
+	Schedule    *schedule.Service
+	Business    *business.Service
+	Whiteboards *whiteboards.Service
+	Secrets     *secrets.Store
+	AI          *ai.Service
+	MCP         *mcp.Service
+	Analysis    *analysis.Service
+	Backup      *backup.Service
 
 	closeOnce sync.Once
 	closeErr  error
@@ -83,6 +85,7 @@ func Start(cfg Config) (*Runtime, error) {
 	skillsSvc := skills.NewService(st, paths.DataDir)
 	scheduleSvc := schedule.NewService(st)
 	businessSvc := business.NewService(st, paths.DataDir)
+	whiteboardsSvc := whiteboards.NewService(st)
 	todosSvc.SetProjectDirectory(projectsSvc)
 	projectsSvc.SetCardStore(todosSvc)
 	notesSvc.SetTaskCreator(noteTaskCreator{svc: todosSvc})
@@ -90,10 +93,14 @@ func Start(cfg Config) (*Runtime, error) {
 	notesSvc.SetSkillCreator(noteSkillCreator{svc: skillsSvc})
 	scheduleSvc.SetLinkDirectory(scheduleLinkDirectory{projects: projectsSvc, todos: todosSvc, notes: notesSvc, skills: skillsSvc})
 	businessSvc.SetDirectory(businessDirectory{projects: projectsSvc, todos: todosSvc})
+	whiteboardsSvc.SetLinkDirectory(whiteboardLinkDirectory{
+		projects: projectsSvc, todos: todosSvc, habits: habitsSvc, notes: notesSvc,
+		skills: skillsSvc, schedule: scheduleSvc, business: businessSvc,
+	})
 
 	secretsStore := secrets.New(paths.Fallback)
 	aiSvc := ai.NewService(st, secretsStore)
-	aiSvc.SetRegistry(BuildTools(projectsSvc, todosSvc, habitsSvc, notesSvc, skillsSvc, scheduleSvc, businessSvc))
+	aiSvc.SetRegistry(BuildTools(projectsSvc, todosSvc, habitsSvc, notesSvc, skillsSvc, scheduleSvc, businessSvc, whiteboardsSvc))
 	mcpSvc := mcp.NewService(st, secretsStore, aiSvc, Version)
 	analysisSvc := analysis.NewService(st, aiSvc, filepath.Join(paths.DataDir, "exports"))
 	rtCtx := context.Background()
@@ -115,6 +122,7 @@ func Start(cfg Config) (*Runtime, error) {
 		skills.NewModule(skillsSvc),
 		schedule.NewModule(scheduleSvc),
 		business.NewModule(businessSvc),
+		whiteboards.NewModule(whiteboardsSvc),
 		ai.NewModule(aiSvc),
 		mcp.NewModule(mcpSvc),
 		analysis.NewModule(analysisSvc),
@@ -153,22 +161,23 @@ func Start(cfg Config) (*Runtime, error) {
 	}
 
 	return &Runtime{
-		Paths:    paths,
-		Store:    st,
-		Registry: registry,
-		Server:   srv,
-		Projects: projectsSvc,
-		Todos:    todosSvc,
-		Habits:   habitsSvc,
-		Notes:    notesSvc,
-		Skills:   skillsSvc,
-		Schedule: scheduleSvc,
-		Business: businessSvc,
-		Secrets:  secretsStore,
-		AI:       aiSvc,
-		MCP:      mcpSvc,
-		Analysis: analysisSvc,
-		Backup:   backupSvc,
+		Paths:       paths,
+		Store:       st,
+		Registry:    registry,
+		Server:      srv,
+		Projects:    projectsSvc,
+		Todos:       todosSvc,
+		Habits:      habitsSvc,
+		Notes:       notesSvc,
+		Skills:      skillsSvc,
+		Schedule:    scheduleSvc,
+		Business:    businessSvc,
+		Whiteboards: whiteboardsSvc,
+		Secrets:     secretsStore,
+		AI:          aiSvc,
+		MCP:         mcpSvc,
+		Analysis:    analysisSvc,
+		Backup:      backupSvc,
 	}, nil
 }
 
@@ -254,6 +263,87 @@ func (d businessDirectory) TaskTitle(id int64) (string, bool) {
 		return t.Title, true
 	}
 	return "", false
+}
+
+// whiteboardLinkDirectory resolves entity links on whiteboard cards.
+type whiteboardLinkDirectory struct {
+	projects *projects.Service
+	todos    *todos.Service
+	habits   *habits.Service
+	notes    *notes.Service
+	skills   *skills.Service
+	schedule *schedule.Service
+	business *business.Service
+}
+
+func (d whiteboardLinkDirectory) DescribeLink(module string, id int64) (string, string, bool) {
+	switch module {
+	case "projects":
+		if p, err := d.projects.GetProject(id); err == nil {
+			return p.Name, "Project · " + p.Status, true
+		}
+	case "todos":
+		if t, err := d.todos.GetTask(id); err == nil {
+			sub := "Task"
+			if t.ProjectName != "" {
+				sub += " · " + t.ProjectName
+			}
+			return t.Title, sub, true
+		}
+	case "habits":
+		if h, err := d.habits.GetHabit(id, time.Now().Format("2006-01-02")); err == nil {
+			return h.Habit.Name, "Habit", true
+		}
+	case "skills":
+		if sk, err := d.skills.GetSkill(id); err == nil {
+			sub := "Skill"
+			if sk.Skill.Category != "" {
+				sub += " · " + sk.Skill.Category
+			}
+			return sk.Skill.Name, sub, true
+		}
+	case "notes":
+		if n, err := d.notes.GetNote(id); err == nil {
+			title := n.Note.Title
+			if title == "" {
+				title = "Untitled note"
+			}
+			sub := "Note"
+			if n.Note.Type == "brainstorm" {
+				sub = "Brainstorm board"
+			}
+			return title, sub, true
+		}
+	case "schedule":
+		if ev, err := d.schedule.GetEvent(id); err == nil {
+			return ev.Title, "Event", true
+		}
+	case "business", "business_client":
+		if c, err := d.business.GetClient(id); err == nil {
+			sub := "Client"
+			if c.Company != "" {
+				sub += " · " + c.Company
+			}
+			return c.Name, sub, true
+		}
+	case "business_deal":
+		if deal, err := d.business.GetDeal(id); err == nil {
+			sub := "Deal"
+			if deal.StageName != "" {
+				sub += " · " + deal.StageName
+			}
+			return deal.Title, sub, true
+		}
+	case "business_invoice":
+		if inv, err := d.business.GetInvoice(id); err == nil {
+			return inv.Number, "Invoice · " + inv.Status, true
+		}
+	case "business_product":
+		if p, err := d.business.GetProduct(id); err == nil {
+			return p.Name, "Product", true
+		}
+	}
+	return "", "", false
 }
 
 // Close releases resources held by the runtime. It is safe to call twice.

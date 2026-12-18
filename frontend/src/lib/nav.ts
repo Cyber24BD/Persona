@@ -4,6 +4,7 @@ import {
   FolderKanban,
   ListChecks,
   CalendarDays,
+  Presentation,
   Flame,
   GraduationCap,
   Briefcase,
@@ -21,6 +22,7 @@ export type ScreenId =
   | "projects"
   | "todos"
   | "schedule"
+  | "whiteboards"
   | "habits"
   | "skills"
   | "business"
@@ -127,6 +129,19 @@ export const navGroups: NavGroup[] = [
         subtitle: "Calendar books, events and read-only ICS subscriptions.",
         tone: "teal",
         milestone: "M6",
+        ready: true,
+        coming: [],
+      },
+      {
+        id: "whiteboards",
+        label: "Whiteboards",
+        icon: Presentation,
+        section: "Plan",
+        eyebrow: "Plan",
+        title: "Whiteboards",
+        subtitle: "A professional planning canvas with linked cards, templates and connectors.",
+        tone: "violet",
+        milestone: "M13",
         ready: true,
         coming: [],
       },

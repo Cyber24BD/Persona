@@ -16,6 +16,8 @@ class AppState {
   habitId = $state<number | null>(null);
   // The open skill detail, or null for the skills list.
   skillId = $state<number | null>(null);
+  // The open whiteboard editor, or null for the whiteboards library.
+  whiteboardId = $state<number | null>(null);
   // Optional starting date / new-event intent passed to the Schedule screen.
   scheduleAnchor = $state<string | null>(null);
   scheduleNew = $state(false);
@@ -26,6 +28,7 @@ class AppState {
     if (id === "projects") this.projectId = null;
     if (id === "habits") this.habitId = null;
     if (id === "skills") this.skillId = null;
+    this.whiteboardId = null;
     if (id === "schedule") {
       this.scheduleAnchor = null;
       this.scheduleNew = false;
@@ -38,12 +41,14 @@ class AppState {
     this.screen = "schedule";
     this.scheduleAnchor = dateKey ?? null;
     this.scheduleNew = newEvent;
+    this.whiteboardId = null;
     this.paletteOpen = false;
   }
 
   openProject(id: number) {
     this.screen = "projects";
     this.projectId = id;
+    this.whiteboardId = null;
     this.paletteOpen = false;
   }
 
@@ -68,11 +73,22 @@ class AppState {
   openSkill(id: number) {
     this.screen = "skills";
     this.skillId = id;
+    this.whiteboardId = null;
     this.paletteOpen = false;
   }
 
   closeSkill() {
     this.skillId = null;
+  }
+
+  openWhiteboard(id: number) {
+    this.screen = "whiteboards";
+    this.whiteboardId = id;
+    this.paletteOpen = false;
+  }
+
+  closeWhiteboard() {
+    this.whiteboardId = null;
   }
 
   applyTheme(isDark: boolean) {
