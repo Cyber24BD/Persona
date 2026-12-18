@@ -127,7 +127,7 @@ flowchart LR
 | **Windows** | MinGW-w64 gcc, for example `C:\mingw64\bin`, on `PATH` |
 | **Linux** | GTK 3 and WebKit2GTK 4.1 development packages (`gtk3` build tag) |
 | **Android** | JDK 21 (`JAVA_HOME`), Android SDK platform 35 + build-tools 35.0.0 + platform-tools, NDK 26.3+ (`ANDROID_HOME`; optional emulator + API 35 system image) |
-| **Optional packaging** | NSIS for the Windows installer; `nfpm` and `linuxdeploy` for Linux packages |
+| **Optional packaging** | NSIS (`makensis`) for the Windows installer; Linux AppImage tooling is downloaded by the Wails CLI |
 
 ### Clone and run
 
@@ -224,9 +224,11 @@ go build -tags production,sqlite_fts5 -trimpath -buildvcs=false -o bin/persona .
 **Packaging outputs**
 
 - **Windows portable**: `bin/persona.exe` — single file with embedded assets.
-- **Windows installer**: NSIS package via `wails3 task windows:package`.
-- **Linux**: `.deb` and AppImage via `wails3 task linux:package`.
+- **Windows installer**: `bin/persona-amd64-installer.exe` via `wails3 task windows:package` (per-user NSIS installer; needs `makensis`).
+- **Linux**: `bin/persona`, `bin/persona.deb`, and `bin/persona-x86_64.AppImage` via `wails3 task linux:package`.
 - **Android**: `bin/persona.apk` (release APK) via `wails3 task android:package` / `android:package:fat`, and `bin/persona.aab` via `wails3 task android:bundle`.
+
+The `Desktop Packages` GitHub Actions workflow (`.github/workflows/desktop-packages.yml`) builds the Windows portable/NSIS and Linux binary/`.deb`/AppImage packages on hosted runners, runs a Linux `/health` smoke test, and uploads the artifacts with SHA-256 checksums. Trigger it manually or by pushing a `v*` tag.
 
 See [docs/RELEASE.md](docs/RELEASE.md) for the full release checklist.
 
@@ -277,10 +279,10 @@ Found a security issue? Please follow [SECURITY.md](SECURITY.md) instead of open
 │   ├── app/               # Runtime, paths, config, module wiring
 │   ├── ai/                # Provider client, chat engine, approvals, audit
 │   ├── mcp/               # Local MCP server + stdio/http client
+│   ├── analysis/          # Cross-module analytics and reports
 │   ├── modules/           # One Go package per feature module
 │   ├── store/             # SQLite open, migrations, helpers
 │   ├── secrets/           # OS keychain / Android Keystore + fallback
-│   ├── scheduler/         # Reminders, backups, reports, ICS refresh
 │   ├── backup/            # Shared zip backup/restore
 │   ├── backupsync/        # Shared encrypted Cloud Sync engine
 │   └── server/            # Local HTTP server (127.0.0.1:11436)
@@ -302,8 +304,8 @@ Found a security issue? Please follow [SECURITY.md](SECURITY.md) instead of open
 - [x] Analysis, reports, backup/restore, and Markdown exports
 - [x] Rich project article editor and category-based schedule planning
 - [x] Cloud Sync (end-to-end encrypted Supabase/Firebase sync with on-demand attachments)
-- [ ] Windows NSIS installer build on a host with `makensis`
-- [ ] Linux `.deb` + AppImage build on a GTK3/WebKit2GTK host
+- [x] Windows NSIS installer (`bin/persona-amd64-installer.exe`, per-user install, built locally and in CI)
+- [x] Linux `.deb` + AppImage (`persona.deb` + `persona-x86_64.AppImage`, built and smoke-tested in Linux CI)
 - [x] Android app (native Wails v3 host, responsive mobile layout, Keystore secrets, backups, Cloud Sync + foreground auto-sync)
 
 Have an idea? [Open a feature request](https://github.com/Cyber24BD/Persona/issues/new/choose).

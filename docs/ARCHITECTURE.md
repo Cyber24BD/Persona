@@ -19,7 +19,7 @@ This document describes how Persona is built. It follows the same patterns as Ke
 
 | Concern | Choice | Notes |
 |---|---|---|
-| Language | Go 1.27 | Same as KeyRoute |
+| Language | Go 1.26+ (module directive 1.26.0) | Same as KeyRoute |
 | App shell | Wails v3 (`github.com/wailsapp/wails/v3`) | Native desktop webview and native Android WebView host (`build/android`, `libwails.so`) |
 | Database | SQLite (`github.com/mattn/go-sqlite3`) | CGO, WAL mode, foreign keys, FTS5 (build tag `sqlite_fts5`; also enabled for Android) |
 | Frontend | Svelte 5 + TypeScript + Vite 8 | Shared responsive UI; mobile drawer/bottom navigation below 900px |
@@ -29,7 +29,7 @@ This document describes how Persona is built. It follows the same patterns as Ke
 | Markdown | `marked` + `dompurify` | Render and sanitize note bodies; editor is a textarea with toolbar |
 | Secrets | `github.com/zalando/go-keyring` + `internal/secrets` | Desktop OS keychain; Android Keystore-backed secure storage; shared 0600 fallback file |
 | Paths | `internal/app/paths.go` | Windows `%APPDATA%\Persona`, Linux XDG data dir, Android `filesDir/Persona` |
-| MCP | `github.com/modelcontextprotocol/go-sdk` if it works cleanly with Go 1.27 and Wails | Otherwise a small internal JSON-RPC 2.0 implementation for Streamable HTTP server + stdio/http client |
+| MCP | `github.com/modelcontextprotocol/go-sdk` if it works cleanly with Go 1.26+ and Wails | Otherwise a small internal JSON-RPC 2.0 implementation for Streamable HTTP server + stdio/http client |
 | ICS | `github.com/arran4/golang-ical` or a small internal parser | Plus internal RRULE expansion |
 | Task runner | Taskfile (same tasks as KeyRoute) | `task dev`, `task build`, `task test`, plus Windows/Linux/Android platform task namespaces |
 
@@ -101,48 +101,45 @@ Persona/
 │  ├─ android/                   # Android Gradle host, Java Wails host, manifest, icons, androidtool
 │  ├─ windows/                   # Windows build, icon, NSIS assets
 │  └─ linux/                     # Linux build, desktop entry, nfpm/AppImage assets
-├─ cmd/
-│  └─ personaserver/main.go      # headless mode (later): serves UI + /mcp without GUI
 ├─ internal/
 │  ├─ app/                       # Runtime, paths, config, wiring, lifecycle
 │  ├─ store/                     # SQLite open, per-module migrations, tx helpers, FTS helpers
-│  ├─ secrets/                   # keychain + fallback
-│  ├─ notify/                    # desktop notification wrapper
-│  ├─ scheduler/                 # background jobs (reminders, backups, reports, ICS refresh)
+│  ├─ secrets/                   # desktop keychain + Android Keystore-backed storage + shared fallback
 │  ├─ modules/
 │  │  ├─ registry.go             # Module interface, Registry type, tool registration
-│  │  ├─ projects/               # projects, boards, columns
+│  │  ├─ projects/               # projects, boards, columns, articles, updates, collaborators
 │  │  ├─ todos/                  # tasks (project cards + todos), checklists, tags, activity
 │  │  ├─ habits/
 │  │  ├─ skills/
 │  │  ├─ notes/                  # notebooks, notes, links, brainstorm cards, FTS, md import/export
 │  │  ├─ business/               # clients, deals, products, invoices, payments, money, time
 │  │  ├─ schedule/               # calendar books, events, rrule, ics subscriptions
-│  │  ├─ analysis/               # aggregations + reports
-│  │  └─ backup/                 # zip backup, restore, retention, BackupTarget interface
+│  │  └─ whiteboards/            # whiteboards, flow nodes, templates, embeds
+│  ├─ analysis/                  # cross-module aggregations + reports
+│  ├─ backup/                    # zip backup, restore, retention, BackupTarget interface
 │  ├─ backupsync/                # E2E encrypted Supabase/Firebase sync engine, providers, attachments
 │  ├─ ai/                        # provider client, model fetch, chat engine, tool loop, approvals, audit
 │  ├─ mcp/                       # server (streamable http) + client (stdio/http) + call log
-│  ├─ server/                    # local HTTP server on 127.0.0.1:11436 (/health, /mcp, later /api/v1)
-│  └─ appservice/                # Wails service adapters + DTOs + event emitters
-├─ appservice_*.go               # thin Wails service constructors (root package, like KeyRoute)
+│  └─ server/                    # local HTTP server on 127.0.0.1:11436 (/health, /mcp, later /api/v1)
+├─ appservice_*.go               # thin Wails service adapters + DTOs + event emitters (root package)
 ├─ frontend/
 │  ├─ package.json
 │  ├─ vite.config.ts
 │  ├─ src/
-│  │  ├─ app.css                 # theme tokens (indigo accent) + component classes
-│  │  ├─ App.svelte              # shell: sidebar, top bar, screen switch, AI drawer
+│  │  ├─ app.css                 # theme tokens (indigo accent), component classes, mobile shell rules
+│  │  ├─ App.svelte              # shell: sidebar/drawer, top bar, bottom nav, screen switch, AI drawer
 │  │  ├─ main.ts
 │  │  └─ lib/
 │  │     ├─ api/                 # wrappers around bindings, event bus, optimistic refresh
-│  │     ├─ components/          # UI kit (Button, Modal, Drawer, Chips, Kanban, Charts, ...)
-│  │     ├─ screens/             # one folder per screen: today, projects, todos, habits, ...
+│  │     ├─ components/          # shared UI kit (Button, Modal, Drawer, Chips, Kanban, Charts, ...)
+│  │     ├─ screens/             # feature screens: Today, Projects, Todos, Habits, ..., Settings
 │  │     ├─ backupsync/          # Cloud Sync panel, provider setup, pending attachments, state
 │  │     ├─ stores/              # runes stores: app, ai, notifications, theme, palette
 │  │     └─ format.ts, toast.svelte.ts
-│  └─ bindings/                  # generated by wails3 generate bindings
-└─ tests/                        # integration fixtures if needed
+│  └─ bindings/                  # generated by wails3 generate bindings (gitignored)
 ```
+
+Headless server mode (`cmd/personaserver`) remains a possible future addition. Android does not require it: it embeds the shared Go runtime directly through the native Wails v3 Android host (`build/android`).
 
 The file names and build setup copy KeyRoute conventions (`appservice.go` style, `build/config.yml`, `build/Taskfile.yml`, `Taskfile.yml`).
 
@@ -614,13 +611,13 @@ Android implies the Go `android` and `linux` build tags; desktop-Linux-only file
 | Target | Method | Output |
 |---|---|---|
 | Linux dev/run | `task dev` / `task run` | window with WebKitGTK |
-| Linux package | `task package` | `.deb` (nfpm) + AppImage |
-| Windows portable | `task windows:build` (on Windows) | `bin/persona.exe` (single file, embeds UI) |
-| Windows installer | `task windows:package` (NSIS) | `persona-amd64-installer.exe` |
+| Linux package | `wails3 task linux:package` | `bin/persona`, `bin/persona.deb` (nfpm), `bin/persona-x86_64.AppImage` |
+| Windows portable | `wails3 task windows:build` (on Windows) | `bin/persona.exe` (single file, embeds UI) |
+| Windows installer | `wails3 task windows:package` (NSIS) | `bin/persona-amd64-installer.exe` |
 | Android debug | `wails3 task android:run` (or `android:build` + `android:assemble:apk`) | debug APK installed in emulator/device |
 | Android release APK | `wails3 task android:package` (arm64) or `android:package:fat` (arm64 + x86_64) | `bin/persona.apk` |
 | Android Play bundle | `wails3 task android:bundle` / `android:bundle:fat` | `bin/persona.aab` |
-| Headless (later) | `go build -tags server ./cmd/personaserver` | `persona-server` serving UI + `/mcp` |
+| Headless (planned, not implemented) | future `cmd/personaserver` | UI + `/mcp` without a GUI |
 
 - CGO is required (`gcc` on Linux, MinGW-w64 on Windows, NDK clang for Android) for `mattn/go-sqlite3`.
 - Build tag `sqlite_fts5` is enabled in desktop and Android build flags for matching search behavior.
@@ -629,6 +626,10 @@ Android implies the Go `android` and `linux` build tags; desktop-Linux-only file
   Android SDK platform 35 and build-tools 35; `androidtool` handles NDK discovery, compiler
   selection, Gradle wrapping, adb/emulator helpers on Windows/Linux/macOS. See `docs/ANDROID.md`.
 - Frontend toolchain: Node 22+, `npm run build`, `npm run check` (`svelte-check`).
+- Desktop packaging CI: `.github/workflows/desktop-packages.yml` runs on manual dispatch and `v*`
+  tags, builds the Windows portable `.exe` + NSIS installer and Linux binary + `.deb` + AppImage
+  on GitHub-hosted runners, verifies the Linux packages and `/health` smoke test, and uploads the
+  artifacts with SHA-256 checksums.
 - Release versions are kept aligned across `internal/app/app.go`, `build/config.yml`, Windows
   `build/windows/info.json`, Linux `build/linux/nfpm/nfpm.yaml`, and Android
   `build/android/app/build.gradle` (`versionName`/`versionCode`). See `docs/RELEASE.md`.

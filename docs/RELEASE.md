@@ -69,7 +69,9 @@ Check that no secrets are stored in the database, logs, `settings.json` or backu
 
 ## 4. Windows packages
 
-Requirements: Go 1.27, MinGW-w64 gcc, Node 22+, Wails v3 CLI. For the installer, install NSIS so `makensis` is on `PATH`.
+Requirements: Go 1.26+ (matching `go.mod`), MinGW-w64 gcc, Node 22+, Wails v3 CLI. For the installer, install NSIS so `makensis` is on `PATH`.
+
+The `Desktop Packages` GitHub Actions workflow (`.github/workflows/desktop-packages.yml`) builds both Windows packages on `windows-latest` on manual dispatch or a `v*` tag, and uploads `persona.exe`, `persona-amd64-installer.exe`, and `SHA256SUMS-windows.txt` as artifacts.
 
 ### Portable `.exe`
 
@@ -101,9 +103,20 @@ makensis -DARG_WAILS_AMD64_BINARY=<full path to bin/persona.exe> project.nsi
 
 Output: `bin/persona-amd64-installer.exe`. The installer is per-user (`WAILS_INSTALL_SCOPE "user"`), so it needs no admin rights. It downloads WebView2 when it is missing.
 
+`wails3 task windows:package` builds the portable `.exe`, generates the WebView2 bootstrapper (`wails3 generate webview2bootstrapper`), and runs `makensis` on `build/windows/nsis/project.nsi`. Verify before publishing:
+
+```powershell
+(Get-Item bin\persona-amd64-installer.exe).VersionInfo | Format-List ProductVersion,FileVersion,ProductName,CompanyName
+# Silent per-user install to a temporary directory
+$tdir = "$env:TEMP\persona-install-check"
+Start-Process bin\persona-amd64-installer.exe -ArgumentList "/S", "/D=$tdir" -Wait
+Test-Path "$tdir\persona.exe"
+Start-Process "$tdir\uninstall.exe" -ArgumentList "/S" -Wait
+```
+
 ## 5. Linux packages
 
-Run these on a Linux machine (or Linux CI) with Go 1.27, gcc, GTK 3 and WebKit2GTK 4.1 development packages, Node 22+, Wails v3 CLI, and network access (linuxdeploy downloads the AppImage tool).
+Run these on a Linux machine (or Linux CI) with Go 1.26+, gcc, GTK 3 and WebKit2GTK 4.1 development packages, Node 22+, Wails v3 CLI (`go install -tags gtk3 github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0`), and network access (the Wails CLI downloads the AppImage tooling).
 
 ```bash
 cd frontend && npm run build && cd ..
@@ -120,10 +133,24 @@ wails3 task linux:package
 
 Outputs in `bin/`:
 - `persona` — Linux binary
-- `persona_<version>_amd64.deb` — Debian package (depends on `libgtk-3-0` and `libwebkit2gtk-4.1-0`)
-- `persona.AppImage` — portable AppImage
+- `persona.deb` — Debian package (Version 0.1.0, amd64; depends on `libgtk-3-0` and `libwebkit2gtk-4.1-0`)
+- `persona-x86_64.AppImage` — portable AppImage
 
-Test the packages on a clean Linux system: install the `.deb`, start Persona, and run an AppImage directly.
+The `Desktop Packages` CI workflow runs the same steps on `ubuntu-24.04` (manual dispatch or `v*` tag), verifies `dpkg-deb --info/--contents`, extracts the AppImage (`--appimage-extract`), starts the binary under `xvfb-run` and checks `http://127.0.0.1:11436/health` for `"status":"ok"`, then uploads `persona`, `persona.deb`, `persona-x86_64.AppImage`, and `SHA256SUMS-linux.txt`.
+
+To verify a local build on Linux:
+
+```bash
+file bin/persona bin/persona.deb bin/persona-x86_64.AppImage
+dpkg-deb --info bin/persona.deb
+dpkg-deb --contents bin/persona.deb
+./bin/persona-x86_64.AppImage --appimage-extract >/dev/null
+test -x squashfs-root/AppRun && test -x squashfs-root/usr/bin/persona
+rm -rf squashfs-root
+sha256sum bin/persona bin/persona.deb bin/persona-x86_64.AppImage
+```
+
+Also install the `.deb` on a clean Linux system, start Persona, and run the AppImage directly.
 
 The package assets live in `build/linux/nfpm/nfpm.yaml`, `build/linux/persona.desktop`, `build/linux/appimage/build.sh` and `build/linux/nfpm/scripts/`.
 
@@ -179,12 +206,12 @@ Do not commit build output. `.gitignore` excludes `bin/`, `*.exe`, `*.deb`, `*.A
 `*.apk`, `*.aab`, Android Gradle outputs (`build/android/app/build/`, `build/android/build/`),
 `jniLibs/`, and other artifacts.
 
-For a release, attach these files:
-- `persona-<version>-windows-amd64-portable.exe`
-- `persona-<version>-windows-amd64-installer.exe`
-- `persona_<version>_amd64.deb`
-- `persona-<version>-x86_64.AppImage`
-- `persona-<version>-android-arm64.apk` (or `persona-<version>-android-universal.apk` for the fat build; rename `bin/persona.apk` for release)
-- `persona-<version>-android.aab` when publishing to Google Play
+For a release, rename the build outputs and attach these files:
+- `bin/persona.exe` → `persona-<version>-windows-amd64-portable.exe`
+- `bin/persona-amd64-installer.exe` → `persona-<version>-windows-amd64-installer.exe`
+- `bin/persona.deb` → `persona_<version>_amd64.deb`
+- `bin/persona-x86_64.AppImage` → `persona-<version>-x86_64.AppImage`
+- `bin/persona.apk` → `persona-<version>-android-arm64.apk` (or `persona-<version>-android-universal.apk` for the fat build)
+- `bin/persona.aab` → `persona-<version>-android.aab` when publishing to Google Play
 
 Add SHA-256 checksums for each file.

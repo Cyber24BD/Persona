@@ -7,7 +7,7 @@ Last updated: 2026-12-19
 
 ## Current Status
 
-**Phase:** M12 + Android (M13) complete — Windows portable exe and Android release APK built; NSIS installer and Linux `.deb`/AppImage builds still need hosts with `makensis` / the Linux GTK3 + WebKit2GTK toolchain
+**Phase:** M12 + Android (M13) complete — Windows portable exe, NSIS installer, Linux binary/`.deb`/AppImage, and Android release APK all built and verified (locally and via the `Desktop Packages` CI workflow)
 **Code written:** Yes (app shell, Projects + Kanban boards, Todos, Habits, Notes & Brainstorm, Skills, Schedule, Business, Whiteboards, AI workspace, MCP server + client, Analysis & Updates, Backup & Data, Cloud Sync, Settings, real Today data, Android native host + responsive mobile UI)
 
 ---
@@ -20,7 +20,7 @@ Last updated: 2026-12-19
 - [x] Write `docs/ARCHITECTURE.md`
 - [x] Write `docs/DESIGN.md`
 - [x] Create this progress tracker
-- [ ] Initialise git repository (waiting for user confirm)
+- [x] Initialise git repository
 
 ### M1 — Skeleton & design system
 - [x] Go module `persona` + Wails v3 app shell
@@ -108,10 +108,10 @@ Last updated: 2026-12-19
 - [x] Deepen each module; empty/loading/error states; keyboard shortcuts
 - [x] Go tests + `svelte-check`
 - [x] Windows portable `.exe` (`bin/persona.exe`, icon + version resources, `production,sqlite_fts5` tags)
-- [ ] Linux `.deb` + AppImage (assets in `build/linux` and `wails3 task linux:package` ready; build on a Linux host with GTK3 + WebKit2GTK 4.1 and the `gtk3` tag)
-- [ ] Windows NSIS installer (per-user `project.nsi` ready; needs `makensis` and `wails3 task windows:package`)
+- [x] Linux `.deb` + AppImage (`bin/persona`, `bin/persona.deb`, `bin/persona-x86_64.AppImage` via `wails3 task linux:package` on Ubuntu 24.04 CI with GTK3 + WebKit2GTK 4.1; `dpkg-deb` metadata, AppImage extraction, and `/health` smoke test verified)
+- [x] Windows NSIS installer (`bin/persona-amd64-installer.exe` via `wails3 task windows:package`; ProductVersion 0.1.0, silent per-user install/uninstall verified)
 - [x] README, usage guide, release checklist
-- [x] Checks: `go test ./internal/...`, `go test -tags sqlite_fts5 ./internal/...`, `go vet ./internal/... .`, `svelte-check`, `npm run build`, Windows portable build pass
+- [x] Checks: `go test ./internal/...`, `go test -tags sqlite_fts5 ./internal/...`, `go vet ./internal/... .`, `svelte-check`, `npm run build`, Windows CI portable + NSIS build and Linux CI binary + `.deb` + AppImage build + smoke test pass
 
 ### M13 — Android platform & cross-platform architecture
 - [x] Repository analysis and architecture/folder plan (`docs/ANDROID.md`, `AGENTS.md`)
@@ -218,3 +218,6 @@ Last updated: 2026-12-19
 | 2026-12-19 | M13 Android: backup/restore staging temp dirs moved from process temp (`/data/local/tmp`, unwritable on Android) to `<dataDir>/persona-backup-*` / `<dataDir>/persona-restore-*`; fixes "Backup now" and restore on Android for all platforms |
 | 2026-12-19 | M13 Android: `androidtool` provides cross-platform NDK/Gradle/adb/emulator helpers; `android:package` builds arm64 APK, `android:package:fat` builds arm64+x86_64, `android:bundle` builds AAB; release signing uses `ANDROID_KEYSTORE_*` or debug keystore fallback; installs use `adb install -r` to preserve app data |
 | 2026-12-19 | M13 Android: production fat APK `bin/persona.apk` (19,094,222 bytes, `com.persona.app` 0.1.0, arm64-v8a + x86_64) verified with `aapt2`/`apksigner` and launched on Android 15 emulator; SHA-256 `dec03eea9e7098b992ea020e11f2dea2cf1e4649d1fc12d6ad31018be6e13351` |
+| 2026-12-18 | M12 packaging: `.github/workflows/desktop-packages.yml` builds Windows portable + NSIS installer and Linux binary + `.deb` + AppImage on GitHub-hosted runners (manual dispatch and `v*` tags); Linux CI installs GTK3/WebKit2GTK 4.1 dev packages before installing Wails CLI (`-tags gtk3`), then runs `dpkg-deb` metadata checks, AppImage extraction, and an `xvfb-run` `/health` smoke test; artifacts include SHA-256 checksum files |
+| 2026-12-18 | M12 packaging fixes: Linux build outputs are `bin/persona.deb` and `bin/persona-x86_64.AppImage`; Windows CI resolves `makensis` into `PATH` explicitly; `.gitignore` credential rules are anchored to `/secrets/` and `/.secrets/` so `internal/secrets` is tracked (commit `efca576`) |
+| 2026-12-18 | M12 packaging verified (CI run `50404391001` @ `67d151a`): Windows `persona.exe` 17,918,464 bytes SHA-256 `71034198038e5f32212961a10bc1a28d5b5ce504e3b2306cbf0f459371461274` (local `/health` ok, 13 modules); `persona-amd64-installer.exe` 8,759,350 bytes SHA-256 `e7e30d9ea44ffb2a3cabb1729aa4c47eeb98f97a89ccff7022efef2c3a5eadea` ProductVersion/FileVersion 0.1.0, silent per-user install + uninstall verified; Linux `persona` 17,401,176 bytes SHA-256 `3f0b8059f6d84152eb67ef46e070b4887a5f009fe178656163a856fa039fb96c`; `persona.deb` 7,015,106 bytes SHA-256 `d2960fbda0c21371c8746db6b8cfde22056854a9bca37d7bc00252a3f97c1bf6` (persona 0.1.0 amd64, Depends `libgtk-3-0, libwebkit2gtk-4.1-0`); `persona-x86_64.AppImage` 80,194,040 bytes SHA-256 `901e9387c81cfbbad37d9f726898dc3e4f810879259c4b32c477f43caafd43bd` (extraction verified); Linux `/health` smoke test returned `status: ok` |

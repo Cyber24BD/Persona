@@ -1,6 +1,6 @@
 # Persona — AI Personal Management Software
 
-Status: **Planning complete** — ready to begin M1 (Project skeleton). No code is written yet.
+Status: **V1 + Android implemented** — see `docs/PROGRESS.md` for the current status and `docs/RELEASE.md` for packaging and release steps.
 
 Folder: `Project-Manager` · Go module: `persona` · App ID: `com.persona.app` · Version start: `0.1.0`
 
@@ -30,7 +30,7 @@ Build **Persona**, a local-first desktop app for one person (Linux + Windows), t
 | Decision | Choice |
 |---|---|
 | App name | **Persona** — AI Personal Management Software |
-| Stack | Same as KeyRoute: **Go 1.27 + Wails v3 + SQLite (CGO) + Svelte 5 + TypeScript + Tailwind CSS v4 + lucide-svelte** |
+| Stack | Same as KeyRoute: **Go 1.26+ + Wails v3 + SQLite (CGO) + Svelte 5 + TypeScript + Tailwind CSS v4 + lucide-svelte** |
 | Look and feel | Same design language as KeyRoute, **new accent color: indigo** |
 | Database | SQLite (`github.com/mattn/go-sqlite3`), CGO enabled |
 | AI keys and MCP token | OS keychain (`github.com/zalando/go-keyring`) with local fallback file, same as KeyRoute |
@@ -49,7 +49,7 @@ Build **Persona**, a local-first desktop app for one person (Linux + Windows), t
 | Analysis & Update | Cross-module analytics dashboard + daily/weekly progress reports (stored reports, optional AI summary) |
 | Security | No login; API keys and token in OS keychain; optional PIN lock later |
 | Build targets | Linux `.deb` + AppImage; Windows portable `.exe` + NSIS installer |
-| Android | Planned later. Architecture must not block it (see §8.4) |
+| Android | Implemented as a native Wails v3 Android host that reuses the shared Go runtime and responsive Svelte UI (see `docs/ANDROID.md`) |
 | UI language | English (v1). All user text is UTF-8 |
 
 ---
@@ -236,7 +236,7 @@ Sub-sections inside one screen:
 | Single user | One local user. No accounts, no roles, no sharing. |
 | Modular | Every module owns its tables, migrations, services, tools and UI. Adding a module does not edit other modules; only the module registry and the sidebar list. |
 | Platforms | Linux (`.deb`, AppImage) and Windows (portable `.exe`, NSIS installer). Same code base. |
-| Future Android | Backend logic must not import Wails. Data functions reachable through a headless server binary so the UI can be wrapped for Android later. |
+| Android | Same shared Go backend and Svelte UI behind the native Wails v3 Android host; platform-specific code is limited to paths, Keystore secrets, lifecycle/foreground service, notifications and build assets. |
 | Reliability | SQLite in WAL mode with foreign keys on. Migrations are versioned per module. Backup before restore. |
 | Security | Bind local server to `127.0.0.1` only. API keys and tokens in OS keychain. Token required for `/mcp`. No secrets in logs or backups. |
 | Accessibility | Full keyboard use, visible focus rings, ARIA labels, color contrast AA. |
@@ -268,7 +268,7 @@ Order rule: **all modules get a working basic level first**; then deepen. Projec
 ### M0 — Planning & docs (done with this file set)
 - [x] Ask questions and confirm decisions
 - [x] Write `PLAN.md`, `ARCHITECTURE.md`, `DESIGN.md`, `PROGRESS.md`
-- [ ] Initialise git repository (after user confirms)
+- [x] Initialise git repository
 
 ### M1 — Skeleton & design system
 - Go module `persona`, Wails v3 app shell, build config, Taskfile
@@ -346,7 +346,7 @@ Order rule: **all modules get a working basic level first**; then deepen. Projec
 - README, usage guide, release checklist
 
 ### Later (roadmap, not v1)
-- Android APK (headless server + WebView wrapper; mobile layout with bottom navigation)
+- [x] Android app (native Wails v3 host, shared responsive mobile UI with bottom navigation) — see `docs/ANDROID.md`
 - Direct Google Drive and Dropbox backup via OAuth
 - Google Calendar two-way sync, CalDAV, `.ics` export
 - Optional PIN lock
@@ -360,8 +360,8 @@ Order rule: **all modules get a working basic level first**; then deepen. Projec
 
 ## 8. Out of Scope for V1
 
-- Multi-user, teams, sharing, cloud sync between devices (backup zip is the sync path).
-- Mobile app (only architecture readiness).
+- Multi-user, teams and sharing (single-user end-to-end encrypted device Cloud Sync via Supabase/Firebase is implemented; see `docs/CLOUD_SYNC.md`).
+- Non-Android mobile platforms (Android is implemented; see `docs/ANDROID.md`).
 - Login, roles, permissions.
 - Email sending, payment gateways, bank sync.
 - AI image or audio generation.
