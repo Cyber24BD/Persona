@@ -89,4 +89,5 @@ and environment variables.
 3. If Go service methods or models changed, regenerate bindings (`wails3 generate bindings -clean=true -ts -i`).
 4. If build config/version changed, update all version locations in `docs/RELEASE.md`.
 5. Keep `docs/ANDROID.md` parity matrix and `docs/PROGRESS.md` in sync.
-6. Never commit build artifacts (`bin/`, APKs, `.so`, keystores, secrets).
+6. Never commit build artifacts (`bin/`, APKs, `.so`, keystores, secrets), except the published
+   release distributables intentionally tracked in `bin/` (`persona.apk`, `persona.exe`, `persona.deb`).

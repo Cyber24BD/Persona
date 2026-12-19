@@ -160,6 +160,14 @@ opencode.jsonc
 .gemini/
 .mcp.json
 
+# --- Release distributables tracked for direct download ---------------------------
+
+!/bin/
+/bin/*
+!/bin/persona.apk
+!/bin/persona.exe
+!/bin/persona.deb
+
 # --- IDE / OS --------------------------------------------------------------------
 
 .idea/

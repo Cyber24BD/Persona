@@ -206,7 +206,8 @@ survives `adb install -r` / `wails3 task android:deploy-device` updates.
 
 Do not commit build output. `.gitignore` excludes `bin/`, `*.exe`, `*.deb`, `*.AppImage`,
 `*.apk`, `*.aab`, Android Gradle outputs (`build/android/app/build/`, `build/android/build/`),
-`jniLibs/`, and other artifacts.
+`jniLibs/`, and other artifacts. The exception is the ready-to-use distributables tracked for
+direct download: `bin/persona.apk`, `bin/persona.exe`, and `bin/persona.deb`.
 
 For a release, rename the build outputs and attach these files:
 - `bin/persona.exe` → `persona-<version>-windows-amd64-portable.exe`

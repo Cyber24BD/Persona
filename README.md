@@ -223,6 +223,8 @@ go build -tags production,sqlite_fts5 -trimpath -buildvcs=false -o bin/persona .
 
 **Packaging outputs**
 
+Ready-to-use release build for non-developers are kept in `bin/`: `persona.exe` (Windows portable) and `persona.apk` (Android fat release); `persona.deb` is added when generated.
+
 - **Windows portable**: `bin/persona.exe` — single file with embedded assets.
 - **Windows installer**: `bin/persona-amd64-installer.exe` via `wails3 task windows:package` (per-user NSIS installer; needs `makensis`).
 - **Linux**: `bin/persona`, `bin/persona.deb`, and `bin/persona-x86_64.AppImage` via `wails3 task linux:package`.

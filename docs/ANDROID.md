@@ -197,7 +197,9 @@ wails3 task android:package          # arm64 real devices -> bin/persona.apk
 wails3 task android:package:fat      # arm64 + x86_64 (devices + emulator) -> bin/persona.apk
 ```
 
-Artifacts in `bin/` are gitignored and must not be committed. Release APKs are signed with the
+Artifacts in `bin/` are gitignored and must not be committed, except the ready-to-use release
+distributables published for direct download (`bin/persona.apk`, `bin/persona.exe`, and
+`bin/persona.deb`). Release APKs are signed with the
 Android debug keystore unless `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`,
 `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` are set (use an absolute keystore path). Configure
 a real upload key before Play Store distribution (an AAB is required by Play).
@@ -422,15 +424,15 @@ The shared Svelte UI uses `frontend/src/app.css` and `App.svelte` responsive bre
   Updates (report expansion), and Backup & Data/Cloud Sync (confirms, provider forms, restore
   confirm). SQLite single-connection deadlocks in Business money/time and Whiteboard directory
   hydration were fixed by reading labels after `rows.Close()`, with regression tests.
-- Final post-polish fat release APK built with `androidtool` (`arm64` + `amd64`, production
-  tags): `bin/persona.apk`, 18,970,891 bytes, package `com.persona.app` versionName `0.1.0`,
+- Final post-polish fat release APK rebuilt from committed `main` with `androidtool`
+  (`arm64` + `amd64`, production tags): `bin/persona.apk`, 18,970,874 bytes, package
+  `com.persona.app` versionName `0.1.0`,
   ABIs `arm64-v8a` and `x86_64`, limited to the six permissions above plus the AndroidX
   `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, signed with the debug keystore fallback.
-  Verified with `aapt2 dump badging` and `apksigner verify --verbose --print-certs`, installed
-  and launched on `emulator-5554` (`MainActivity` displayed, Wails bridge initialized, no
-  crashes), and confirmed the compiled `libwails.so` contains the final frontend assets.
-  SHA-256: `8da82964ad6807500ac58a2cbe643c5c4a3d82dd494970a353a11afbe81078d2`
-  (artifact in gitignored `bin/`).
+  Verified with `aapt2` and `apksigner verify --verbose --print-certs`, installed and
+  launched on `emulator-5554` (`MainActivity` displayed, no crashes).
+  SHA-256: `e03082c00acd084bc1e802d1125e74a6d4d07c7cc9a88526895aaf3399ebc742`
+  (release distributable committed in `bin/`).
 
 ---
 
@@ -445,4 +447,6 @@ For a release build:
    - Windows: `bin/persona.exe` (portable), NSIS installer.
    - Linux: `bin/persona`, `.deb`, `.AppImage`.
    - Android: `bin/persona.apk` (arm64; or fat APK for emulator+device) and optional `bin/persona.aab`.
-5. Publish SHA-256 checksums for every artifact. Do not commit artifacts.
+5. Publish SHA-256 checksums for every artifact. Do not commit build artifacts; only the
+   ready-to-use release distributables explicitly tracked in `bin/` (`persona.apk`,
+   `persona.exe`, `persona.deb`) are committed for direct download.
