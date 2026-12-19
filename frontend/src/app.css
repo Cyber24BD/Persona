@@ -510,6 +510,102 @@
   line-height: 1.5;
 }
 
+/* AI chat Markdown renders denser than document previews */
+.markdown-body.ai-markdown {
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+.markdown-body.ai-markdown > :first-child {
+  margin-top: 0;
+}
+.markdown-body.ai-markdown > :last-child {
+  margin-bottom: 0;
+}
+.markdown-body.ai-markdown p {
+  margin: 0.5em 0;
+}
+.markdown-body.ai-markdown h1 {
+  font-size: 18px;
+  margin: 14px 0 6px;
+  padding-bottom: 4px;
+}
+.markdown-body.ai-markdown h2 {
+  font-size: 16px;
+  margin: 13px 0 5px;
+}
+.markdown-body.ai-markdown h3 {
+  font-size: 14.5px;
+  margin: 11px 0 4px;
+}
+.markdown-body.ai-markdown h4 {
+  font-size: 13.5px;
+  margin: 9px 0 4px;
+}
+.markdown-body.ai-markdown ul,
+.markdown-body.ai-markdown ol {
+  margin: 6px 0;
+  padding-left: 20px;
+}
+.markdown-body.ai-markdown li {
+  margin: 2px 0;
+}
+.markdown-body.ai-markdown code {
+  font-size: 0.85em;
+  padding: 1px 4px;
+}
+.markdown-body.ai-markdown pre {
+  margin: 8px 0;
+  padding: 9px 11px;
+  border-radius: 7px;
+}
+.markdown-body.ai-markdown pre code {
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+.markdown-body.ai-markdown blockquote {
+  margin: 8px 0;
+  padding-left: 10px;
+}
+.markdown-body.ai-markdown table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 8px 0;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.markdown-body.ai-markdown th,
+.markdown-body.ai-markdown td {
+  padding: 4px 8px;
+}
+.markdown-body.ai-markdown hr {
+  margin: 12px 0;
+}
+.markdown-body.ai-markdown img {
+  margin: 8px 0;
+}
+.ai-cursor {
+  display: inline-block;
+  width: 7px;
+  height: 1em;
+  vertical-align: text-bottom;
+  margin-left: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  animation: ai-blink 1s steps(2, start) infinite;
+}
+@keyframes ai-blink {
+  to {
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-cursor {
+    animation: none;
+  }
+}
+
 /* Whiteboard paper surface (always light, like a physical canvas) */
 .wb-surface {
   background-color: #f8f7f3;

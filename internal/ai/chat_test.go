@@ -515,3 +515,53 @@ func TestStreamingDeltasAndStop(t *testing.T) {
 		t.Fatalf("expected stopped done, got %+v", d)
 	}
 }
+
+func TestModelLiveChecksAndStepLimit(t *testing.T) {
+	h := newHarness(t)
+	if got := h.svc.MaxSteps(); got != DefaultMaxSteps {
+		t.Fatalf("default max steps = %d, want %d", got, DefaultMaxSteps)
+	}
+	if _, err := h.svc.SetMaxSteps(0); err == nil {
+		t.Fatal("expected an error for 0 steps")
+	}
+	if _, err := h.svc.SetMaxSteps(250); err == nil {
+		t.Fatal("expected an error above 200 steps")
+	}
+	if n, err := h.svc.SetMaxSteps(120); err != nil || n != 120 || h.svc.MaxSteps() != 120 {
+		t.Fatalf("SetMaxSteps(120) = %d, %v; max = %d", n, err, h.svc.MaxSteps())
+	}
+
+	h.fake.next("application/json", `{"choices":[{"message":{"content":"Persona connection OK"}}]}`)
+	res, err := h.svc.TestModel(h.provider.ID, "gpt-x", "text")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.OK || !strings.Contains(res.Reply, "connection OK") {
+		t.Fatalf("text test failed: %+v", res)
+	}
+
+	h.fake.next("application/json", `{"choices":[{"message":{"content":"","tool_calls":[{"id":"c1","type":"function","function":{"name":"persona_probe","arguments":"{\"ping\":\"pong\"}"}}]}}]}`)
+	res, err = h.svc.TestModel(h.provider.ID, "gpt-x", "tool")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.OK || res.ToolName != probeToolName || !strings.Contains(res.ToolArgs, "pong") {
+		t.Fatalf("tool test failed: %+v", res)
+	}
+
+	// A model that answers with plain text fails the tool check even after the forced retry.
+	h.fake.next("application/json", `{"choices":[{"message":{"content":"hello"}}]}`)
+	h.fake.next("application/json", `{"choices":[{"message":{"content":"hello again"}}]}`)
+	res, err = h.svc.TestModel(h.provider.ID, "gpt-x", "tool")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.OK {
+		t.Fatalf("expected tool test failure: %+v", res)
+	}
+	h.fake.next("application/json", `{"choices":[{"message":{"content":"Persona connection OK"}}]}`)
+	res, err = h.svc.TestModel(h.provider.ID, "", "text")
+	if err != nil || !res.OK || res.Model != "auto" {
+		t.Fatalf("empty model should fall back to the provider default: %+v, %v", res, err)
+	}
+}

@@ -297,6 +297,7 @@ func (s *Service) runTurn(ctx context.Context, sess Session, prov Provider, scre
 		}
 
 		for _, call := range calls {
+			s.emitEvent("ai:tool", ToolEvent{SessionID: sess.ID, ToolName: call.Function.Name, Status: "running"})
 			resultJSON, approval := s.handleToolCall(ctx, sess, call)
 			if ctx.Err() != nil {
 				done.Stopped = true
@@ -317,7 +318,8 @@ func (s *Service) runTurn(ctx context.Context, sess Session, prov Provider, scre
 	_, _ = s.insertMessage(ChatMessage{
 		SessionID: sess.ID,
 		Role:      "assistant",
-		Content:   fmt.Sprintf("I stopped after %d tool steps (the limit for one message). Ask me to continue if you want more.", steps),
+		Content:   fmt.Sprintf("I reached the %d-step tool safety limit for one message. Use Continue to let me keep going, or raise the limit in AI → Activity & tools.", steps),
+		Status:    "limit",
 	})
 }
 

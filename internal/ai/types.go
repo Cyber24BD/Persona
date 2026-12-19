@@ -188,6 +188,18 @@ type Model struct {
 	FetchedAt     string `json:"fetchedAt"`
 }
 
+// ModelTestResult reports the outcome of a live text or tool-calling check.
+type ModelTestResult struct {
+	OK        bool   `json:"ok"`
+	Mode      string `json:"mode"` // text | tool
+	Model     string `json:"model"`
+	LatencyMs int64  `json:"latencyMs"`
+	Reply     string `json:"reply"`
+	ToolName  string `json:"toolName"`
+	ToolArgs  string `json:"toolArgs"`
+	Detail    string `json:"detail"`
+}
+
 // Session is one AI chat session.
 type Session struct {
 	ID           int64  `json:"id"`

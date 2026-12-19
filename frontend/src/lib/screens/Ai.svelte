@@ -4,7 +4,7 @@
   import ProviderFormModal from "../components/ProviderFormModal.svelte";
   import AiChatPanel from "../components/AiChatPanel.svelte";
   import * as AIService from "../../../bindings/persona/aiservice";
-  import type { AuditEntry, Model, Provider } from "../../../bindings/persona/internal/ai/models";
+  import type { AuditEntry, Model, ModelTestResult, Provider } from "../../../bindings/persona/internal/ai/models";
   import { ai, type AiTab } from "../stores/ai.svelte";
   import { errorMessage } from "../format";
   import { toasts } from "../toast.svelte";
@@ -21,9 +21,12 @@
     Settings2,
     ShieldCheck,
     Sparkles,
+    Star,
     Trash2,
     Undo2,
     Wrench,
+    FlaskConical,
+    Loader2,
   } from "lucide-svelte";
 
   const tabs: { id: AiTab; label: string; icon: typeof Sparkles }[] = [
@@ -43,6 +46,87 @@
   let modelsByProvider = $state<Record<number, Model[]>>({});
   let expanded = $state<number | null>(null);
   let presetBusy = $state(false);
+  let testing = $state<Record<string, boolean>>({});
+  let testResults = $state<Record<string, ModelTestResult>>({});
+  let stepsDraft = $state(64);
+  let stepsBusy = $state(false);
+  let stepsError = $state("");
+
+  $effect(() => {
+    stepsDraft = ai.maxSteps;
+  });
+
+  function testKey(providerId: number, modelId: string, mode: string): string {
+    return `${providerId}:${modelId}:${mode}`;
+  }
+
+  async function testModel(p: Provider, m: Model, mode: "text" | "tool") {
+    const k = testKey(p.id, m.modelId, mode);
+    if (testing[k]) return;
+    testing = { ...testing, [k]: true };
+    try {
+      const res = await AIService.TestModel(p.id, m.modelId, mode);
+      testResults = { ...testResults, [k]: res };
+    } catch (e) {
+      testResults = {
+        ...testResults,
+        [k]: { ok: false, mode, model: m.modelId, latencyMs: 0, reply: "", toolName: "", toolArgs: "", detail: errorMessage(e) },
+      };
+    } finally {
+      const next = { ...testing };
+      delete next[k];
+      testing = next;
+    }
+  }
+
+  async function toggleModelTools(p: Provider, m: Model) {
+    const next = !m.supportsTools;
+    try {
+      await AIService.SetModelEnabled(p.id, m.modelId, m.enabled, next);
+      const list = modelsByProvider[p.id] ?? [];
+      modelsByProvider = {
+        ...modelsByProvider,
+        [p.id]: list.map((x) => (x.modelId === m.modelId ? { ...x, supportsTools: next } : x)),
+      };
+    } catch (e) {
+      toasts.error(errorMessage(e));
+    }
+  }
+
+  async function setDefaultModel(p: Provider, modelId: string) {
+    try {
+      await AIService.UpdateProvider({
+        id: p.id,
+        name: p.name,
+        baseUrl: p.baseUrl,
+        apiKey: "",
+        defaultModel: modelId,
+        enabled: p.enabled,
+        isKeyRoutePreset: p.isKeyRoutePreset,
+        clearKey: false,
+      });
+      toasts.success(`Default model set to ${modelId}`);
+      await ai.loadProviders();
+    } catch (e) {
+      toasts.error(errorMessage(e));
+    }
+  }
+
+  async function saveMaxSteps() {
+    const n = Math.round(Number(stepsDraft));
+    if (!Number.isFinite(n) || n < 1 || n > 200) {
+      stepsError = "Use a whole number from 1 to 200.";
+      return;
+    }
+    stepsError = "";
+    stepsBusy = true;
+    try {
+      const ok = await ai.setMaxSteps(n);
+      if (ok) stepsDraft = ai.maxSteps;
+    } finally {
+      stepsBusy = false;
+    }
+  }
 
   function openAdd() {
     editing = null;
@@ -253,7 +337,7 @@
           <div class="min-w-0">
             <h2 class="truncate text-[14px] font-semibold text-ink">{ai.activeSession.title || "New chat"}</h2>
             <p class="mt-0.5 text-[11px] text-muted">
-              Provider #{ai.activeSession.providerId} {ai.providerName(ai.activeSession.providerId)} · {ai.activeSession.model || "default model"}
+              {ai.providerName(ai.activeSession.providerId)} · <span class="font-mono">{ai.activeSession.model || "default model"}</span>
             </p>
           </div>
           <span class="chip-accent shrink-0"><ShieldCheck size={11} /> approval guarded</span>
@@ -340,13 +424,58 @@
             {#if list.length === 0}
               <p class="mt-1.5 px-1.5 text-xs text-muted">No models cached yet. Click “Fetch models” to load the list from the provider.</p>
             {:else}
-              <div class="mt-1.5 grid gap-1 sm:grid-cols-2">
+              <div class="mt-1.5 grid gap-2">
                 {#each list as m (m.modelId)}
-                  <label class="flex min-h-8 cursor-pointer items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-xs hover:bg-surface2/60">
-                    <input type="checkbox" aria-label={`Enable model ${m.modelId}`} checked={m.enabled} onchange={(e) => void toggleModel(p, m, (e.currentTarget as HTMLInputElement).checked)} />
-                    <span class="min-w-0 flex-1 truncate font-mono text-[11.5px] text-ink">{m.modelId}</span>
-                    {#if m.contextLimit > 0}<span class="shrink-0 text-[10px] text-muted">{Math.round(m.contextLimit / 1000)}k</span>{/if}
-                  </label>
+                  {@const kText = testKey(p.id, m.modelId, "text")}
+                  {@const kTool = testKey(p.id, m.modelId, "tool")}
+                  {@const textRes = testResults[kText]}
+                  {@const toolRes = testResults[kTool]}
+                  <div class="rounded-lg border border-line px-2.5 py-2 text-xs {m.enabled ? '' : 'opacity-65'}">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <input type="checkbox" aria-label={`Enable model ${m.modelId}`} checked={m.enabled} onchange={(e) => void toggleModel(p, m, (e.currentTarget as HTMLInputElement).checked)} />
+                      <span class="min-w-0 flex-1 truncate font-mono text-[11.5px] font-medium text-ink" title={m.modelId}>{m.modelId}</span>
+                      {#if m.contextLimit > 0}<span class="shrink-0 text-[10px] text-muted">{Math.round(m.contextLimit / 1000)}k ctx</span>{/if}
+                      <button
+                        type="button"
+                        class="inline-flex items-center gap-1 rounded-md border border-line px-1.5 py-0.5 text-[10.5px] font-medium transition {m.supportsTools ? 'bg-accentsoft text-accent' : 'text-muted hover:text-ink'}"
+                        title="Does this model support tool calling?"
+                        onclick={() => void toggleModelTools(p, m)}
+                      >
+                        <Wrench size={10} /> {m.supportsTools ? "Tools on" : "Tools off"}
+                      </button>
+                      {#if p.defaultModel === m.modelId}
+                        <span class="chip-accent shrink-0"><Star size={10} /> Default</span>
+                      {:else}
+                        <button type="button" class="btn-ghost !h-7 !px-1.5 !text-[10.5px]" title="Use this model for new chats" onclick={() => void setDefaultModel(p, m.modelId)}>
+                          <Star size={10} /> Set default
+                        </button>
+                      {/if}
+                    </div>
+                    <div class="mt-1.5 flex flex-wrap items-center gap-1.5 pl-6">
+                      <button type="button" class="btn-secondary !h-7 !px-2 !text-[11px]" disabled={!!testing[kText]} onclick={() => void testModel(p, m, "text")}>
+                        {#if testing[kText]}<Loader2 size={11} class="animate-spin" /> Testing…{:else}<FlaskConical size={11} /> Test answer{/if}
+                      </button>
+                      <button type="button" class="btn-secondary !h-7 !px-2 !text-[11px]" disabled={!!testing[kTool]} onclick={() => void testModel(p, m, "tool")}>
+                        {#if testing[kTool]}<Loader2 size={11} class="animate-spin" /> Testing…{:else}<Wrench size={11} /> Test tool call{/if}
+                      </button>
+                    </div>
+                    {#if textRes || toolRes}
+                      <div class="mt-1.5 space-y-1 pl-6">
+                        {#if textRes}
+                          <div class="flex flex-wrap items-start gap-1.5 text-[11px] leading-relaxed">
+                            <span class="{textRes.ok ? 'chip-ok' : 'chip-bad'} shrink-0">{textRes.ok ? "Text OK" : "Text failed"}{#if textRes.latencyMs > 0} · {textRes.latencyMs} ms{/if}</span>
+                            <span class="min-w-0 flex-1 break-words text-ink2">{textRes.ok ? (textRes.reply || textRes.detail) : textRes.detail}</span>
+                          </div>
+                        {/if}
+                        {#if toolRes}
+                          <div class="flex flex-wrap items-start gap-1.5 text-[11px] leading-relaxed">
+                            <span class="{toolRes.ok ? 'chip-ok' : 'chip-bad'} shrink-0">{toolRes.ok ? "Tools OK" : "Tools failed"}{#if toolRes.latencyMs > 0} · {toolRes.latencyMs} ms{/if}</span>
+                            <span class="min-w-0 flex-1 break-words text-ink2">{toolRes.detail}{#if toolRes.ok && toolRes.reply} Reply: {toolRes.reply}{/if}</span>
+                          </div>
+                        {/if}
+                      </div>
+                    {/if}
+                  </div>
                 {/each}
               </div>
             {/if}
@@ -421,10 +550,34 @@
         <div>
           <h3 class="text-[13px] font-semibold text-ink">Tool registry</h3>
           <p class="mt-0.5 text-xs text-muted">
-            {ai.tools.length} tools from all modules, shared with MCP later. Max {ai.maxSteps} tool steps per message.
+            {ai.tools.length} tools from all modules, shared with MCP later. The step limit is a safety ceiling, not a target — raise it if a long task needs more steps.
           </p>
         </div>
         <span class="chip-neutral"><Plug size={11} /> shared registry</span>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface2/40 px-4 py-2.5">
+        <div class="min-w-0">
+          <div class="text-xs font-medium text-ink">Tool steps per message</div>
+          <p class="mt-0.5 text-[11px] text-muted">Current limit: {ai.maxSteps}. Default 64, allowed range 1–200.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <input
+            type="number"
+            min="1"
+            max="200"
+            step="1"
+            class="input !h-8 !w-20 !py-1 text-center text-xs"
+            aria-label="Maximum tool steps per message"
+            bind:value={stepsDraft}
+            onkeydown={(e) => {
+              if (e.key === "Enter") void saveMaxSteps();
+            }}
+          />
+          <button type="button" class="btn-secondary !h-8 !px-2.5 !text-xs" disabled={stepsBusy} onclick={() => void saveMaxSteps()}>
+            {stepsBusy ? "Saving…" : "Save limit"}
+          </button>
+        </div>
+        {#if stepsError}<p class="w-full text-[11px] text-bad">{stepsError}</p>{/if}
       </div>
       <div class="space-y-2 p-4">
         {#each moduleGroups as g (g.module)}

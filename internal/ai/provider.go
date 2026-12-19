@@ -46,10 +46,11 @@ type chatTool struct {
 }
 
 type chatRequest struct {
-	Model    string           `json:"model"`
-	Messages []requestMessage `json:"messages"`
-	Tools    []chatTool       `json:"tools,omitempty"`
-	Stream   bool             `json:"stream"`
+	Model      string           `json:"model"`
+	Messages   []requestMessage `json:"messages"`
+	Tools      []chatTool       `json:"tools,omitempty"`
+	ToolChoice any              `json:"tool_choice,omitempty"`
+	Stream     bool             `json:"stream"`
 }
 
 // ModelInfo is one model returned by GET /models.
@@ -300,6 +301,142 @@ func parseNonStream(body []byte, onDelta func(kind, text string)) (string, []too
 		out = append(out, tc)
 	}
 	return content, out, nil
+}
+
+// --- Live model tests ---
+
+const probeToolName = "persona_probe"
+
+func probeTool() chatTool {
+	return chatTool{
+		Type: "function",
+		Function: chatToolFunction{
+			Name:        probeToolName,
+			Description: `Connectivity probe. Always call this tool when asked to test tool calling, with ping set to "pong".`,
+			Parameters:  json.RawMessage(`{"type":"object","properties":{"ping":{"type":"string","description":"Set to pong"}},"required":["ping"],"additionalProperties":false}`),
+		},
+	}
+}
+
+// completeOnce sends one non-streaming chat completion and returns the reply
+// and any tool calls the model asked for.
+func completeOnce(ctx context.Context, base, apiKey string, req chatRequest) (string, []toolCall, error) {
+	req.Stream = false
+	payload, err := json.Marshal(req)
+	if err != nil {
+		return "", nil, err
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/chat/completions", bytes.NewReader(payload))
+	if err != nil {
+		return "", nil, err
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Accept", "application/json")
+	if apiKey != "" {
+		httpReq.Header.Set("Authorization", "Bearer "+apiKey)
+	}
+	resp, err := httpClient().Do(httpReq)
+	if err != nil {
+		if ctx.Err() != nil {
+			return "", nil, errors.New("the model did not answer in time")
+		}
+		return "", nil, fmt.Errorf("could not reach provider: %w", err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 8*1024*1024))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", nil, fmt.Errorf("provider returned HTTP %d: %s", resp.StatusCode, shortBody(body))
+	}
+	return parseNonStream(body, nil)
+}
+
+func findProbeCall(calls []toolCall) (toolCall, bool) {
+	for _, c := range calls {
+		if c.Function.Name == probeToolName {
+			return c, true
+		}
+	}
+	return toolCall{}, false
+}
+
+// TestModelHTTP checks one model live. mode "text" asks for a short reply;
+// mode "tool" asks the model to call a probe tool and verifies it does.
+func TestModelHTTP(ctx context.Context, baseURL, apiKey, model, mode string) (res ModelTestResult) {
+	res = ModelTestResult{Mode: mode, Model: model}
+	start := time.Now()
+	defer func() { res.LatencyMs = time.Since(start).Milliseconds() }()
+
+	base, err := normalizeBaseURL(baseURL)
+	if err != nil {
+		res.Detail = err.Error()
+		return res
+	}
+	if mode == "tool" {
+		req := chatRequest{
+			Model: model,
+			Messages: []requestMessage{
+				{Role: "system", Content: `You are a tool-calling connectivity test. You must answer by calling the persona_probe tool with ping set to "pong". Never answer with plain text.`},
+				{Role: "user", Content: "Call the persona_probe tool now."},
+			},
+			Tools: []chatTool{probeTool()},
+		}
+		content, calls, err := completeOnce(ctx, base, apiKey, req)
+		if err != nil {
+			res.Detail = err.Error()
+			return res
+		}
+		call, found := findProbeCall(calls)
+		forcedErr := ""
+		if !found {
+			// Some models only call tools when the choice is forced; retry once.
+			forced := req
+			forced.ToolChoice = map[string]any{"type": "function", "function": map[string]any{"name": probeToolName}}
+			c2, calls2, err2 := completeOnce(ctx, base, apiKey, forced)
+			if err2 != nil {
+				forcedErr = err2.Error()
+			} else if call, found = findProbeCall(calls2); found {
+				content = c2
+			}
+		}
+		res.Reply = strings.TrimSpace(content)
+		if found {
+			res.OK = true
+			res.ToolName = call.Function.Name
+			res.ToolArgs = strings.TrimSpace(call.Function.Arguments)
+			args := res.ToolArgs
+			if len(args) > 120 {
+				args = args[:120] + "…"
+			}
+			res.Detail = fmt.Sprintf("Model called %s with %s.", call.Function.Name, args)
+			return res
+		}
+		res.Detail = "The model answered without calling the test tool. It may not support tool calling."
+		if forcedErr != "" {
+			res.Detail += " Forcing a tool call failed: " + forcedErr
+		}
+		return res
+	}
+
+	req := chatRequest{
+		Model: model,
+		Messages: []requestMessage{
+			{Role: "system", Content: "You are a connection test. Answer in one short sentence."},
+			{Role: "user", Content: "Reply with: Persona connection OK"},
+		},
+	}
+	content, _, err := completeOnce(ctx, base, apiKey, req)
+	if err != nil {
+		res.Detail = err.Error()
+		return res
+	}
+	res.Reply = strings.TrimSpace(content)
+	if res.Reply != "" {
+		res.OK = true
+		res.Detail = "The model replied successfully."
+	} else {
+		res.Detail = "The provider returned an empty reply."
+	}
+	return res
 }
 
 func finalizeCalls(calls map[int]*partialCall, order []int) []toolCall {

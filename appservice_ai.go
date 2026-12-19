@@ -163,3 +163,12 @@ func (s *AIService) ListTools() []ai.ToolMeta {
 func (s *AIService) MaxSteps() int {
 	return s.rt.AI.MaxSteps()
 }
+
+func (s *AIService) SetMaxSteps(steps int) (int, error) {
+	return s.rt.AI.SetMaxSteps(steps)
+}
+
+// TestModel checks one model live with a text prompt or a tool-calling probe.
+func (s *AIService) TestModel(providerID int64, modelID string, mode string) (ai.ModelTestResult, error) {
+	return s.rt.AI.TestModel(providerID, modelID, mode)
+}

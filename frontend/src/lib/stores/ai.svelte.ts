@@ -28,7 +28,7 @@ class AiState {
   audit = $state<AuditEntry[]>([]);
   tools = $state<ToolMeta[]>([]);
   chatModels = $state<Model[]>([]);
-  maxSteps = $state(8);
+  maxSteps = $state(64);
   error = $state("");
   loading = $state(false);
   queuedPrompt = $state<string | null>(null);
@@ -55,7 +55,7 @@ class AiState {
     try {
       this.maxSteps = await AIService.MaxSteps();
     } catch {
-      this.maxSteps = 8;
+      this.maxSteps = 64;
     }
     if (this.activeId === null && this.sessions.length > 0) {
       await this.selectSession(this.sessions[0].id);
@@ -71,7 +71,13 @@ class AiState {
       }),
       onAiTool((e) => {
         if (e.sessionId !== this.activeId) return;
-        this.toolLog = [...this.toolLog.slice(-19), e];
+        const log = [...this.toolLog];
+        const last = log[log.length - 1];
+        // Tools run one after another: completion events update the running row
+        // instead of stacking a duplicate.
+        if (last && last.status === "running" && last.toolName === e.toolName) log[log.length - 1] = e;
+        else log.push(e);
+        this.toolLog = log.slice(-19);
       }),
       onAiApproval((e) => {
         this.approvals = [...this.approvals.filter((a) => a.callId !== e.callId), e];
@@ -81,6 +87,7 @@ class AiState {
         this.running = false;
         this.streaming = "";
         this.reasoning = "";
+        this.toolLog = [];
         this.approvals = this.approvals.filter((a) => a.sessionId !== e.sessionId);
         if (e.error) {
           this.error = e.error;
@@ -160,6 +167,35 @@ class AiState {
     }
   }
 
+  async setProvider(providerId: number) {
+    const sess = this.activeSession;
+    if (!sess || sess.providerId === providerId) return;
+    const prov = this.providers.find((p) => p.id === providerId);
+    if (!prov) return;
+    let models: Model[] = [];
+    try {
+      models = (await AIService.ListModels(providerId)) ?? [];
+    } catch {
+      models = [];
+    }
+    const enabled = models.filter((m) => m.enabled);
+    const model = prov.defaultModel || enabled[0]?.modelId || models[0]?.modelId || "";
+    try {
+      const updated = await AIService.UpdateSession({
+        id: sess.id,
+        title: sess.title,
+        providerId,
+        model,
+        autoApprove: sess.autoApprove,
+      });
+      this.sessions = this.sessions.map((s) => (s.id === updated.id ? updated : s));
+      this.chatModels = models;
+      this.error = "";
+    } catch (e) {
+      toasts.error(errorMessage(e));
+    }
+  }
+
   async setModel(model: string) {
     const sess = this.activeSession;
     if (!sess || !model || model === sess.model) return;
@@ -191,7 +227,7 @@ class AiState {
   async newChat(): Promise<Session | null> {
     const prov = this.enabledProviders[0];
     if (!prov) {
-      this.error = "No AI provider is set up yet. Add one in AI → Providers.";
+      this.error = "No AI provider is set up yet. Add one in AI â†’ Providers.";
       return null;
     }
     try {
@@ -299,6 +335,21 @@ class AiState {
       this.running = false;
       this.error = errorMessage(e);
       toasts.error(this.error);
+    }
+  }
+
+  async continueLast(screenContext: string) {
+    await this.send("Continue from where you stopped and finish the remaining steps.", screenContext);
+  }
+
+  async setMaxSteps(steps: number): Promise<boolean> {
+    try {
+      this.maxSteps = await AIService.SetMaxSteps(steps);
+      toasts.success(`Tool step limit set to ${this.maxSteps}`);
+      return true;
+    } catch (e) {
+      toasts.error(errorMessage(e));
+      return false;
     }
   }
 

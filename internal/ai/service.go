@@ -365,18 +365,56 @@ func (s *Service) TestConnection(providerID int64) (string, error) {
 
 // --- Settings helpers ---
 
+// DefaultMaxSteps is the safety ceiling for tool steps in one assistant
+// message. It only stops runaway loops; real chats rarely come close.
+const DefaultMaxSteps = 64
+
 // MaxSteps returns the maximum tool steps per user message.
 func (s *Service) maxSteps() int {
 	if raw, ok, _ := s.db.GetSetting("ai_max_steps"); ok {
-		if n, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil && n >= 1 && n <= 32 {
+		if n, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil && n >= 1 && n <= 200 {
 			return n
 		}
 	}
-	return 8
+	return DefaultMaxSteps
 }
 
 // MaxSteps exposes the setting to the UI.
 func (s *Service) MaxSteps() int { return s.maxSteps() }
+
+// SetMaxSteps stores the tool-step ceiling for one assistant message.
+func (s *Service) SetMaxSteps(steps int) (int, error) {
+	if steps < 1 || steps > 200 {
+		return 0, errors.New("tool step limit must be between 1 and 200")
+	}
+	if err := s.db.SetSetting("ai_max_steps", strconv.Itoa(steps)); err != nil {
+		return 0, err
+	}
+	s.emitEvent("ai:settings", map[string]any{"maxSteps": steps})
+	return steps, nil
+}
+
+// TestModel runs a live text or tool-calling check against one model.
+func (s *Service) TestModel(providerID int64, modelID, mode string) (ModelTestResult, error) {
+	p, err := s.GetProvider(providerID)
+	if err != nil {
+		return ModelTestResult{}, err
+	}
+	modelID = strings.TrimSpace(modelID)
+	if modelID == "" {
+		modelID = strings.TrimSpace(p.DefaultModel)
+	}
+	if modelID == "" {
+		return ModelTestResult{}, errors.New("pick a model to test first")
+	}
+	mode = strings.ToLower(strings.TrimSpace(mode))
+	if mode != "tool" {
+		mode = "text"
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	return TestModelHTTP(ctx, p.BaseURL, s.providerKey(p), modelID, mode), nil
+}
 
 // --- Chat sessions ---
 
@@ -486,7 +524,14 @@ func (s *Service) UpdateSession(in SessionInput) (Session, error) {
 	}
 	model := strings.TrimSpace(in.Model)
 	if model == "" {
-		model = cur.Model
+		if providerID != cur.ProviderID {
+			if p, err := s.GetProvider(providerID); err == nil {
+				model = strings.TrimSpace(p.DefaultModel)
+			}
+		}
+		if model == "" {
+			model = cur.Model
+		}
 	}
 	if _, err := s.db.DB().Exec(
 		`UPDATE ai_chat_sessions SET title = ?, provider_id = ?, model = ?, auto_approve = ?, updated_at = ? WHERE id = ?`,

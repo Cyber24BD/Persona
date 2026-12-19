@@ -1,9 +1,27 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { Bot, Check, Loader2, RotateCcw, Send, ShieldAlert, Square, User, Wrench, X } from "lucide-svelte";
+  import {
+    Bot,
+    Brain,
+    Check,
+    ChevronDown,
+    ChevronRight,
+    CircleAlert,
+    Copy,
+    Loader2,
+    Play,
+    RotateCcw,
+    Send,
+    ShieldAlert,
+    Square,
+    User,
+    Wrench,
+  } from "lucide-svelte";
+  import AiApprovalCard from "./AiApprovalCard.svelte";
+  import MarkdownView from "./MarkdownView.svelte";
   import { app } from "../stores/app.svelte";
   import { ai } from "../stores/ai.svelte";
-  import type { AiApprovalEvent } from "../api/events";
+  import { clip, prettyJSON, resultSummary, toolResult, toolTitle } from "../aiFormat";
 
   let {
     compact = false,
@@ -13,9 +31,21 @@
     onopenproviders?: () => void;
   } = $props();
 
+  type ActivityStatus = "running" | "ok" | "error" | "rejected";
+  interface ActivityItem {
+    key: string;
+    toolName: string;
+    status: ActivityStatus;
+    args: string;
+    result: string;
+    message: string;
+  }
+
   let draft = $state("");
   let scrollEl = $state<HTMLDivElement>();
   let inputEl = $state<HTMLTextAreaElement>();
+  let toolPanelOpen = $state(false);
+  let copiedId = $state<number | null>(null);
 
   function screenContext(): string {
     const parts = [`The user is on the "${app.screen}" screen.`];
@@ -38,6 +68,24 @@
     await sendText(text);
   }
 
+  function normalizeStatus(status: string): ActivityStatus {
+    if (status === "running" || status === "ok" || status === "error" || status === "rejected") return status;
+    if (status === "done" || status === "approved") return "ok";
+    return "error";
+  }
+
+  async function copyAnswer(m: { id: number; content: string }) {
+    try {
+      await navigator.clipboard.writeText(m.content);
+      copiedId = m.id;
+      setTimeout(() => {
+        if (copiedId === m.id) copiedId = null;
+      }, 1600);
+    } catch {
+      // Clipboard can be blocked on some shells; nothing to recover here.
+    }
+  }
+
   // Quick actions put a prompt in the queue. Complete prompts send at once;
   // prompts that end with a space fill the composer and focus it.
   $effect(() => {
@@ -57,72 +105,136 @@
   $effect(() => {
     void ai.messages.length;
     void ai.streaming;
+    void ai.reasoning;
     void ai.approvals.length;
     void ai.running;
     if (scrollEl) scrollEl.scrollTop = scrollEl.scrollHeight;
   });
 
-  // Show stored messages plus the optimistic user message, but skip hidden
-  // assistant tool-call rows and rejected/empty entries.
+  // Grow the composer with its text, up to a comfortable ceiling.
+  $effect(() => {
+    const el = inputEl;
+    void draft;
+    if (!el) return;
+    el.style.height = "auto";
+    const next = Math.min(el.scrollHeight, 168);
+    el.style.height = `${Math.max(next, 42)}px`;
+  });
+
+  // Show stored conversational messages only. Tool rows live in the activity
+  // strip above the conversation, not in the chat itself.
   const visible = $derived(
     ai.messages.filter((m) => {
-      if (m.role === "tool") return true;
+      if (m.role === "tool") return false;
       if (m.role === "assistant") return m.content.trim().length > 0;
       return true;
     }),
   );
 
-  function toolOk(resultJson: string): boolean {
-    return resultJson.includes('"ok":true');
-  }
-
-  function pretty(value: unknown): string {
-    if (value === null || value === undefined) return "";
-    if (typeof value === "string") {
-      try {
-        return JSON.stringify(JSON.parse(value), null, 2);
-      } catch {
-        return value;
-      }
+  const lastUserIndex = $derived.by(() => {
+    for (let i = ai.messages.length - 1; i >= 0; i--) {
+      if (ai.messages[i].role === "user") return i;
     }
-    try {
-      return JSON.stringify(value, null, 2);
-    } catch {
-      return String(value);
+    return -1;
+  });
+
+  const storedTurnTools = $derived(ai.messages.slice(lastUserIndex + 1).filter((m) => m.role === "tool"));
+
+  const activity = $derived.by<ActivityItem[]>(() => {
+    if (ai.running && ai.toolLog.length > 0) {
+      return ai.toolLog.map((e, i) => ({
+        key: `live-${i}-${e.toolName}-${e.status}`,
+        toolName: e.toolName || "tool",
+        status: normalizeStatus(e.status),
+        args: "",
+        result: "",
+        message: e.message || "",
+      }));
     }
-  }
+    return storedTurnTools.map((m) => {
+      const rawResult = m.toolResultJson || m.content;
+      const info = toolResult(rawResult);
+      let status: ActivityStatus = "ok";
+      if (m.approvalStatus === "rejected") status = "rejected";
+      else if (!info.ok) status = "error";
+      return {
+        key: `m-${m.id}`,
+        toolName: m.toolName || "tool",
+        status,
+        args: prettyJSON(m.toolArgsJson),
+        result: rawResult ? prettyJSON(rawResult) : "",
+        message: info.ok ? resultSummary(rawResult) : info.error || "Failed",
+      };
+    });
+  });
 
-  function shortArgs(a: AiApprovalEvent): string {
-    const raw = pretty(a.args).replace(/\s+/g, " ").trim();
-    return raw.length > 220 ? raw.slice(0, 220) + "…" : raw;
-  }
+  const activityCounts = $derived.by(() => {
+    const counts = { running: 0, ok: 0, error: 0, rejected: 0 };
+    for (const item of activity) counts[item.status]++;
+    return counts;
+  });
 
+  const activitySummary = $derived(
+    [
+      activityCounts.running ? `${activityCounts.running} running` : "",
+      activityCounts.ok ? `${activityCounts.ok} done` : "",
+      activityCounts.error ? `${activityCounts.error} failed` : "",
+      activityCounts.rejected ? `${activityCounts.rejected} rejected` : "",
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  );
+
+  const activityTitle = $derived(
+    activity.length === 0
+      ? ""
+      : activity.length === 1
+        ? toolTitle(activity[0].toolName)
+        : `${activity.length} tool calls`,
+  );
+
+  const enabledChatModels = $derived(ai.chatModels.filter((m) => m.enabled));
   const hasProvider = $derived(ai.enabledProviders.length > 0);
 </script>
 
 <div class="flex min-h-0 flex-col {compact ? '' : 'flex-1'}">
-  <!-- Chat state bar -->
+  <!-- Chat state bar: provider, model, auto-approve -->
   {#if ai.activeSession}
     <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2 text-[11px] text-muted">
+      <div class="flex min-w-0 flex-wrap items-center gap-1.5 text-[11px] text-muted">
         <select
-          class="rounded-md border border-line bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink2 outline-none focus:border-ink/60"
+          class="max-w-[150px] rounded-md border border-line bg-surface px-1.5 py-1 text-[11px] font-medium text-ink2 outline-none transition focus:border-ink/60"
+          aria-label="Provider for this chat"
+          value={ai.activeSession.providerId}
+          disabled={ai.running}
+          onchange={(e) => void ai.setProvider(Number((e.currentTarget as HTMLSelectElement).value))}
+        >
+          {#if !ai.enabledProviders.some((p) => p.id === ai.activeSession?.providerId)}
+            <option value={ai.activeSession.providerId}>{ai.providerName(ai.activeSession.providerId)}</option>
+          {/if}
+          {#each ai.enabledProviders as p (p.id)}
+            <option value={p.id}>{p.name || `Provider #${p.id}`}</option>
+          {/each}
+        </select>
+        <select
+          class="max-w-[190px] rounded-md border border-line bg-surface px-1.5 py-1 font-mono text-[11px] text-ink2 outline-none transition focus:border-ink/60"
           aria-label="Model for this chat"
           value={ai.activeSession.model}
+          disabled={ai.running}
           onchange={(e) => void ai.setModel((e.currentTarget as HTMLSelectElement).value)}
         >
-          {#if ai.activeSession.model && !ai.chatModels.some((m) => m.modelId === ai.activeSession?.model)}
+          {#if ai.activeSession.model && !enabledChatModels.some((m) => m.modelId === ai.activeSession?.model)}
             <option value={ai.activeSession.model}>{ai.activeSession.model}</option>
           {/if}
-          {#each ai.chatModels.filter((m) => m.enabled) as m (m.modelId)}
+          {#each enabledChatModels as m (m.modelId)}
             <option value={m.modelId}>{m.modelId}</option>
           {/each}
+          {#if enabledChatModels.length === 0 && !ai.activeSession.model}
+            <option value="">No model selected</option>
+          {/if}
         </select>
         {#if ai.running}
           <span class="inline-flex items-center gap-1 text-accent"><Loader2 size={11} class="animate-spin" /> Working…</span>
-        {/if}
-        {#if ai.toolLog.length > 0}
-          <span class="inline-flex items-center gap-1"><Wrench size={11} /> {ai.toolLog[ai.toolLog.length - 1]?.toolName}</span>
         {/if}
       </div>
       <label class="flex min-h-8 cursor-pointer items-center gap-1.5 text-[11px] text-muted" title="Writes and updates run without asking. Delete actions always ask.">
@@ -138,12 +250,88 @@
     </div>
   {/if}
 
+  <!-- Tool activity strip: tool calls live up here, collapsed by default -->
+  {#if activity.length > 0}
+    <div class="mb-2 overflow-hidden rounded-[10px] border border-line bg-surface2/60">
+      <button
+        type="button"
+        class="flex w-full items-center gap-2 px-3 py-2 text-left transition hover:bg-surface2"
+        aria-expanded={toolPanelOpen}
+        onclick={() => (toolPanelOpen = !toolPanelOpen)}
+      >
+        {#if activityCounts.running > 0}
+          <Loader2 size={13} class="shrink-0 animate-spin text-accent" />
+        {:else if activityCounts.error > 0 || activityCounts.rejected > 0}
+          <CircleAlert size={13} class="shrink-0 text-warn" />
+        {:else}
+          <Wrench size={13} class="shrink-0 text-muted" />
+        {/if}
+        <span class="shrink-0 text-[12px] font-medium text-ink2">{activityTitle}</span>
+        <span class="min-w-0 flex-1 truncate text-[11px] text-muted">{activitySummary}</span>
+        <span class="shrink-0 text-[11px] text-muted">{toolPanelOpen ? "Hide" : "Details"}</span>
+        {#if toolPanelOpen}
+          <ChevronDown size={13} class="shrink-0 text-muted" />
+        {:else}
+          <ChevronRight size={13} class="shrink-0 text-muted" />
+        {/if}
+      </button>
+      {#if toolPanelOpen}
+        <div class="max-h-52 divide-y divide-line overflow-y-auto border-t border-line bg-surface">
+          {#each activity as item (item.key)}
+            <details class="group/item">
+              <summary class="flex cursor-pointer list-none items-center gap-2 px-3 py-1.5 transition hover:bg-surface2/60">
+                {#if item.status === "running"}
+                  <Loader2 size={12} class="shrink-0 animate-spin text-accent" />
+                {:else if item.status === "ok"}
+                  <Check size={12} class="shrink-0 text-ok" />
+                {:else if item.status === "rejected"}
+                  <CircleAlert size={12} class="shrink-0 text-muted" />
+                {:else}
+                  <CircleAlert size={12} class="shrink-0 text-bad" />
+                {/if}
+                <span class="shrink-0 text-[11.5px] font-medium text-ink">{toolTitle(item.toolName)}</span>
+                <span class="shrink-0 font-mono text-[10px] text-muted">{item.toolName}</span>
+                <span class="min-w-0 flex-1 truncate text-[11px] text-muted">{item.message}</span>
+                {#if item.status === "ok"}
+                  <span class="chip-ok shrink-0 !px-1 !py-0 !text-[10px]">done</span>
+                {:else if item.status === "running"}
+                  <span class="chip-accent shrink-0 !px-1 !py-0 !text-[10px]">running</span>
+                {:else if item.status === "rejected"}
+                  <span class="chip-neutral shrink-0 !px-1 !py-0 !text-[10px]">rejected</span>
+                {:else}
+                  <span class="chip-bad shrink-0 !px-1 !py-0 !text-[10px]">failed</span>
+                {/if}
+                <ChevronDown size={11} class="shrink-0 text-muted transition group-open/item:rotate-180" />
+              </summary>
+              <div class="space-y-2 px-3 pb-2.5 pl-8">
+                {#if item.args}
+                  <div>
+                    <div class="mb-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Arguments</div>
+                    <pre class="max-h-36 overflow-auto rounded-md border border-line bg-surface2/70 px-2 py-1.5 font-mono text-[10.5px] leading-relaxed text-ink2">{item.args}</pre>
+                  </div>
+                {/if}
+                {#if item.result}
+                  <div>
+                    <div class="mb-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Result</div>
+                    <pre class="max-h-40 overflow-auto rounded-md border border-line bg-surface2/70 px-2 py-1.5 font-mono text-[10.5px] leading-relaxed text-ink2">{item.result}</pre>
+                  </div>
+                {:else if item.message}
+                  <p class="text-[11px] text-muted">{clip(item.message, 240)}</p>
+                {/if}
+              </div>
+            </details>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {/if}
+
   <!-- Messages -->
   <div
     bind:this={scrollEl}
     class="{compact
       ? 'max-h-[46vh] min-h-[140px]'
-      : 'min-h-[300px] flex-1'} space-y-3 overflow-y-auto rounded-lg border border-line bg-bg/40 p-3.5"
+      : 'min-h-[300px] flex-1'} space-y-3.5 overflow-y-auto rounded-lg border border-line bg-bg/40 p-3.5"
   >
     {#if visible.length === 0 && !ai.running}
       <div class="flex h-full min-h-[140px] flex-col items-center justify-center gap-2 px-4 text-center">
@@ -161,31 +349,37 @@
     {#each visible as m (m.id)}
       {#if m.role === "user"}
         <div class="flex justify-end gap-2">
-          <div class="max-w-[88%] whitespace-pre-wrap rounded-xl rounded-tr-sm border border-accent/25 bg-accentsoft px-3.5 py-2.5 text-[13px] leading-relaxed text-ink">{m.content}</div>
+          <div class="max-w-[85%] whitespace-pre-wrap break-words rounded-xl rounded-tr-sm border border-accent/25 bg-accentsoft px-3.5 py-2.5 text-[13px] leading-relaxed text-ink">{m.content}</div>
           <div class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface2 text-muted"><User size={13} /></div>
         </div>
       {:else if m.role === "assistant"}
         <div class="flex gap-2">
           <div class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accentsoft text-accent"><Bot size={13} /></div>
-          <div class="min-w-0 flex-1 whitespace-pre-wrap text-[13px] leading-relaxed text-ink">
-            {m.content}
-            {#if m.status === "stopped"}<span class="ml-1 text-[11px] text-muted">(stopped)</span>{/if}
+          <div class="min-w-0 flex-1">
+            <MarkdownView content={m.content} className="ai-markdown" />
+            <div class="mt-1 flex flex-wrap items-center gap-2">
+              {#if m.status === "stopped"}
+                <span class="text-[10.5px] text-muted">Stopped</span>
+              {/if}
+              <button
+                type="button"
+                class="inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[10.5px] font-medium text-muted transition hover:bg-surface2 hover:text-ink"
+                title="Copy answer"
+                onclick={() => void copyAnswer(m)}
+              >
+                {#if copiedId === m.id}
+                  <Check size={11} class="text-ok" /> Copied
+                {:else}
+                  <Copy size={11} /> Copy
+                {/if}
+              </button>
+            </div>
+            {#if m.status === "limit" && !ai.running}
+              <button type="button" class="btn-secondary mt-1.5 !h-8 !px-2.5 !text-xs" onclick={() => void ai.continueLast(screenContext())}>
+                <Play size={12} /> Continue
+              </button>
+            {/if}
           </div>
-        </div>
-      {:else if m.role === "tool"}
-        <div class="flex flex-wrap items-center gap-1.5 pl-8 text-[11px] text-muted">
-          <Wrench size={11} />
-          <span class="font-mono">{m.toolName || "tool"}</span>
-          {#if m.approvalStatus === "rejected"}
-            <span class="chip-bad">rejected</span>
-          {:else if m.approvalStatus === "approved"}
-            <span class="chip-ok">approved</span>
-          {/if}
-          {#if toolOk(m.toolResultJson || m.content)}
-            <span class="chip-ok">done</span>
-          {:else}
-            <span class="chip-bad">failed</span>
-          {/if}
         </div>
       {/if}
     {/each}
@@ -193,9 +387,18 @@
     {#if ai.running}
       <div class="flex gap-2">
         <div class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accentsoft text-accent"><Bot size={13} /></div>
-        <div class="min-w-0 flex-1 whitespace-pre-wrap text-[13px] leading-relaxed text-ink">
+        <div class="min-w-0 flex-1">
+          {#if ai.reasoning}
+            <details class="mb-2 rounded-lg border border-line bg-surface2/50 px-2.5 py-1.5">
+              <summary class="flex cursor-pointer list-none items-center gap-1.5 text-[11.5px] font-medium text-muted">
+                <Brain size={12} /> Thinking
+              </summary>
+              <div class="mt-1.5 whitespace-pre-wrap break-words text-[11.5px] leading-relaxed text-muted">{ai.reasoning}</div>
+            </details>
+          {/if}
           {#if ai.streaming}
-            {ai.streaming}
+            <MarkdownView content={ai.streaming} className="ai-markdown" />
+            <span class="ai-cursor" aria-hidden="true"></span>
           {:else}
             <span class="inline-flex items-center gap-1.5 text-xs text-muted"><Loader2 size={12} class="animate-spin" /> Thinking…</span>
           {/if}
@@ -204,39 +407,17 @@
     {/if}
   </div>
 
-  <!-- Approval cards -->
-  {#each ai.activeApprovals as a (a.callId)}
-    <div class="mt-2 rounded-lg border {a.kind === 'delete' ? 'border-bad/35 bg-badsoft/50' : 'border-warn/35 bg-warnsoft/50'} p-3">
-      <div class="flex items-start gap-2">
-        <ShieldAlert size={15} class={a.kind === "delete" ? "mt-0.5 shrink-0 text-bad" : "mt-0.5 shrink-0 text-warn"} />
-        <div class="min-w-0 flex-1">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[13px] font-semibold text-ink">
-              {a.kind === "delete" ? "Approve delete?" : a.kind === "write" ? "Approve change?" : "Run tool?"}
-            </span>
-            <span class="chip-neutral font-mono">{a.toolName}</span>
-            <span class={a.kind === "delete" ? "chip-bad" : "chip-warn"}>{a.kind}</span>
-            <span class="text-[11px] text-muted">{a.module}</span>
-          </div>
-          <p class="mt-1 text-xs leading-relaxed text-ink2">{a.summary}</p>
-          {#if a.kind === "delete"}
-            <p class="mt-1 text-[11px] font-medium text-bad">Delete actions always ask for approval, even with auto-approve on.</p>
-          {/if}
-          {#if shortArgs(a)}
-            <pre class="mt-1.5 max-h-24 overflow-auto rounded border border-line bg-surface px-2 py-1.5 font-mono text-[11px] text-ink2">{shortArgs(a)}</pre>
-          {/if}
-          <div class="mt-2 flex items-center gap-2">
-            <button class={a.kind === "delete" ? "btn !h-8 border border-bad/30 bg-surface !px-3 !text-xs !text-bad hover:border-bad/60" : "btn-accent !h-8 !px-3 !text-xs"} onclick={() => void ai.approve(a.callId, true)}>
-              <Check size={13} /> {a.kind === "delete" ? "Delete" : "Approve"}
-            </button>
-            <button class="btn-secondary !h-8 !px-3 !text-xs" onclick={() => void ai.approve(a.callId, false)}>
-              <X size={13} /> Reject
-            </button>
-          </div>
-        </div>
+  <!-- Approval cards: structured, human-readable review -->
+  {#if ai.activeApprovals.length > 0}
+    <div class="mt-2 space-y-2">
+      <div class="flex items-center gap-1.5 px-0.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-warn">
+        <ShieldAlert size={12} /> Waiting for your approval ({ai.activeApprovals.length})
       </div>
+      {#each ai.activeApprovals as a (a.callId)}
+        <AiApprovalCard approval={a} onapprove={(callId, ok) => void ai.approve(callId, ok)} />
+      {/each}
     </div>
-  {/each}
+  {/if}
 
   {#if ai.error}
     <div class="mt-2 rounded-lg border border-bad/25 bg-badsoft px-3 py-2 text-xs text-bad">{ai.error}</div>
@@ -257,7 +438,7 @@
   <form class="mt-2.5 flex items-end gap-2" onsubmit={sendDraft}>
     <textarea
       bind:this={inputEl}
-      class="input min-h-[42px] max-h-32 flex-1 resize-none py-2.5"
+      class="input max-h-[168px] min-h-[42px] flex-1 resize-none py-2.5"
       rows="1"
       aria-label="Message Persona"
       bind:value={draft}
@@ -275,11 +456,11 @@
         <Square size={14} /> Stop
       </button>
     {:else}
-      <button type="submit" class="btn-accent !h-[42px] !px-3.5" disabled={!draft.trim() || !hasProvider} title="Send">
+      <button type="submit" class="btn-accent !h-[42px] !px-3.5" disabled={!draft.trim() || !hasProvider} title="Send" aria-label="Send message">
         <Send size={15} />
       </button>
       {#if ai.messages.some((m) => m.role === "user")}
-        <button type="button" class="btn-secondary !h-[42px] !px-3" onclick={() => void ai.regenerate()} title="Regenerate the last answer">
+        <button type="button" class="btn-secondary !h-[42px] !px-3" onclick={() => void ai.regenerate()} title="Regenerate the last answer" aria-label="Regenerate the last answer">
           <RotateCcw size={14} />
         </button>
       {/if}

@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
   import Modal from "./Modal.svelte";
   import * as AIService from "../../../bindings/persona/aiservice";
-  import type { Provider, ProviderInput } from "../../../bindings/persona/internal/ai/models";
+  import type { Model, Provider, ProviderInput } from "../../../bindings/persona/internal/ai/models";
   import { errorMessage } from "../format";
   import { toasts } from "../toast.svelte";
 
@@ -28,6 +28,16 @@
   let clearKey = $state(false);
   let busy = $state(false);
   let error = $state("");
+  let knownModels = $state<Model[]>([]);
+
+  onMount(async () => {
+    if (!initial?.id) return;
+    try {
+      knownModels = (await AIService.ListModels(initial.id)) ?? [];
+    } catch {
+      knownModels = [];
+    }
+  });
 
   async function save(e?: Event) {
     e?.preventDefault();
@@ -107,8 +117,19 @@
     {/if}
     <div>
       <label class="label" for="prov-model">Default model</label>
-      <input id="prov-model" class="input font-mono text-[12px]" bind:value={defaultModel} placeholder="auto" autocomplete="off" />
-      <p class="mt-1 text-[11px] text-muted">New chats start with this model. You can fetch the model list after saving.</p>
+      <input id="prov-model" class="input font-mono text-[12px]" bind:value={defaultModel} placeholder="auto" autocomplete="off" list="prov-model-options" />
+      <datalist id="prov-model-options">
+        {#each knownModels as m (m.modelId)}
+          <option value={m.modelId}></option>
+        {/each}
+      </datalist>
+      <p class="mt-1 text-[11px] text-muted">
+        {#if knownModels.length > 0}
+          Pick from the {knownModels.length} cached models, or type any model id.
+        {:else}
+          Type a model id (for example <span class="font-mono">auto</span>), or save and fetch the model list from the provider card.
+        {/if}
+      </p>
     </div>
     <label class="flex min-h-8 cursor-pointer items-center gap-2 text-[13px] text-ink2">
       <input type="checkbox" aria-label="Enabled" bind:checked={enabled} />
