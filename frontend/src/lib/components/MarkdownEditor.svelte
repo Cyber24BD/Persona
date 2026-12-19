@@ -184,23 +184,23 @@
 
 <div class="flex min-h-0 flex-1 flex-col">
   <div class="flex flex-wrap items-center gap-0.5 border-b border-line bg-surface px-3 py-1.5" role="toolbar" aria-label="Markdown formatting">
-    <button type="button" class="btn-ghost !h-7 !px-1.5 !text-[11px] font-semibold" title="Heading 1" aria-label="Heading 1" disabled={preview} onclick={() => prefixHeading(1)}>H1</button>
-    <button type="button" class="btn-ghost !h-7 !px-1.5 !text-[11px] font-semibold" title="Heading 2" aria-label="Heading 2" disabled={preview} onclick={() => prefixHeading(2)}>H2</button>
-    <button type="button" class="btn-ghost !h-7 !px-1.5 !text-[11px] font-semibold" title="Heading 3" aria-label="Heading 3" disabled={preview} onclick={() => prefixHeading(3)}>H3</button>
+    <button type="button" class="btn-ghost !h-8 !min-w-8 !px-1.5 !text-[11px] font-semibold" title="Heading 1" aria-label="Heading 1" disabled={preview} onclick={() => prefixHeading(1)}>H1</button>
+    <button type="button" class="btn-ghost !h-8 !min-w-8 !px-1.5 !text-[11px] font-semibold" title="Heading 2" aria-label="Heading 2" disabled={preview} onclick={() => prefixHeading(2)}>H2</button>
+    <button type="button" class="btn-ghost !h-8 !min-w-8 !px-1.5 !text-[11px] font-semibold" title="Heading 3" aria-label="Heading 3" disabled={preview} onclick={() => prefixHeading(3)}>H3</button>
     <span class="mx-1 h-4 w-px bg-line"></span>
-    <button type="button" class="btn-ghost !h-7 !w-7 !px-0" title="Bold (Ctrl+B)" aria-label="Bold" disabled={preview} onclick={() => wrap("**", "**", "bold text")}><Bold size={14} /></button>
-    <button type="button" class="btn-ghost !h-7 !w-7 !px-0" title="Italic (Ctrl+I)" aria-label="Italic" disabled={preview} onclick={() => wrap("*", "*", "italic text")}><Italic size={14} /></button>
-    <button type="button" class="btn-ghost !h-7 !w-7 !px-0" title="Inline code (Ctrl+E)" aria-label="Inline code" disabled={preview} onclick={() => wrap("`", "`", "code")}><Code size={14} /></button>
-    <button type="button" class="btn-ghost !h-7 !w-7 !px-0" title="Link" aria-label="Insert link" disabled={preview} onclick={makeLink}><Link size={14} /></button>
+    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Bold (Ctrl+B)" aria-label="Bold" disabled={preview} onclick={() => wrap("**", "**", "bold text")}><Bold size={14} /></button>
+    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Italic (Ctrl+I)" aria-label="Italic" disabled={preview} onclick={() => wrap("*", "*", "italic text")}><Italic size={14} /></button>
+    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Inline code (Ctrl+E)" aria-label="Inline code" disabled={preview} onclick={() => wrap("`", "`", "code")}><Code size={14} /></button>
+    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Link" aria-label="Insert link" disabled={preview} onclick={makeLink}><Link size={14} /></button>
     <span class="mx-1 h-4 w-px bg-line"></span>
-    <button type="button" class="btn-ghost !h-7 !w-7 !px-0" title="Bullet list" aria-label="Bullet list" disabled={preview} onclick={() => prefixLines("- ")}><List size={14} /></button>
-    <button type="button" class="btn-ghost !h-7 !w-7 !px-0" title="Numbered list" aria-label="Numbered list" disabled={preview} onclick={() => prefixLines("", true)}><ListOrdered size={14} /></button>
-    <button type="button" class="btn-ghost !h-7 !w-7 !px-0" title="Checkbox" aria-label="Checkbox" disabled={preview} onclick={() => prefixLines("- [ ] ")}><SquareCheck size={14} /></button>
-    <button type="button" class="btn-ghost !h-7 !w-7 !px-0" title="Quote" aria-label="Quote" disabled={preview} onclick={() => prefixLines("> ")}><Quote size={14} /></button>
-    <button type="button" class="btn-ghost !h-7 !w-7 !px-0" title="Code block" aria-label="Code block" disabled={preview} onclick={codeBlock}><SquareCode size={14} /></button>
+    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Bullet list" aria-label="Bullet list" disabled={preview} onclick={() => prefixLines("- ")}><List size={14} /></button>
+    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Numbered list" aria-label="Numbered list" disabled={preview} onclick={() => prefixLines("", true)}><ListOrdered size={14} /></button>
+    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Checkbox" aria-label="Checkbox" disabled={preview} onclick={() => prefixLines("- [ ] ")}><SquareCheck size={14} /></button>
+    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Quote" aria-label="Quote" disabled={preview} onclick={() => prefixLines("> ")}><Quote size={14} /></button>
+    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Code block" aria-label="Code block" disabled={preview} onclick={codeBlock}><SquareCode size={14} /></button>
     <span class="mx-1 h-4 w-px bg-line"></span>
-    <button type="button" class="btn-ghost !h-7 !px-1.5" title="Link to a project, task or note" aria-label="Link to a record" onclick={() => onlink?.()}><Link2 size={14} /><span class="hidden sm:inline">Link</span></button>
-    <button type="button" class="btn-ghost !h-7 !px-1.5" title="Attach a file (up to 25 MB)" aria-label="Attach file" disabled={attaching} onclick={() => fileEl?.click()}>
+    <button type="button" class="btn-ghost !h-8 !min-w-8 !px-1.5" title="Link to a project, task or note" aria-label="Link to a record" onclick={() => onlink?.()}><Link2 size={14} /><span class="hidden sm:inline">Link</span></button>
+    <button type="button" class="btn-ghost !h-8 !min-w-8 !px-1.5" title="Attach a file (up to 25 MB)" aria-label="Attach file" disabled={attaching} onclick={() => fileEl?.click()}>
       {#if attaching}<LoaderCircle size={14} class="animate-spin" />{:else}<Paperclip size={14} />{/if}
       <span class="hidden sm:inline">{attaching ? "Adding…" : "Attach"}</span>
     </button>
@@ -208,7 +208,7 @@
 
     <button
       type="button"
-      class="btn-ghost !ml-auto !h-7 !px-2 {preview ? '!bg-accentsoft !text-accent' : ''}"
+      class="btn-ghost !ml-auto !h-8 !px-2 {preview ? '!bg-accentsoft !text-accent' : ''}"
       title={preview ? "Back to writing" : "Preview Markdown"}
       aria-label={preview ? "Back to writing" : "Preview Markdown"}
       aria-pressed={preview}

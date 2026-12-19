@@ -63,7 +63,7 @@
             </div>
           </div>
           <button
-            class="btn-secondary !h-7 !px-2.5 !text-[11px]"
+            class="btn-secondary !h-8 !px-3 !text-[11px]"
             onclick={() => void cloudSync.fetchAttachment(att.id)}
             disabled={!configured || busy}
           >

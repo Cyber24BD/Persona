@@ -180,6 +180,7 @@ Persona reloads after the restore.`;
         id="backup-folder"
         class="input font-mono !text-[11.5px]"
         type="text"
+        aria-label="Backup folder path"
         placeholder="No backup folder chosen"
         bind:value={backup.schedule.folder}
         spellcheck="false"
@@ -232,7 +233,7 @@ Persona reloads after the restore.`;
             {#if backup.schedule.schedule === "weekly"}
               <div>
                 <label class="label" for="backup-weekday">Day</label>
-                <select id="backup-weekday" class="input !h-8 !w-auto text-xs capitalize" bind:value={backup.schedule.weekday}>
+                <select id="backup-weekday" class="input !h-9 !w-auto text-xs capitalize" aria-label="Backup weekday" bind:value={backup.schedule.weekday}>
                   {#each weekdays as d (d)}
                     <option value={d} class="capitalize">{d}</option>
                   {/each}
@@ -241,7 +242,7 @@ Persona reloads after the restore.`;
             {/if}
             <div>
               <label class="label" for="backup-time">Time</label>
-              <input id="backup-time" class="input !h-8 !w-auto text-xs" type="time" bind:value={backup.schedule.time} />
+              <input id="backup-time" class="input !h-9 !w-auto text-xs" type="time" aria-label="Backup time" bind:value={backup.schedule.time} />
             </div>
           </div>
         {/if}
@@ -249,8 +250,9 @@ Persona reloads after the restore.`;
           <label class="label" for="backup-retention">Keep newest backups</label>
           <input
             id="backup-retention"
-            class="input !h-8 !w-28 text-xs"
+            class="input !h-9 !w-28 text-xs"
             type="number"
+            aria-label="Keep newest backups"
             min="1"
             max="100"
             step="1"
@@ -357,7 +359,7 @@ Persona reloads after the restore.`;
                 <div class="mt-0.5 text-[11px] text-muted">{size(b.sizeBytes)} · {when(b.modifiedAt)}</div>
               </div>
               <button
-                class="btn-secondary !h-7 !px-2.5 !text-[11px]"
+                class="btn-secondary !h-8 !px-3 !text-[11px]"
                 onclick={() => void prepareRestore(b.path)}
                 disabled={busy}
               >

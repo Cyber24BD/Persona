@@ -418,7 +418,7 @@
       <div>
         <span class="label">Time</span>
         <label class="flex h-[42px] cursor-pointer items-center gap-2 rounded-[8px] border border-line bg-surface px-3 text-sm text-ink2">
-          <input type="checkbox" class="h-4 w-4 accent-[var(--teal)]" checked={allDay} onchange={toggleAllDay} />
+          <input type="checkbox" class="h-4 w-4 accent-[var(--teal)]" aria-label="All-day event" checked={allDay} onchange={toggleAllDay} />
           All-day event
         </label>
       </div>
@@ -432,6 +432,7 @@
             id="event-start-date"
             type="date"
             class="input"
+            aria-label="Start date"
             bind:value={startDate}
             onchange={() => {
               if (endDate < startDate) endDate = startDate;
@@ -440,7 +441,7 @@
         </div>
         <div>
           <label class="label" for="event-end-date">End date (inclusive)</label>
-          <input id="event-end-date" type="date" class="input" bind:value={endDate} min={startDate} />
+          <input id="event-end-date" type="date" class="input" aria-label="End date (inclusive)" bind:value={endDate} min={startDate} />
         </div>
       </div>
     {:else}
@@ -452,6 +453,7 @@
               id="event-start-date"
               type="date"
               class="input"
+              aria-label="Start date"
               bind:value={startDate}
               onchange={() => {
                 if (endDate < startDate) endDate = startDate;
@@ -460,17 +462,17 @@
           </div>
           <div>
             <label class="label" for="event-start-time">Time</label>
-            <input id="event-start-time" type="time" class="input !px-2.5" bind:value={startTime} />
+            <input id="event-start-time" type="time" class="input !px-2.5" aria-label="Start time" bind:value={startTime} />
           </div>
         </div>
         <div class="grid grid-cols-[1fr_auto] gap-2">
           <div>
             <label class="label" for="event-end-date">End date</label>
-            <input id="event-end-date" type="date" class="input" bind:value={endDate} min={startDate} />
+            <input id="event-end-date" type="date" class="input" aria-label="End date" bind:value={endDate} min={startDate} />
           </div>
           <div>
             <label class="label" for="event-end-time">Time</label>
-            <input id="event-end-time" type="time" class="input !px-2.5" bind:value={endTime} />
+            <input id="event-end-time" type="time" class="input !px-2.5" aria-label="End time" bind:value={endTime} />
           </div>
         </div>
       </div>
@@ -492,7 +494,7 @@
           <div>
             <label class="label" for="event-interval">Every</label>
             <div class="flex items-center gap-2">
-              <input id="event-interval" type="number" min="1" max="999" class="input" bind:value={repeatInterval} />
+              <input id="event-interval" type="number" min="1" max="999" class="input" aria-label="Repeat interval" bind:value={repeatInterval} />
               <span class="shrink-0 text-xs text-muted">
                 {repeatFreq === "daily"
                   ? (repeatInterval === 1 ? "day" : "days")
@@ -571,7 +573,7 @@
         {#each reminderPresets as p (p.minutes)}
           <button
             type="button"
-            class="inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[11px] font-medium transition
+            class="inline-flex min-h-8 min-w-8 items-center justify-center gap-1 rounded-md border px-2 text-[11px] font-medium transition
               {reminders.includes(p.minutes)
                 ? 'border-teal/50 bg-tealsoft text-teal'
                 : 'border-line bg-surface text-muted hover:border-linestrong hover:text-ink'}"
@@ -588,7 +590,7 @@
           {#each customReminders as m (m)}
             <span class="inline-flex items-center gap-1 rounded-md border border-teal/40 bg-tealsoft px-2 py-1 text-[11px] font-medium text-teal">
               {reminderLabel(m)}
-              <button type="button" class="rounded p-0.5 hover:bg-teal/15" aria-label={`Remove ${reminderLabel(m)}`} onclick={() => removeReminder(m)}>
+              <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded hover:bg-teal/15" aria-label={`Remove ${reminderLabel(m)}`} onclick={() => removeReminder(m)}>
                 ×
               </button>
             </span>
@@ -620,7 +622,7 @@
     <div>
       <div class="mb-1.5 flex items-center justify-between">
         <span class="label !mb-0">Linked items</span>
-        <button type="button" class="btn-ghost !h-7 !px-2" onclick={addLink}>
+        <button type="button" class="btn-ghost !h-8 !px-2" onclick={addLink}>
           <Plus size={13} /> Add link
         </button>
       </div>
@@ -665,7 +667,7 @@
       <div class="flex flex-wrap items-center gap-1.5">
         <button
           type="button"
-          class="inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-[11px] font-medium transition
+          class="inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2 text-[11px] font-medium transition
             {color === '' ? 'border-teal/50 bg-tealsoft text-teal' : 'border-line bg-surface text-muted hover:border-linestrong hover:text-ink'}"
           aria-pressed={color === ''}
           onclick={() => (color = "")}
@@ -675,7 +677,7 @@
         {#each calendarColors as c (c)}
           <button
             type="button"
-            class="flex h-6 w-6 items-center justify-center rounded-full transition {color.toLowerCase() === c.toLowerCase() ? 'ring-2 ring-offset-2 ring-offset-surface' : 'hover:scale-110'}"
+            class="flex h-8 w-8 items-center justify-center rounded-full transition {color.toLowerCase() === c.toLowerCase() ? 'ring-2 ring-offset-2 ring-offset-surface' : 'hover:scale-110'}"
             style="background:{c};--tw-ring-color:{c}"
             aria-label={`Override color ${c}`}
             aria-pressed={color.toLowerCase() === c.toLowerCase()}
@@ -684,10 +686,10 @@
             {#if color.toLowerCase() === c.toLowerCase()}<Check size={12} class="text-white" />{/if}
           </button>
         {/each}
-        <label class="ml-1 inline-flex h-7 items-center gap-1.5 rounded-md border border-line px-2 text-[11px] text-muted hover:border-linestrong hover:text-ink">
+        <label class="ml-1 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-line px-2 text-[11px] text-muted hover:border-linestrong hover:text-ink">
           <input
             type="color"
-            class="h-4 w-4 cursor-pointer border-0 bg-transparent p-0"
+            class="h-8 w-8 cursor-pointer border-0 bg-transparent p-0"
             value={color || previewColor}
             aria-label="Custom event color"
             oninput={(e) => (color = (e.currentTarget as HTMLInputElement).value)}

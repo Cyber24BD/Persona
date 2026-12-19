@@ -86,7 +86,7 @@
       <div class="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface2/40 px-2.5 py-2">
         <input
           type="color"
-          class="h-7 w-9 cursor-pointer rounded border border-line bg-transparent p-0"
+          class="h-9 w-10 cursor-pointer rounded border border-line bg-transparent p-0"
           value={colors[c.id] ?? c.color}
           aria-label={`Color for ${c.name}`}
           oninput={(e) => (colors[c.id] = (e.currentTarget as HTMLInputElement).value)}

@@ -203,7 +203,7 @@
   {#each tabs as t (t.id)}
     {@const Icon = t.icon}
     <button
-      class="inline-flex items-center gap-1.5 rounded-[7px] px-3 py-1.5 text-[12px] font-medium transition {ai.tab === t.id
+      class="inline-flex min-h-9 items-center gap-1.5 rounded-[7px] px-3 py-1.5 text-[12px] font-medium transition {ai.tab === t.id
         ? 'bg-surface text-ink shadow-sm'
         : 'text-muted hover:text-ink'}"
       onclick={() => (ai.tab = t.id)}
@@ -222,7 +222,7 @@
     <aside class="card flex max-h-[640px] flex-col overflow-hidden">
       <div class="flex items-center justify-between border-b border-line px-3 py-2.5">
         <span class="eyebrow">Chats</span>
-        <button class="btn-ghost !h-7 !px-2" onclick={() => void ai.newChat()} title="New chat">
+        <button class="btn-ghost !h-8 !w-8 !px-0" onclick={() => void ai.newChat()} title="New chat" aria-label="New chat">
           <Plus size={14} />
         </button>
       </div>
@@ -238,8 +238,8 @@
               <div class="truncate text-[12.5px] font-medium {ai.activeId === s.id ? 'text-accent' : 'text-ink'}">{s.title || "New chat"}</div>
               <div class="mt-0.5 text-[10.5px] text-muted">{s.messageCount} messages</div>
             </button>
-            <button class="btn-ghost !h-6 !w-6 !px-0 opacity-0 transition group-hover:opacity-100" onclick={() => void ai.deleteSession(s.id)} title="Delete chat" aria-label="Delete chat">
-              <Trash2 size={12} />
+            <button class="btn-ghost !h-8 !w-8 !px-0 opacity-100 transition min-[900px]:opacity-0 min-[900px]:group-hover:opacity-100" onclick={() => void ai.deleteSession(s.id)} title="Delete chat" aria-label="Delete chat">
+              <Trash2 size={13} />
             </button>
           </div>
         {/each}
@@ -331,7 +331,7 @@
         {/if}
 
         <div class="mt-3 border-t border-line pt-2.5">
-          <button class="btn-ghost !h-7 !px-1.5" onclick={() => void toggleModels(p)}>
+          <button class="btn-ghost !h-8 !px-1.5" onclick={() => void toggleModels(p)}>
             {#if expanded === p.id}<ChevronDown size={14} />{:else}<ChevronRight size={14} />{/if}
             Models {#if modelsByProvider[p.id]}({(modelsByProvider[p.id] ?? []).length}){/if}
           </button>
@@ -342,8 +342,8 @@
             {:else}
               <div class="mt-1.5 grid gap-1 sm:grid-cols-2">
                 {#each list as m (m.modelId)}
-                  <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-xs hover:bg-surface2/60">
-                    <input type="checkbox" checked={m.enabled} onchange={(e) => void toggleModel(p, m, (e.currentTarget as HTMLInputElement).checked)} />
+                  <label class="flex min-h-8 cursor-pointer items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-xs hover:bg-surface2/60">
+                    <input type="checkbox" aria-label={`Enable model ${m.modelId}`} checked={m.enabled} onchange={(e) => void toggleModel(p, m, (e.currentTarget as HTMLInputElement).checked)} />
                     <span class="min-w-0 flex-1 truncate font-mono text-[11.5px] text-ink">{m.modelId}</span>
                     {#if m.contextLimit > 0}<span class="shrink-0 text-[10px] text-muted">{Math.round(m.contextLimit / 1000)}k</span>{/if}
                   </label>

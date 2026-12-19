@@ -86,15 +86,15 @@
     <div class="grid gap-3 sm:grid-cols-2">
       <div>
         <label class="label" for="product-price">Price</label>
-        <input id="product-price" type="number" min="0" step="0.01" class="input" bind:value={price} />
+        <input id="product-price" type="number" min="0" step="0.01" class="input" aria-label="Price" bind:value={price} />
       </div>
       <div>
         <label class="label" for="product-unit">Unit</label>
         <input id="product-unit" class="input" bind:value={unit} placeholder="hour, item, project…" />
       </div>
     </div>
-    <label class="flex items-center gap-2 text-[13px] text-ink2">
-      <input type="checkbox" class="accent-[var(--accent)]" bind:checked={active} />
+    <label class="flex min-h-8 cursor-pointer items-center gap-2 text-[13px] text-ink2">
+      <input type="checkbox" class="accent-[var(--accent)]" aria-label="Active" bind:checked={active} />
       Active (shown in lists and invoice line pickers)
     </label>
     {#if error}

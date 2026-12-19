@@ -159,7 +159,7 @@
       </div>
       <div>
         <label class="label" for="time-rate">Hourly rate</label>
-        <input id="time-rate" type="number" min="0" step="0.01" class="input" bind:value={hourlyRate} />
+        <input id="time-rate" type="number" min="0" step="0.01" class="input" aria-label="Hourly rate" bind:value={hourlyRate} />
       </div>
     </div>
 
@@ -167,15 +167,15 @@
       <div class="grid gap-3 sm:grid-cols-3">
         <div>
           <label class="label" for="time-date">Date</label>
-          <input id="time-date" type="date" class="input" bind:value={date} />
+          <input id="time-date" type="date" class="input" aria-label="Date" bind:value={date} />
         </div>
         <div>
           <label class="label" for="time-start">Start time</label>
-          <input id="time-start" type="time" class="input" bind:value={startTime} />
+          <input id="time-start" type="time" class="input" aria-label="Start time" bind:value={startTime} />
         </div>
         <div>
           <label class="label" for="time-duration">Duration (minutes)</label>
-          <input id="time-duration" type="number" min="1" step="1" class="input" bind:value={durationMinutes} />
+          <input id="time-duration" type="number" min="1" step="1" class="input" aria-label="Duration in minutes" bind:value={durationMinutes} />
         </div>
       </div>
     {:else}
@@ -185,13 +185,13 @@
     {/if}
 
     <div class="flex flex-wrap items-center gap-5">
-      <label class="flex items-center gap-2 text-[13px] text-ink2">
-        <input type="checkbox" class="accent-[var(--accent)]" bind:checked={billable} />
+      <label class="flex min-h-8 cursor-pointer items-center gap-2 text-[13px] text-ink2">
+        <input type="checkbox" class="accent-[var(--accent)]" aria-label="Billable" bind:checked={billable} />
         Billable
       </label>
       {#if !isRunning}
-        <label class="flex items-center gap-2 text-[13px] text-ink2">
-          <input type="checkbox" class="accent-[var(--accent)]" bind:checked={invoiced} />
+        <label class="flex min-h-8 cursor-pointer items-center gap-2 text-[13px] text-ink2">
+          <input type="checkbox" class="accent-[var(--accent)]" aria-label="Invoiced" bind:checked={invoiced} />
           Already invoiced
         </label>
       {/if}

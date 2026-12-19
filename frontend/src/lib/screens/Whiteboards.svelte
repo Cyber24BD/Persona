@@ -253,7 +253,7 @@
       {#if search}
         <button
           type="button"
-          class="absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-muted hover:text-ink"
+          class="absolute right-0.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded text-muted hover:text-ink"
           aria-label="Clear search"
           onclick={() => {
             search = "";
@@ -383,11 +383,11 @@
                 <span></span>
               {/if}
               <div
-                class="pointer-events-auto flex items-center gap-1 opacity-100 transition sm:opacity-0 sm:focus-within:opacity-100 sm:group-hover:opacity-100"
+                class="pointer-events-auto flex items-center gap-1 opacity-100 transition min-[900px]:opacity-0 min-[900px]:focus-within:opacity-100 min-[900px]:group-hover:opacity-100"
               >
                 <button
                   type="button"
-                  class="flex h-7 w-7 items-center justify-center rounded-lg border border-black/10 bg-white/95 text-[#475569] shadow-sm backdrop-blur transition hover:text-[#1f2937]"
+                  class="flex h-8 w-8 items-center justify-center rounded-lg border border-black/10 bg-white/95 text-[#475569] shadow-sm backdrop-blur transition hover:text-[#1f2937]"
                   title={b.pinned ? "Unpin board" : "Pin board"}
                   aria-label={b.pinned ? `Unpin ${b.title}` : `Pin ${b.title}`}
                   aria-pressed={b.pinned}
@@ -400,7 +400,7 @@
                 </button>
                 <button
                   type="button"
-                  class="flex h-7 w-7 items-center justify-center rounded-lg border border-black/10 bg-white/95 text-[#475569] shadow-sm backdrop-blur transition hover:text-[#1f2937]"
+                  class="flex h-8 w-8 items-center justify-center rounded-lg border border-black/10 bg-white/95 text-[#475569] shadow-sm backdrop-blur transition hover:text-[#1f2937]"
                   title="Duplicate board"
                   aria-label={`Duplicate ${b.title}`}
                   onclick={(e) => {
@@ -412,7 +412,7 @@
                 </button>
                 <button
                   type="button"
-                  class="flex h-7 w-7 items-center justify-center rounded-lg border border-black/10 bg-white/95 text-[#475569] shadow-sm backdrop-blur transition hover:border-bad/40 hover:text-bad"
+                  class="flex h-8 w-8 items-center justify-center rounded-lg border border-black/10 bg-white/95 text-[#475569] shadow-sm backdrop-blur transition hover:border-bad/40 hover:text-bad"
                   title="Delete board"
                   aria-label={`Delete ${b.title}`}
                   onclick={(e) => {

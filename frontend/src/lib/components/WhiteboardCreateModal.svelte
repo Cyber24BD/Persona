@@ -124,7 +124,7 @@
             {#each [{ id: "dots", label: "Dots" }, { id: "grid", label: "Grid" }, { id: "plain", label: "Plain" }] as bg (bg.id)}
               <button
                 type="button"
-                class="rounded-md px-2.5 py-1 text-[12px] font-medium transition
+                class="min-h-8 rounded-md px-2.5 py-1 text-[12px] font-medium transition
                   {background === bg.id ? 'bg-surface text-ink shadow-card' : 'text-muted hover:text-ink'}"
                 onclick={() => (background = bg.id)}
               >
@@ -135,11 +135,11 @@
         </div>
         <div>
           <span class="label">Board accent</span>
-          <div class="flex items-center gap-1.5">
+          <div class="flex flex-wrap items-center gap-1.5">
             {#each accentColors as c (c.value)}
               <button
                 type="button"
-                class="h-6 w-6 rounded-full border-2 transition hover:scale-110
+                class="h-8 w-8 rounded-full border-2 transition hover:scale-110
                   {accent.toLowerCase() === c.value.toLowerCase() ? 'border-ink scale-110' : 'border-transparent'}"
                 style="background:{c.value}"
                 title={c.label}

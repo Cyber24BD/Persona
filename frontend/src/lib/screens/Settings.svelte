@@ -135,18 +135,18 @@
       <div class="mt-3 space-y-3">
         <div>
           <label class="label" for="settings-name">Your name</label>
-          <input id="settings-name" class="input !h-9 text-xs" type="text" placeholder="For example, Alex" bind:value={profileName} autocomplete="off" />
+          <input id="settings-name" class="input !h-9 text-xs" type="text" aria-label="Your name" placeholder="For example, Alex" bind:value={profileName} autocomplete="off" />
           <p class="mt-1 text-[11px] text-muted">Used in the greeting and the AI system prompt.</p>
         </div>
         <div class="grid gap-3 sm:grid-cols-2">
           <div>
             <label class="label" for="settings-tz">Timezone</label>
-            <input id="settings-tz" class="input !h-9 text-xs" type="text" placeholder="Local system timezone" bind:value={timezone} spellcheck="false" />
+            <input id="settings-tz" class="input !h-9 text-xs" type="text" aria-label="Timezone" placeholder="Local system timezone" bind:value={timezone} spellcheck="false" />
             <p class="mt-1 text-[11px] text-muted">IANA name, like Europe/Berlin. Empty uses the system timezone.</p>
           </div>
           <div>
             <label class="label" for="settings-currency">Currency</label>
-            <input id="settings-currency" class="input !h-9 text-xs uppercase" type="text" maxlength="3" bind:value={currency} spellcheck="false" />
+            <input id="settings-currency" class="input !h-9 text-xs uppercase" type="text" aria-label="Currency" maxlength="3" bind:value={currency} spellcheck="false" />
             <p class="mt-1 text-[11px] text-muted">3-letter code, like USD or EUR.</p>
           </div>
         </div>
@@ -154,11 +154,11 @@
           <span class="label" id="week-start-label">Week starts on</span>
           <div class="inline-flex items-center gap-1 rounded-[9px] border border-line bg-surface2/70 p-1" role="group" aria-labelledby="week-start-label">
             <button
-              class="rounded-[7px] px-3 py-1 text-[12px] font-medium transition {weekStart === 'monday' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}"
+              class="min-h-9 rounded-[7px] px-3 py-1.5 text-[12px] font-medium transition {weekStart === 'monday' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}"
               onclick={() => (weekStart = "monday")}
             >Monday</button>
             <button
-              class="rounded-[7px] px-3 py-1 text-[12px] font-medium transition {weekStart === 'sunday' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}"
+              class="min-h-9 rounded-[7px] px-3 py-1.5 text-[12px] font-medium transition {weekStart === 'sunday' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}"
               onclick={() => (weekStart = "sunday")}
             >Sunday</button>
           </div>
@@ -228,7 +228,7 @@
       <div class="mt-3 flex flex-wrap items-center gap-2">
         <span class="chip-{serverRunning ? 'ok' : 'warn'}">{serverRunning ? "Listening" : "Not running"}</span>
         <span class="font-mono text-[11.5px] text-ink2">{app.status?.serverUrl || "—"}</span>
-        <button class="btn-ghost !h-7 !px-2 !text-[11px]" onclick={() => copy(app.status?.serverUrl ?? "", "server")}>
+        <button class="btn-ghost !h-8 !px-2 !text-[11px]" onclick={() => copy(app.status?.serverUrl ?? "", "server")}>
           {#if copied === "server"}<Check size={12} class="text-ok" />{:else}<ClipboardCopy size={12} />{/if} Copy
         </button>
       </div>
@@ -247,7 +247,7 @@
       <div class="rounded-lg border border-line bg-bg/40 px-3 py-2">
         <div class="flex items-center justify-between gap-2">
           <span class="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted"><HardDrive size={11} /> Data folder</span>
-          <button class="btn-ghost !h-6 !px-1.5 !text-[11px]" onclick={() => copy(app.status?.dataDir ?? "", "data")}>
+          <button class="btn-ghost !h-8 !px-2 !text-[11px]" onclick={() => copy(app.status?.dataDir ?? "", "data")}>
             {#if copied === "data"}<Check size={11} class="text-ok" />{:else}<ClipboardCopy size={11} />{/if} Copy
           </button>
         </div>
@@ -266,7 +266,7 @@
       <div class="rounded-lg border border-line bg-bg/40 px-3 py-2">
         <div class="flex items-center justify-between gap-2">
           <span class="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Attachments folder</span>
-          <button class="btn-ghost !h-6 !px-1.5 !text-[11px]" onclick={() => copy(app.status?.attachmentsDir ?? "", "attach")}>
+          <button class="btn-ghost !h-8 !px-2 !text-[11px]" onclick={() => copy(app.status?.attachmentsDir ?? "", "attach")}>
             {#if copied === "attach"}<Check size={11} class="text-ok" />{:else}<ClipboardCopy size={11} />{/if} Copy
           </button>
         </div>

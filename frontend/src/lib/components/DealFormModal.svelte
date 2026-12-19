@@ -108,15 +108,15 @@
     <div class="grid gap-3 sm:grid-cols-3">
       <div>
         <label class="label" for="deal-value">Value</label>
-        <input id="deal-value" type="number" min="0" step="0.01" class="input" bind:value={value} />
+        <input id="deal-value" type="number" min="0" step="0.01" class="input" aria-label="Value" bind:value={value} />
       </div>
       <div>
         <label class="label" for="deal-probability">Probability %</label>
-        <input id="deal-probability" type="number" min="0" max="100" step="5" class="input" bind:value={probability} />
+        <input id="deal-probability" type="number" min="0" max="100" step="5" class="input" aria-label="Probability %" bind:value={probability} />
       </div>
       <div>
         <label class="label" for="deal-close">Expected close</label>
-        <input id="deal-close" type="date" class="input" bind:value={expectedCloseDate} />
+        <input id="deal-close" type="date" class="input" aria-label="Expected close" bind:value={expectedCloseDate} />
       </div>
     </div>
 

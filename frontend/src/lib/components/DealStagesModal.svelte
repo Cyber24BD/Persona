@@ -90,7 +90,7 @@
       <div class="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface2/40 px-2.5 py-2">
         <div class="flex flex-col">
           <button
-            class="icon-btn !h-6 !w-6 !border-0 !bg-transparent !px-0"
+            class="icon-btn !h-8 !w-8 !border-0 !bg-transparent !px-0"
             title="Move up"
             aria-label={`Move ${st.name} up`}
             disabled={busy || i === 0}
@@ -99,7 +99,7 @@
             <ArrowUp size={13} />
           </button>
           <button
-            class="icon-btn !h-6 !w-6 !border-0 !bg-transparent !px-0"
+            class="icon-btn !h-8 !w-8 !border-0 !bg-transparent !px-0"
             title="Move down"
             aria-label={`Move ${st.name} down`}
             disabled={busy || i === stages.length - 1}

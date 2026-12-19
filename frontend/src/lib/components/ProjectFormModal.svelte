@@ -163,7 +163,7 @@
     <div>
       <div class="mb-1.5 flex items-center justify-between gap-2">
         <label class="label !mb-0" for="project-client">Client</label>
-        <button type="button" class="btn-ghost !h-7 !px-1.5" onclick={() => (showNewClient = true)}>
+        <button type="button" class="btn-ghost !h-8 !px-1.5" onclick={() => (showNewClient = true)}>
           <Plus size={13} /> New client
         </button>
       </div>
@@ -198,7 +198,7 @@
           {#each projectColors as c (c)}
             <button
               type="button"
-              class="flex h-7 w-7 items-center justify-center rounded-full transition {color === c ? 'ring-2 ring-offset-2 ring-offset-surface' : 'hover:scale-110'}"
+              class="flex h-8 w-8 items-center justify-center rounded-full transition {color === c ? 'ring-2 ring-offset-2 ring-offset-surface' : 'hover:scale-110'}"
               style="background:{c};--tw-ring-color:{c}"
               aria-label={`Color ${c}`}
               aria-pressed={color === c}
@@ -232,16 +232,16 @@
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
         <label class="label" for="project-start">Start date</label>
-        <input id="project-start" type="date" class="input !px-2.5 !py-2 !text-[12px]" bind:value={startDate} />
+        <input id="project-start" type="date" class="input !px-2.5 !py-2 !text-[12px]" aria-label="Start date" bind:value={startDate} />
       </div>
       <div>
         <label class="label" for="project-due">Due date</label>
-        <input id="project-due" type="date" class="input !px-2.5 !py-2 !text-[12px]" bind:value={dueDate} />
+        <input id="project-due" type="date" class="input !px-2.5 !py-2 !text-[12px]" aria-label="Due date" bind:value={dueDate} />
       </div>
     </div>
 
-    <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink2">
-      <input type="checkbox" class="accent-[var(--accent)]" bind:checked={pinned} />
+    <label class="flex min-h-8 cursor-pointer items-center gap-2 text-[13px] text-ink2">
+      <input type="checkbox" class="accent-[var(--accent)]" aria-label="Pin this project" bind:checked={pinned} />
       Pin this project to the top of the list
     </label>
 

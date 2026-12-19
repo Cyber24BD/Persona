@@ -307,7 +307,7 @@
 
 <div class="mb-6">
   <nav class="mb-2 text-[12px] text-muted" aria-label="Breadcrumb">
-    <button class="transition hover:text-ink" onclick={onBack}>Habits</button>
+    <button class="inline-flex min-h-8 min-w-8 -ml-1 items-center rounded px-1 transition hover:text-ink" onclick={onBack}>Habits</button>
     <span class="mx-1.5">/</span>
     <span class="text-ink2">{habit?.name ?? "Habit"}</span>
   </nav>
@@ -428,10 +428,10 @@
               <h2 class="text-sm font-semibold tracking-[-0.01em]">{monthLabel}</h2>
             </div>
             <div class="flex items-center gap-1">
-              <button class="btn-ghost !h-7 !w-7 !px-0" title="Previous month" aria-label="Previous month" onclick={() => shiftMonth(-1)}>
+              <button class="btn-ghost !h-8 !w-8 !px-0" title="Previous month" aria-label="Previous month" onclick={() => shiftMonth(-1)}>
                 <ChevronLeft size={15} />
               </button>
-              <button class="btn-ghost !h-7 !w-7 !px-0" title="Next month" aria-label="Next month" disabled={isCurrentMonth} onclick={() => shiftMonth(1)}>
+              <button class="btn-ghost !h-8 !w-8 !px-0" title="Next month" aria-label="Next month" disabled={isCurrentMonth} onclick={() => shiftMonth(1)}>
                 <ChevronRight size={15} />
               </button>
             </div>
@@ -539,11 +539,11 @@
                   </div>
                   {#if l.note}<p class="mt-1 whitespace-pre-wrap text-[12px] leading-relaxed text-ink2">{l.note}</p>{/if}
                 </div>
-                <div class="flex shrink-0 items-center gap-0.5 opacity-100 transition sm:opacity-0 sm:focus-within:opacity-100 sm:group-hover:opacity-100">
-                  <button class="btn-ghost !h-6 !w-6 !px-0" title="Edit check-in" aria-label={`Edit check-in ${l.date}`} onclick={() => openLogFor(l.date, l)}>
+                <div class="flex shrink-0 items-center gap-0.5 opacity-100 transition min-[900px]:opacity-0 min-[900px]:focus-within:opacity-100 min-[900px]:group-hover:opacity-100">
+                  <button class="btn-ghost !h-8 !w-8 !px-0" title="Edit check-in" aria-label={`Edit check-in ${l.date}`} onclick={() => openLogFor(l.date, l)}>
                     <Pencil size={12} />
                   </button>
-                  <button class="btn-ghost !h-6 !w-6 !px-0 hover:!bg-badsoft hover:!text-bad" title="Delete check-in" aria-label={`Delete check-in ${l.date}`} onclick={() => (confirmLog = l)}>
+                  <button class="btn-ghost !h-8 !w-8 !px-0 hover:!bg-badsoft hover:!text-bad" title="Delete check-in" aria-label={`Delete check-in ${l.date}`} onclick={() => (confirmLog = l)}>
                     <Trash2 size={12} />
                   </button>
                 </div>

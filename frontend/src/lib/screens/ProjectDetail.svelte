@@ -579,7 +579,7 @@
 
 <div class="mb-6">
   <nav class="mb-2 text-[12px] text-muted" aria-label="Breadcrumb">
-    <button class="transition hover:text-ink" onclick={() => app.closeProject()}>Projects</button>
+    <button class="inline-flex min-h-8 min-w-8 -ml-1 items-center rounded px-1 transition hover:text-ink" onclick={() => app.closeProject()}>Projects</button>
     <span class="mx-1.5">/</span>
     <span class="text-ink2">{project?.name ?? "Project"}</span>
   </nav>
@@ -596,7 +596,7 @@
             <span class={meta.chip}>{meta.label}</span>
           {/if}
           {#if project}
-            <button class="btn-ghost !h-7 !px-2" title={project.pinned ? "Unpin project" : "Pin project"} onclick={togglePin}>
+            <button class="btn-ghost !h-8 !px-2" title={project.pinned ? "Unpin project" : "Pin project"} onclick={togglePin}>
               <Pin size={14} class={project.pinned ? "text-accent" : ""} /> {project.pinned ? "Pinned" : "Pin"}
             </button>
           {/if}
@@ -608,7 +608,7 @@
             {/if}
             {#each (project.tags ?? []).slice(0, 6) as tag (tag)}
               <button
-                class="inline-flex items-center gap-0.5 rounded-md bg-surface2 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-muted transition hover:bg-accentsoft hover:text-accent"
+                class="inline-flex min-h-8 items-center gap-0.5 rounded-md bg-surface2 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-muted transition hover:bg-accentsoft hover:text-accent"
                 title={`Show related tags for #${tag}`}
                 onclick={() => {
                   tab = "about";
@@ -692,7 +692,7 @@
   <div class="mb-4 flex items-center gap-1 border-b border-line">
     {#each tabs as t (t.id)}
       <button
-        class="relative px-3 py-2 text-[13px] font-medium transition {tab === t.id ? 'text-ink' : 'text-muted hover:text-ink'}"
+        class="relative inline-flex min-h-8 items-center px-3 py-2 text-[13px] font-medium transition {tab === t.id ? 'text-ink' : 'text-muted hover:text-ink'}"
         aria-pressed={tab === t.id}
         onclick={() => (tab = t.id)}
       >
@@ -707,7 +707,7 @@
     <div class="mb-3 flex flex-wrap items-center gap-2">
       {#each boards as b (b.id)}
         <button
-          class="rounded-lg border px-3 py-1.5 text-[12px] font-medium transition {ws.board?.id === b.id ? 'border-accent/40 bg-accentsoft text-ink' : 'border-line bg-surface text-ink2 hover:border-linestrong'}"
+          class="inline-flex min-h-8 items-center rounded-lg border px-3 py-1.5 text-[12px] font-medium transition {ws.board?.id === b.id ? 'border-accent/40 bg-accentsoft text-ink' : 'border-line bg-surface text-ink2 hover:border-linestrong'}"
           aria-pressed={ws.board?.id === b.id}
           onclick={() => selectBoard(b.id)}
         >
@@ -719,11 +719,11 @@
       </button>
       {#if ws.board?.id}
         <span class="mx-1 h-4 w-px bg-line"></span>
-        <button class="btn-ghost !h-8 !px-2" title="Rename board" aria-label="Rename board" onclick={() => (boardPrompt = { mode: "rename" })}>
+        <button class="btn-ghost !h-8 !w-8 !px-0" title="Rename board" aria-label="Rename board" onclick={() => (boardPrompt = { mode: "rename" })}>
           <Pencil size={13} />
         </button>
         <button
-          class="btn-ghost !h-8 !px-2 hover:!bg-badsoft hover:!text-bad"
+          class="btn-ghost !h-8 !w-8 !px-0 hover:!bg-badsoft hover:!text-bad"
           title="Delete board"
           aria-label="Delete board"
           disabled={boards.length <= 1}
@@ -757,17 +757,17 @@
             {:else}
               <span class="chip-neutral num">{col.cards.length}</span>
             {/if}
-            <div class="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-0.5 rounded-md border border-line bg-surface px-0.5 shadow-sm opacity-0 transition focus-within:opacity-100 group-hover/col:opacity-100">
-              <button class="btn-ghost !h-6 !w-6 !px-0" title="Move column left" aria-label="Move column left" disabled={i === 0} onclick={() => moveColumn(i, -1)}>
+            <div class="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-0.5 rounded-md border border-line bg-surface px-0.5 shadow-sm opacity-100 transition group-hover/col:opacity-100 min-[900px]:opacity-0 min-[900px]:group-hover/col:opacity-100">
+              <button class="btn-ghost !h-8 !w-8 !px-0" title="Move column left" aria-label="Move column left" disabled={i === 0} onclick={() => moveColumn(i, -1)}>
                 <ChevronLeft size={13} />
               </button>
-              <button class="btn-ghost !h-6 !w-6 !px-0" title="Move column right" aria-label="Move column right" disabled={i === columns.length - 1} onclick={() => moveColumn(i, 1)}>
+              <button class="btn-ghost !h-8 !w-8 !px-0" title="Move column right" aria-label="Move column right" disabled={i === columns.length - 1} onclick={() => moveColumn(i, 1)}>
                 <ChevronRight size={13} />
               </button>
-              <button class="btn-ghost !h-6 !w-6 !px-0" title="Edit column" aria-label="Edit column" onclick={() => (editingColumn = col.column)}>
+              <button class="btn-ghost !h-8 !w-8 !px-0" title="Edit column" aria-label="Edit column" onclick={() => (editingColumn = col.column)}>
                 <Pencil size={12} />
               </button>
-              <button class="btn-ghost !h-6 !w-6 !px-0 hover:!bg-badsoft hover:!text-bad" title="Delete column" aria-label="Delete column" onclick={() => (deletingColumn = col.column)}>
+              <button class="btn-ghost !h-8 !w-8 !px-0 hover:!bg-badsoft hover:!text-bad" title="Delete column" aria-label="Delete column" onclick={() => (deletingColumn = col.column)}>
                 <Trash2 size={12} />
               </button>
             </div>
@@ -839,18 +839,18 @@
                 <input
                   bind:this={addCardInput}
                   bind:value={newCardTitle}
-                  class="w-full bg-transparent text-[13px] text-ink outline-none placeholder:text-muted/70"
+                  class="min-h-8 w-full bg-transparent py-1 text-[13px] text-ink outline-none placeholder:text-muted/70"
                   placeholder="Card title, Enter to add"
                   aria-label="New card title"
                   onkeydown={onAddCardKey}
                 />
                 <div class="mt-1.5 flex items-center justify-between">
-                  <button class="btn-ghost !h-6" onclick={closeAddCard}>Cancel</button>
-                  <button class="btn-accent !h-7 !px-2.5 !text-xs" disabled={!newCardTitle.trim()} onclick={() => addingCol != null && addCard(addingCol)}>Add</button>
+                  <button class="btn-ghost !h-8 !px-2" onclick={closeAddCard}>Cancel</button>
+                  <button class="btn-accent !h-8 !px-3 !text-xs" disabled={!newCardTitle.trim()} onclick={() => addingCol != null && addCard(addingCol)}>Add</button>
                 </div>
               </div>
             {:else}
-              <button class="flex w-full items-center gap-1.5 rounded-md px-1.5 py-1.5 text-left text-[12px] font-medium text-muted transition hover:bg-surface hover:text-ink" onclick={() => startAddCard(col.column.id)}>
+              <button class="flex min-h-8 w-full items-center gap-1.5 rounded-md px-1.5 py-1.5 text-left text-[12px] font-medium text-muted transition hover:bg-surface hover:text-ink" onclick={() => startAddCard(col.column.id)}>
                 <Plus size={13} /> Add card
               </button>
             {/if}
@@ -891,15 +891,17 @@
                       <tr class="border-t border-line first:border-t-0 hover:bg-surface2/50">
                         <td class="w-9 px-4 py-2.5 align-middle">
                           <button
-                            class="flex h-[17px] w-[17px] items-center justify-center rounded-full border transition {card.status === 'done' ? 'border-ok bg-oksoft text-ok' : 'border-linestrong text-transparent hover:border-ok hover:text-ok'}"
+                            class="-ml-2 flex h-8 w-8 items-center justify-center"
                             aria-label={card.status === "done" ? "Reopen card" : "Complete card"}
                             onclick={() => toggleComplete(card)}
                           >
-                            <Check size={11} />
+                            <span class="flex h-[18px] w-[18px] items-center justify-center rounded-full border transition {card.status === 'done' ? 'border-ok bg-oksoft text-ok' : 'border-linestrong text-transparent hover:border-ok hover:text-ok'}">
+                              <Check size={11} />
+                            </span>
                           </button>
                         </td>
                         <td class="py-2.5 pr-3 align-middle">
-                          <button class="text-left text-[13px] font-medium {card.status === 'done' ? 'text-muted line-through' : 'text-ink hover:text-accent'}" onclick={() => openTask(card.id)}>
+                          <button class="inline-flex min-h-8 items-center text-left text-[13px] font-medium {card.status === 'done' ? 'text-muted line-through' : 'text-ink hover:text-accent'}" onclick={() => openTask(card.id)}>
                             {card.title}
                           </button>
                           {#if card.tags && card.tags.length > 0}
@@ -919,7 +921,7 @@
                         </td>
                         <td class="w-36 px-3 py-2.5 align-middle">
                           <select
-                            class="input !py-1 !text-xs"
+                            class="input !h-8 !py-1 !text-xs"
                             value={card.columnId}
                             aria-label={`Move ${card.title} to column`}
                             onchange={(e) => moveFromList(card, Number((e.currentTarget as HTMLSelectElement).value))}
@@ -930,7 +932,7 @@
                           </select>
                         </td>
                         <td class="w-10 px-2 py-2.5 align-middle">
-                          <button class="btn-ghost !h-7 !w-7 !px-0" title="Open card" aria-label={`Open ${card.title}`} onclick={() => openTask(card.id)}>
+                          <button class="btn-ghost !h-8 !w-8 !px-0" title="Open card" aria-label={`Open ${card.title}`} onclick={() => openTask(card.id)}>
                             <Pencil size={13} />
                           </button>
                         </td>
@@ -1052,9 +1054,9 @@
                         {#if u.author}<span>· {u.author}</span>{/if}
                       </p>
                     </div>
-                    <div class="flex shrink-0 items-center gap-0.5 opacity-100 transition focus-within:opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
+                    <div class="flex shrink-0 items-center gap-0.5 opacity-100 transition min-[900px]:opacity-0 min-[900px]:group-hover:opacity-100">
                       <button
-                        class="btn-ghost !h-7 !w-7 !px-0"
+                        class="btn-ghost !h-8 !w-8 !px-0"
                         title="Edit update"
                         aria-label={`Edit update ${u.title}`}
                         onclick={() => (updateModal = { update: u })}
@@ -1062,7 +1064,7 @@
                         <Pencil size={12} />
                       </button>
                       <button
-                        class="btn-ghost !h-7 !w-7 !px-0 hover:!bg-badsoft hover:!text-bad"
+                        class="btn-ghost !h-8 !w-8 !px-0 hover:!bg-badsoft hover:!text-bad"
                         title="Delete update"
                         aria-label={`Delete update ${u.title}`}
                         onclick={() => (deletingUpdate = u)}
@@ -1143,7 +1145,7 @@
             <div class="mt-3 flex flex-wrap gap-1.5">
               {#each project.tags ?? [] as tag (tag)}
                 <button
-                  class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition {focusedTag.toLowerCase() === tag.toLowerCase()
+                  class="inline-flex min-h-8 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition {focusedTag.toLowerCase() === tag.toLowerCase()
                     ? 'bg-accentsoft text-accent'
                     : 'bg-surface2 text-ink2 hover:bg-accentsoft hover:text-accent'}"
                   aria-pressed={focusedTag.toLowerCase() === tag.toLowerCase()}
@@ -1164,7 +1166,7 @@
                   <div class="mt-2 flex flex-wrap gap-1.5">
                     {#each relatedTags as r (r.name)}
                       <button
-                        class="chip-neutral transition hover:bg-accentsoft hover:text-accent"
+                        class="chip-neutral min-h-8 transition hover:bg-accentsoft hover:text-accent"
                         title={`Open projects tagged #${r.name}`}
                         onclick={() => app.openProjectsWithTag(r.name)}
                       >
@@ -1184,7 +1186,7 @@
               <Building2 size={14} class="text-muted" />
               <h2 class="text-sm font-semibold tracking-[-0.01em]">Client</h2>
             </div>
-            <button class="btn-ghost !h-7 !px-2" title="Change linked client" aria-label="Change linked client" onclick={() => (showEditProject = true)}>
+            <button class="btn-ghost !h-8 !w-8 !px-0" title="Change linked client" aria-label="Change linked client" onclick={() => (showEditProject = true)}>
               <Pencil size={12} />
             </button>
           </div>
@@ -1277,9 +1279,9 @@
                       </a>
                     {/if}
                   </div>
-                  <div class="flex shrink-0 items-center gap-0.5 opacity-100 transition focus-within:opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
+                  <div class="flex shrink-0 items-center gap-0.5 opacity-100 transition min-[900px]:opacity-0 min-[900px]:group-hover:opacity-100">
                     <button
-                      class="btn-ghost !h-7 !w-7 !px-0"
+                      class="btn-ghost !h-8 !w-8 !px-0"
                       title="Edit collaborator"
                       aria-label={`Edit ${c.name}`}
                       onclick={() => (collaboratorModal = { collaborator: c })}
@@ -1287,7 +1289,7 @@
                       <Pencil size={12} />
                     </button>
                     <button
-                      class="btn-ghost !h-7 !w-7 !px-0 hover:!bg-badsoft hover:!text-bad"
+                      class="btn-ghost !h-8 !w-8 !px-0 hover:!bg-badsoft hover:!text-bad"
                       title="Remove collaborator"
                       aria-label={`Remove ${c.name}`}
                       onclick={() => (deletingCollaborator = c)}

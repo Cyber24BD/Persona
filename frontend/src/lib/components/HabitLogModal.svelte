@@ -117,7 +117,7 @@
       {#if existing}
         <div class="input flex items-center !bg-surface2/60 !text-ink2">{formatDay(day, true)}</div>
       {:else}
-        <input id="habit-log-date" type="date" class="input" max={todayISO()} bind:value={day} />
+        <input id="habit-log-date" type="date" class="input" max={todayISO()} aria-label="Date" bind:value={day} />
       {/if}
     </div>
 
@@ -147,7 +147,7 @@
       <div>
         <span class="label">{habit.targetType === "weekly" ? "Did you do it this day?" : "Done on this day?"}</span>
         <label class="flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-line bg-surface px-3 text-[13px] text-ink">
-          <input type="checkbox" class="accent-[var(--accent)]" bind:checked={done} />
+          <input type="checkbox" class="accent-[var(--accent)]" aria-label="Done" bind:checked={done} />
           {habit.targetType === "weekly" ? "Did it" : "Done"}
         </label>
       </div>
@@ -160,6 +160,7 @@
           id="habit-log-value"
           type="number"
           class="input"
+          aria-label={habit.targetType === "duration" ? "Minutes" : habit.unit ? `Amount (${habit.unit})` : "Amount"}
           min="0"
           step={habit.targetType === "duration" ? "5" : "0.5"}
           bind:value={value}
@@ -179,7 +180,7 @@
         {#each moods as m (m.value)}
           <button
             type="button"
-            class="flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12px] transition {mood === m.value ? 'border-accent/50 bg-accentsoft text-ink' : 'border-line bg-surface text-muted hover:border-linestrong hover:text-ink'}"
+            class="flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12px] transition {mood === m.value ? 'border-accent/50 bg-accentsoft text-ink' : 'border-line bg-surface text-muted hover:border-linestrong hover:text-ink'}"
             aria-pressed={mood === m.value}
             title={m.label}
             onclick={() => (mood = mood === m.value ? 0 : m.value)}

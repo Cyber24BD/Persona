@@ -178,6 +178,7 @@
             id="habit-target"
             type="number"
             class="input"
+            aria-label={targetType === "duration" ? "Minutes per day" : "Daily target"}
             min="0.5"
             step={targetType === "duration" ? "5" : "0.5"}
             bind:value={targetValue}
@@ -219,7 +220,7 @@
           {#each habitColors as c (c)}
             <button
               type="button"
-              class="flex h-7 w-7 items-center justify-center rounded-full transition {color === c ? 'ring-2 ring-offset-2 ring-offset-surface' : 'hover:scale-110'}"
+              class="flex h-8 w-8 items-center justify-center rounded-full transition {color === c ? 'ring-2 ring-offset-2 ring-offset-surface' : 'hover:scale-110'}"
               style="background:{c};--tw-ring-color:{c}"
               aria-label={`Color ${c}`}
               aria-pressed={color === c}
@@ -253,13 +254,13 @@
     <div class="grid gap-3 sm:grid-cols-2">
       <div>
         <label class="label" for="habit-start">Start date</label>
-        <input id="habit-start" type="date" class="input !px-2.5 !py-2 !text-[12px]" bind:value={startDate} />
+        <input id="habit-start" type="date" class="input !px-2.5 !py-2 !text-[12px]" aria-label="Start date" bind:value={startDate} />
       </div>
       <div>
         <span class="label">Reminder</span>
         <div class="flex items-center gap-2">
           <label class="flex h-9 cursor-pointer items-center gap-2 rounded-[8px] border border-line bg-surface px-2.5 text-[12px] text-ink2">
-            <input type="checkbox" class="accent-[var(--accent)]" bind:checked={reminderEnabled} />
+            <input type="checkbox" class="accent-[var(--accent)]" aria-label="Remind me" bind:checked={reminderEnabled} />
             Remind me
           </label>
           <input

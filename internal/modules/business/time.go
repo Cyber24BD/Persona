@@ -34,15 +34,22 @@ func (s *Service) scanTimeEntry(sc interface{ Scan(dest ...any) error }) (TimeEn
 	if t.Billable && t.HourlyRate > 0 {
 		t.Amount = round2(float64(t.DurationMinutes) / 60 * t.HourlyRate)
 	}
-	if s.dir != nil {
-		if t.ProjectID > 0 {
-			t.ProjectName, _ = s.dir.ProjectName(t.ProjectID)
-		}
-		if t.TaskID > 0 {
-			t.TaskTitle, _ = s.dir.TaskTitle(t.TaskID)
-		}
-	}
 	return t, nil
+}
+
+// decorateTimeEntry resolves soft project/task links. It must run only after
+// the scan's rows are closed: the store uses a single connection, so querying
+// while a result set is still open would deadlock.
+func (s *Service) decorateTimeEntry(t *TimeEntry) {
+	if s.dir == nil {
+		return
+	}
+	if t.ProjectID > 0 {
+		t.ProjectName, _ = s.dir.ProjectName(t.ProjectID)
+	}
+	if t.TaskID > 0 {
+		t.TaskTitle, _ = s.dir.TaskTitle(t.TaskID)
+	}
 }
 
 func (s *Service) getTimeEntry(id int64) (TimeEntry, error) {
@@ -53,7 +60,11 @@ func (s *Service) getTimeEntry(id int64) (TimeEntry, error) {
 	if err == sql.ErrNoRows {
 		return TimeEntry{}, errors.New("time entry not found")
 	}
-	return t, err
+	if err != nil {
+		return t, err
+	}
+	s.decorateTimeEntry(&t)
+	return t, nil
 }
 
 func normalizeRate(rate float64) (float64, error) {
@@ -119,16 +130,24 @@ func (s *Service) ListTimeEntries(filter TimeEntryFilter) ([]TimeEntry, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	out := []TimeEntry{}
 	for rows.Next() {
 		t, err := s.scanTimeEntry(rows)
 		if err != nil {
+			_ = rows.Close()
 			return nil, err
 		}
 		out = append(out, t)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, err
+	}
+	_ = rows.Close()
+	for i := range out {
+		s.decorateTimeEntry(&out[i])
+	}
+	return out, nil
 }
 
 // CreateTimeEntry adds a manual time entry.
@@ -359,5 +378,6 @@ func (s *Service) RunningTimer() (*TimeEntry, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.decorateTimeEntry(&t)
 	return &t, nil
 }

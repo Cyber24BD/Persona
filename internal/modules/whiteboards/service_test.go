@@ -23,6 +23,7 @@ func (fakeDirectory) DescribeLink(module string, id int64) (string, string, bool
 
 type env struct {
 	svc *whiteboards.Service
+	st  *store.Store
 }
 
 func newEnv(t *testing.T) env {
@@ -42,7 +43,44 @@ func newEnv(t *testing.T) env {
 	if err := reg.ApplyMigrations(st); err != nil {
 		t.Fatal(err)
 	}
-	return env{svc: svc}
+	return env{svc: svc, st: st}
+}
+
+type queryingDirectory struct {
+	st *store.Store
+}
+
+func (d queryingDirectory) DescribeLink(module string, id int64) (string, string, bool) {
+	// Touch the store like the real app directory does; the single SQLite
+	// connection must already be released when this runs.
+	var one int
+	_ = d.st.DB().QueryRow(`SELECT 1`).Scan(&one)
+	if module == "skills" && id == 7 {
+		return "Go Engineering", "Skill", true
+	}
+	return "", "", false
+}
+
+func TestLinkedNodeListDoesNotDeadlock(t *testing.T) {
+	e := newEnv(t)
+	svc := e.svc
+	svc.SetLinkDirectory(queryingDirectory{st: e.st})
+	board, err := svc.CreateWhiteboard(whiteboards.WhiteboardInput{Title: "Linked"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.CreateNode(whiteboards.NodeInput{
+		BoardID: board.ID, Kind: "card", LinkedModule: "skills", LinkedID: 7, LinkedLabel: "Old",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	detail, err := svc.GetWhiteboard(board.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(detail.Nodes) != 1 || detail.Nodes[0].LinkedLabel != "Go Engineering" {
+		t.Fatalf("linked node not decorated: %+v", detail.Nodes)
+	}
 }
 
 func TestBoardCRUDAndTemplates(t *testing.T) {

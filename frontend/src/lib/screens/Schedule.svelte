@@ -518,17 +518,17 @@
     <div class="flex flex-wrap items-center gap-1.5">
       <button class="btn-secondary btn-sm" onclick={goToday}>Today</button>
       <div class="flex items-center gap-1">
-        <button class="icon-btn !h-8 !w-8" aria-label="Previous period" title="Previous" onclick={() => shift(-1)}>
+        <button class="icon-btn !h-9 !w-9" aria-label="Previous period" title="Previous" onclick={() => shift(-1)}>
           <ChevronLeft size={16} />
         </button>
-        <button class="icon-btn !h-8 !w-8" aria-label="Next period" title="Next" onclick={() => shift(1)}>
+        <button class="icon-btn !h-9 !w-9" aria-label="Next period" title="Next" onclick={() => shift(1)}>
           <ChevronRight size={16} />
         </button>
       </div>
       <div class="flex max-w-full items-center overflow-x-auto rounded-[7px] border border-line bg-surface p-0.5" role="tablist" aria-label="Calendar view">
         {#each scheduleViews as v (v.id)}
           <button
-            class="h-7 shrink-0 rounded-[5px] px-2.5 text-xs font-medium transition {view === v.id ? 'bg-accentsoft text-accent' : 'text-muted hover:text-ink'}"
+            class="h-8 shrink-0 rounded-[5px] px-2.5 text-xs font-medium transition {view === v.id ? 'bg-accentsoft text-accent' : 'text-muted hover:text-ink'}"
             role="tab"
             aria-selected={view === v.id}
             onclick={() => selectView(v.id)}
@@ -569,7 +569,7 @@
             {#if view !== "birthdays"} · {filteredOccurrences.length} event{filteredOccurrences.length === 1 ? "" : "s"}{/if}
           </span>
         </div>
-        <button class="btn-ghost !h-6 !px-1.5 !text-[11px]" onclick={clearCategoryFilter}>
+        <button class="btn-ghost !h-8 !px-2 !text-[11px]" onclick={clearCategoryFilter}>
           <X size={12} /> Clear filter
         </button>
       </div>
@@ -577,7 +577,7 @@
     {#if error && occurrences.length > 0}
       <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-bad/30 bg-badsoft px-3 py-2 text-[12px] text-bad">
         <span>Calendar refresh failed: {error}</span>
-        <button class="btn-ghost !h-6 !px-1.5 !text-[11px] !text-bad" onclick={retryAll}>Retry</button>
+        <button class="btn-ghost !h-8 !px-2 !text-[11px] !text-bad" onclick={retryAll}>Retry</button>
       </div>
     {/if}
 
@@ -610,7 +610,7 @@
             <span>
               {filteredOccurrences.length} event{filteredOccurrences.length === 1 ? "" : "s"}{#if categoryFilter && view !== "birthdays"} of {occurrences.length}{/if} in view
             </span>
-            <button class="btn-ghost !h-7 !px-1.5" aria-label="Refresh events" title="Refresh" onclick={() => void reloadEvents(true)}>
+            <button class="btn-ghost !h-8 !w-8 !px-0" aria-label="Refresh events" title="Refresh" onclick={() => void reloadEvents(true)}>
               <RefreshCw size={12} />
             </button>
           </div>
@@ -630,7 +630,7 @@
               {@const inMonth = isSameMonth(day, anchor)}
               {@const isTodayCell = day === today}
               <div
-                class="relative min-h-[116px] border-b border-r border-line p-1.5 transition [&:nth-child(7n)]:border-r-0 {isTodayCell ? 'bg-accentsoft/20 ring-1 ring-inset ring-accent/60' : inMonth ? 'bg-surface' : 'bg-surface2/30'}"
+                class="relative min-h-[116px] border-b border-r border-line px-0.5 py-1 min-[360px]:p-1.5 transition [&:nth-child(7n)]:border-r-0 {isTodayCell ? 'bg-accentsoft/20 ring-1 ring-inset ring-accent/60' : inMonth ? 'bg-surface' : 'bg-surface2/30'}"
               >
                 <button
                   type="button"
@@ -642,7 +642,7 @@
                   <div class="mb-1 flex items-center justify-between">
                     <button
                       type="button"
-                      class="pointer-events-auto flex h-6 w-6 items-center justify-center rounded-full text-[11.5px] font-semibold tabular-nums transition hover:bg-surface2 {isTodayCell ? 'bg-accent text-accentink' : inMonth ? 'text-ink' : 'text-muted'}"
+                      class="pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full text-[11.5px] font-semibold tabular-nums transition hover:bg-surface2 {isTodayCell ? 'bg-accent text-accentink' : inMonth ? 'text-ink' : 'text-muted'}"
                       aria-label={`Add event on ${formatDayLong(day)}`}
                       onclick={() => openNew(day)}
                     >
@@ -653,7 +653,7 @@
                     {#each visible as occ (occ.key)}
                       <button
                         type="button"
-                        class="pointer-events-auto flex w-full items-center gap-1 truncate rounded border-l-2 px-1 py-0.5 text-left text-[10.5px] font-medium leading-tight text-ink transition hover:brightness-95"
+                        class="pointer-events-auto flex min-h-8 w-full items-center gap-1 truncate rounded border-l-2 px-1 py-1 text-left text-[10.5px] font-medium leading-tight text-ink transition hover:brightness-95"
                         style={occStyle(occ)}
                         title={monthChipTitle(occ)}
                         onclick={() => (detailOcc = occ)}
@@ -669,7 +669,7 @@
                     {#if more > 0}
                       <button
                         type="button"
-                        class="pointer-events-auto w-full rounded px-1 py-0.5 text-left text-[10.5px] font-medium text-teal transition hover:bg-tealsoft"
+                        class="pointer-events-auto min-h-8 w-full rounded px-1 py-1 text-left text-[10.5px] font-medium text-teal transition hover:bg-tealsoft"
                         onclick={() => (dayDetail = day)}
                       >
                         +{more} more
@@ -754,7 +754,7 @@
                   {/each}
                   {#each col.timed as p (p.occ.key)}
                     {@const top = (p.startMin / 60) * HOUR_H}
-                    {@const height = Math.max(18, ((p.endMin - p.startMin) / 60) * HOUR_H - 2)}
+                    {@const height = Math.max(32, ((p.endMin - p.startMin) / 60) * HOUR_H - 2)}
                     <button
                       type="button"
                       class="absolute z-10 overflow-hidden rounded-md border-l-2 px-1 py-0.5 text-left text-[11px] leading-tight text-ink shadow-sm transition hover:z-20 hover:brightness-95"
@@ -811,7 +811,7 @@
                     <div class="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
-                        class="text-left text-[13.5px] font-semibold text-ink transition hover:text-teal"
+                        class="inline-flex min-h-8 items-center text-left text-[13.5px] font-semibold text-ink transition hover:text-teal"
                         onclick={() => (detailOcc = occ)}
                       >
                         {occ.title}
@@ -913,7 +913,7 @@
                     </div>
                     <button
                       type="button"
-                      class="btn-ghost !h-7 !w-7 shrink-0 !px-0"
+                      class="btn-ghost !h-8 !w-8 shrink-0 !px-0"
                       title={`Add ${group.meta.name} plan`}
                       aria-label={`Add ${group.meta.name} plan`}
                       onclick={() => openNewPlan(group.meta.name)}
@@ -1120,7 +1120,7 @@
       <div class="mb-1.5 flex items-center justify-between">
         <button
           type="button"
-          class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted transition hover:text-ink"
+          class="flex min-h-8 items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted transition hover:text-ink"
           onclick={() => selectView("birthdays")}
         >
           <Cake size={12} /> Birthdays
@@ -1128,7 +1128,7 @@
         {#if hasLocalBook}
           <button
             type="button"
-            class="btn-ghost !h-6 !w-6 !px-0"
+            class="btn-ghost !h-8 !w-8 !px-0"
             title="Add birthday"
             aria-label="Add birthday"
             onclick={openNewBirthday}
@@ -1192,14 +1192,16 @@
           {#each books as b (b.id)}
             {@const sub = b.subscription}
             <div class="flex items-start gap-2 rounded-lg px-1.5 py-1.5 transition hover:bg-surface2/60 {b.visible ? '' : 'opacity-60'}">
-              <input
-                type="checkbox"
-                class="mt-1 h-3.5 w-3.5 shrink-0 cursor-pointer accent-[var(--teal)]"
-                checked={b.visible}
-                disabled={busyBookId === b.id}
-                aria-label={`Show ${b.name} in the calendar`}
-                onchange={() => toggleBook(b)}
-              />
+              <label class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center">
+                <input
+                  type="checkbox"
+                  class="h-[18px] w-[18px] shrink-0 cursor-pointer accent-[var(--teal)]"
+                  checked={b.visible}
+                  disabled={busyBookId === b.id}
+                  aria-label={`Show ${b.name} in the calendar`}
+                  onchange={() => toggleBook(b)}
+                />
+              </label>
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1.5">
                   <span class="h-2.5 w-2.5 shrink-0 rounded-full" style="background:{b.color}"></span>
@@ -1222,7 +1224,7 @@
               {#if b.kind === "ics"}
                 <button
                   type="button"
-                  class="btn-ghost !h-7 !w-7 shrink-0 !px-0"
+                  class="btn-ghost !h-8 !w-8 shrink-0 !px-0"
                   title="Sync now"
                   aria-label={`Sync ${b.name} now`}
                   disabled={busyBookId === b.id}

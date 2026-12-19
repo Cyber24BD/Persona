@@ -125,9 +125,10 @@
           <span class="inline-flex items-center gap-1"><Wrench size={11} /> {ai.toolLog[ai.toolLog.length - 1]?.toolName}</span>
         {/if}
       </div>
-      <label class="flex cursor-pointer items-center gap-1.5 text-[11px] text-muted" title="Writes and updates run without asking. Delete actions always ask.">
+      <label class="flex min-h-8 cursor-pointer items-center gap-1.5 text-[11px] text-muted" title="Writes and updates run without asking. Delete actions always ask.">
         <input
           type="checkbox"
+          aria-label="Auto-approve writes"
           checked={ai.activeSession.autoApprove}
           onchange={(e) => void ai.setAutoApprove((e.currentTarget as HTMLInputElement).checked)}
         />
@@ -245,7 +246,7 @@
     <div class="mt-2 rounded-lg border border-warn/30 bg-warnsoft px-3 py-2.5 text-xs text-ink2">
       No AI provider is set up yet.
       {#if onopenproviders}
-        <button class="ml-1 font-semibold text-accent underline" onclick={onopenproviders}>Add a provider</button>
+        <button class="ml-1 inline-flex min-h-8 items-center px-1 font-semibold text-accent underline" onclick={onopenproviders}>Add a provider</button>
       {:else}
         Go to the Providers tab and add one, or use the KeyRoute preset.
       {/if}
@@ -258,6 +259,7 @@
       bind:this={inputEl}
       class="input min-h-[42px] max-h-32 flex-1 resize-none py-2.5"
       rows="1"
+      aria-label="Message Persona"
       bind:value={draft}
       placeholder={hasProvider ? "Ask Persona… (Enter to send, Shift+Enter for a new line)" : "Set up a provider to start chatting"}
       disabled={ai.running}

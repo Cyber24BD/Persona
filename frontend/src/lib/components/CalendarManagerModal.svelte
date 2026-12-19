@@ -327,7 +327,7 @@
     {#if error}
       <div class="mb-3 flex items-center justify-between gap-2 rounded-lg border border-bad/30 bg-badsoft px-3 py-2 text-[12px] text-bad">
         <span>{error}</span>
-        <button class="btn-ghost !h-6 !px-1.5 !text-[11px] !text-bad" onclick={() => load()}>Retry</button>
+        <button class="btn-ghost !h-8 !px-2 !text-[11px] !text-bad" onclick={() => load()}>Retry</button>
       </div>
     {/if}
 
@@ -357,14 +357,16 @@
         {#each books as b (b.id)}
           {@const isICS = b.kind === "ics"}
           <div class="flex items-start gap-3 px-3 py-2.5 {b.visible ? '' : 'opacity-65'}">
-            <input
-              type="checkbox"
-              class="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-[var(--teal)]"
-              checked={b.visible}
-              disabled={busyId === b.id}
-              aria-label={`Show ${b.name} in the calendar`}
-              onchange={() => toggleVisible(b)}
-            />
+            <label class="mt-0.5 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center">
+              <input
+                type="checkbox"
+                class="h-4 w-4 cursor-pointer accent-[var(--teal)]"
+                checked={b.visible}
+                disabled={busyId === b.id}
+                aria-label={`Show ${b.name} in the calendar`}
+                onchange={() => toggleVisible(b)}
+              />
+            </label>
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="h-3 w-3 shrink-0 rounded-full" style="background:{b.color}"></span>
@@ -473,7 +475,7 @@
           {#each calendarColors as c (c)}
             <button
               type="button"
-              class="flex h-7 w-7 items-center justify-center rounded-full transition {color.toLowerCase() === c.toLowerCase() ? 'ring-2 ring-offset-2 ring-offset-surface' : 'hover:scale-110'}"
+              class="flex h-8 w-8 items-center justify-center rounded-full transition {color.toLowerCase() === c.toLowerCase() ? 'ring-2 ring-offset-2 ring-offset-surface' : 'hover:scale-110'}"
               style="background:{c};--tw-ring-color:{c}"
               aria-label={`Color ${c}`}
               aria-pressed={color.toLowerCase() === c.toLowerCase()}
@@ -482,10 +484,10 @@
               {#if color.toLowerCase() === c.toLowerCase()}<Check size={13} class="text-white" />{/if}
             </button>
           {/each}
-          <label class="ml-1 inline-flex h-7 items-center gap-1.5 rounded-md border border-line px-2 text-[11px] text-muted hover:border-linestrong hover:text-ink">
+          <label class="ml-1 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-line px-2 text-[11px] text-muted hover:border-linestrong hover:text-ink">
             <input
               type="color"
-              class="h-4 w-4 cursor-pointer border-0 bg-transparent p-0"
+              class="h-8 w-8 cursor-pointer border-0 bg-transparent p-0"
               value={color}
               aria-label="Custom calendar color"
               oninput={(e) => (color = (e.currentTarget as HTMLInputElement).value)}
@@ -496,8 +498,8 @@
       </div>
 
       {#if mode === "edit"}
-        <label class="flex cursor-pointer items-center gap-2 rounded-[8px] border border-line bg-surface px-3 py-2.5 text-[13px] text-ink2">
-          <input type="checkbox" class="h-4 w-4 accent-[var(--teal)]" bind:checked={visible} />
+        <label class="flex min-h-8 cursor-pointer items-center gap-2 rounded-[8px] border border-line bg-surface px-3 py-2.5 text-[13px] text-ink2">
+          <input type="checkbox" class="h-4 w-4 accent-[var(--teal)]" aria-label="Show this calendar in the schedule" bind:checked={visible} />
           Show this calendar in the schedule
         </label>
       {/if}

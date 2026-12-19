@@ -75,7 +75,7 @@
         {#each moods as m (m.value)}
           <button
             type="button"
-            class="flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12px] transition {moodValue === m.value ? 'border-accent/50 bg-accentsoft text-ink' : 'border-line bg-surface text-muted hover:border-linestrong hover:text-ink'}"
+            class="flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12px] transition {moodValue === m.value ? 'border-accent/50 bg-accentsoft text-ink' : 'border-line bg-surface text-muted hover:border-linestrong hover:text-ink'}"
             aria-pressed={moodValue === m.value}
             title={m.label}
             onclick={() => (moodValue = moodValue === m.value ? 0 : m.value)}

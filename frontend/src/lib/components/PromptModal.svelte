@@ -50,7 +50,7 @@
 <Modal {title} {subtitle} onclose={busy ? () => {} : onclose}>
   <form onsubmit={submit}>
     <label class="label" for="prompt-modal-input">{label}</label>
-    <input id="prompt-modal-input" class="input" bind:value={text} {placeholder} use:focusOnMount />
+    <input id="prompt-modal-input" class="input" aria-label={label} bind:value={text} {placeholder} use:focusOnMount />
     {#if error}<p class="mt-2 text-xs text-bad">{error}</p>{/if}
   </form>
   {#snippet footer()}

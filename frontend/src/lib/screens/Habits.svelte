@@ -700,14 +700,14 @@
                   {#if h.reminderTime}<span class="chip-neutral"><Clock size={11} /> {h.reminderTime}</span>{/if}
                 </div>
               </div>
-              <div class="flex shrink-0 items-center gap-0.5 opacity-100 transition sm:opacity-0 sm:focus-within:opacity-100 sm:group-hover:opacity-100">
-                <button class="btn-ghost !h-7 !w-7 !px-0" title="Edit habit" aria-label={`Edit ${h.name}`} onclick={(e) => { e.stopPropagation(); editing = h; }}>
+              <div class="flex shrink-0 items-center gap-0.5 opacity-100 transition min-[900px]:opacity-0 min-[900px]:focus-within:opacity-100 min-[900px]:group-hover:opacity-100">
+                <button class="btn-ghost !h-8 !w-8 !px-0" title="Edit habit" aria-label={`Edit ${h.name}`} onclick={(e) => { e.stopPropagation(); editing = h; }}>
                   <Pencil size={13} />
                 </button>
-                <button class="btn-ghost !h-7 !w-7 !px-0" title="Archive habit" aria-label={`Archive ${h.name}`} onclick={(e) => { e.stopPropagation(); void toggleArchived(h); }}>
+                <button class="btn-ghost !h-8 !w-8 !px-0" title="Archive habit" aria-label={`Archive ${h.name}`} onclick={(e) => { e.stopPropagation(); void toggleArchived(h); }}>
                   <Archive size={13} />
                 </button>
-                <button class="btn-ghost !h-7 !w-7 !px-0 hover:!bg-badsoft hover:!text-bad" title="Delete habit" aria-label={`Delete ${h.name}`} onclick={(e) => { e.stopPropagation(); deleting = h; }}>
+                <button class="btn-ghost !h-8 !w-8 !px-0 hover:!bg-badsoft hover:!text-bad" title="Delete habit" aria-label={`Delete ${h.name}`} onclick={(e) => { e.stopPropagation(); deleting = h; }}>
                   <Trash2 size={13} />
                 </button>
               </div>
@@ -763,17 +763,17 @@
                   <HIcon size={18} />
                 </span>
                 <div class="min-w-0 flex-1">
-                  <button class="block max-w-full truncate text-left text-[13px] font-semibold hover:text-accent" onclick={() => app.openHabit(h.id)}>{h.name}</button>
+                  <button class="block min-h-8 max-w-full truncate py-1 text-left text-[13px] font-semibold hover:text-accent" onclick={() => app.openHabit(h.id)}>{h.name}</button>
                   <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
                     <span class="chip-neutral">Archived</span>
                     {#if h.archivedAt}<span>on {archivedDay(h.archivedAt)}</span>{/if}
                   </div>
                 </div>
                 <div class="flex shrink-0 items-center gap-1">
-                  <button class="btn-ghost !h-7 !px-2 !text-[11px]" title="Restore habit" aria-label={`Restore ${h.name}`} onclick={() => toggleArchived(h)}>
+                  <button class="btn-ghost !h-8 !px-2 !text-[11px]" title="Restore habit" aria-label={`Restore ${h.name}`} onclick={() => toggleArchived(h)}>
                     <ArchiveRestore size={13} /> Restore
                   </button>
-                  <button class="btn-ghost !h-7 !w-7 !px-0 hover:!bg-badsoft hover:!text-bad" title="Delete habit" aria-label={`Delete ${h.name}`} onclick={() => (deleting = h)}>
+                  <button class="btn-ghost !h-8 !w-8 !px-0 hover:!bg-badsoft hover:!text-bad" title="Delete habit" aria-label={`Delete ${h.name}`} onclick={() => (deleting = h)}>
                     <Trash2 size={13} />
                   </button>
                 </div>

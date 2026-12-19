@@ -331,11 +331,19 @@ The shared Svelte UI uses `frontend/src/app.css` and `App.svelte` responsive bre
   `isMobileViewport()` (`matchMedia("(max-width: 899px)")`) for layout-specific behavior.
 - Notes uses single-pane library/list/editor navigation on mobile with back controls and the
   same desktop 3-column layout at `>= 900px`.
-- Whiteboard editor uses `h-dvh`, a compact header, hides the minimap on mobile, opens the
-  inspector as a right overlay with a dimmed backdrop, constrains tool panels to the viewport,
-  and keeps tool panels mutually exclusive with the inspector.
+- Whiteboard editor uses `h-dvh`, a compact header that wraps into two rows below 640 px so the
+  board title stays readable and all actions remain reachable, hides the minimap on mobile,
+  opens the inspector as a right overlay with a dimmed backdrop, constrains tool panels to the
+  viewport, and keeps tool panels mutually exclusive with the inspector.
 - Project/habit/skill detail headers stack vertically below 900px and return to side-by-side at
   desktop widths; `PageHeader` action rows wrap within the viewport.
+- Pixel-perfect mobile pass: shared interactive controls meet the 32 px touch-target standard;
+  hover-only row actions stay visible on touch devices; long toasts wrap within the viewport and
+  keep Dismiss on-screen; project tag suggestions, Notes library notebook rows and actions,
+  habit mood chips, whiteboard picker tabs/background controls/flow controls, and modal inputs
+  have adequate hit areas and explicit labels; inline add-card and detail inputs are usable on
+  narrow phones. Scaled whiteboard canvas content follows the canvas zoom, while canvas chrome
+  and inspector controls remain full-size.
 - Android hardware/gesture back dispatches `persona:back`; shared handlers close nested modals,
   navigation/drawers, mobile Notes panes, whiteboard label editing/selection/tool/inspector,
   and project/habit/skill detail views before the host exits at the root.
@@ -400,6 +408,28 @@ The shared Svelte UI uses `frontend/src/app.css` and `App.svelte` responsive bre
   are configured). Verified with `aapt2 dump badging` and `apksigner verify --verbose
   --print-certs`, installed on `emulator-5554`, launched, and checked for crashes in logcat.
   SHA-256: `7bd66ed7215115436342c0091a30cfba87238c9b4abef50540b83ed879d22afd`
+  (artifact in gitignored `bin/`).
+- Final pixel-perfect mobile QC after the shared UI polish: full base-screen sweep at
+  412×839 light, 360×800 dark and 320×640 light (all screens; only documented audit false
+  positives remain: checkbox inputs inside >=32 px labels, intentional `line-clamp`, scrollable
+  SQL `pre`, table scroll), plus dynamic modal/flow checks for Projects (new/tag suggestions,
+  add card, columns, boards, cards), Todos, AI (tabs, provider add/edit/delete), MCP, Notes
+  (library rows, notebook edit/delete, links panel, link record, export toast, delete confirm),
+  Schedule (calendars add/edit, event detail/edit, birthday repeat interval), Whiteboards
+  (create, picker tabs, templates, editor header/inspector, linked-record open), Habits
+  (new/edit/delete, check-in note, log/edit/delete, mood chips), Skills (detail, edit/delete,
+  goals, certificates), Business (client/deal/product/stage/invoice/money/time modals),
+  Updates (report expansion), and Backup & Data/Cloud Sync (confirms, provider forms, restore
+  confirm). SQLite single-connection deadlocks in Business money/time and Whiteboard directory
+  hydration were fixed by reading labels after `rows.Close()`, with regression tests.
+- Final post-polish fat release APK built with `androidtool` (`arm64` + `amd64`, production
+  tags): `bin/persona.apk`, 18,970,891 bytes, package `com.persona.app` versionName `0.1.0`,
+  ABIs `arm64-v8a` and `x86_64`, limited to the six permissions above plus the AndroidX
+  `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, signed with the debug keystore fallback.
+  Verified with `aapt2 dump badging` and `apksigner verify --verbose --print-certs`, installed
+  and launched on `emulator-5554` (`MainActivity` displayed, Wails bridge initialized, no
+  crashes), and confirmed the compiled `libwails.so` contains the final frontend assets.
+  SHA-256: `8da82964ad6807500ac58a2cbe643c5c4a3d82dd494970a353a11afbe81078d2`
   (artifact in gitignored `bin/`).
 
 ---

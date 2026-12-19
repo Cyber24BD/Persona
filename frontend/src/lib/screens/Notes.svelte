@@ -841,7 +841,7 @@
         <Plus size={15} /> New note
       </button>
       <button
-        class="btn-accent !rounded-l-none !border-l-accent/25 !px-2"
+        class="btn-accent !w-9 !rounded-l-none !border-l-accent/25 !px-0"
         aria-label="New note options"
         aria-haspopup="menu"
         aria-expanded={openMenu === "new"}
@@ -881,40 +881,40 @@
     <div class="flex items-center justify-between border-b border-line px-3 py-2.5">
       <div class="flex items-center gap-1.5">
         {#if mobile}
-          <button class="btn-ghost !h-7 !w-7 !px-0" title="Back to notes" aria-label="Back to notes" onclick={() => (mobilePane = "list")}>
+          <button class="btn-ghost !h-8 !w-8 !px-0" title="Back to notes" aria-label="Back to notes" onclick={() => (mobilePane = "list")}>
             <ArrowLeft size={15} />
           </button>
         {/if}
         <span class="eyebrow !text-[10px]">Library</span>
       </div>
-      <button class="btn-ghost !h-7 !w-7 !px-0" title="New notebook" aria-label="New notebook" onclick={() => (showNotebookModal = true)}>
+      <button class="btn-ghost !h-8 !w-8 !px-0" title="New notebook" aria-label="New notebook" onclick={() => (showNotebookModal = true)}>
         <Plus size={14} />
       </button>
     </div>
     <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-2.5">
       <div class="space-y-0.5">
         <button
-          class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12.5px] font-medium transition {view === 'all' && notebookFilter == null && tagFilter == null ? 'bg-rosesoft text-rose' : 'text-ink2 hover:bg-surface2'}"
+          class="flex min-h-8 w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12.5px] font-medium transition {view === 'all' && notebookFilter == null && tagFilter == null ? 'bg-rosesoft text-rose' : 'text-ink2 hover:bg-surface2'}"
           onclick={() => setSmartView("all")}
         >
           <NotebookPen size={14} /> <span class="flex-1">All notes</span>
           <span class="num text-[10px] text-muted">{allNotes.length}</span>
         </button>
         <button
-          class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12.5px] font-medium transition {view === 'pinned' && notebookFilter == null && tagFilter == null ? 'bg-rosesoft text-rose' : 'text-ink2 hover:bg-surface2'}"
+          class="flex min-h-8 w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12.5px] font-medium transition {view === 'pinned' && notebookFilter == null && tagFilter == null ? 'bg-rosesoft text-rose' : 'text-ink2 hover:bg-surface2'}"
           onclick={() => setSmartView("pinned")}
         >
           <Pin size={14} /> <span class="flex-1">Pinned</span>
           <span class="num text-[10px] text-muted">{pinnedCount}</span>
         </button>
         <button
-          class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12.5px] font-medium transition {view === 'recent' && notebookFilter == null && tagFilter == null ? 'bg-rosesoft text-rose' : 'text-ink2 hover:bg-surface2'}"
+          class="flex min-h-8 w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12.5px] font-medium transition {view === 'recent' && notebookFilter == null && tagFilter == null ? 'bg-rosesoft text-rose' : 'text-ink2 hover:bg-surface2'}"
           onclick={() => setSmartView("recent")}
         >
           <Clock size={14} /> <span class="flex-1">Recent</span>
         </button>
         <button
-          class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12.5px] font-medium transition {view === 'brainstorm' && notebookFilter == null && tagFilter == null ? 'bg-rosesoft text-rose' : 'text-ink2 hover:bg-surface2'}"
+          class="flex min-h-8 w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12.5px] font-medium transition {view === 'brainstorm' && notebookFilter == null && tagFilter == null ? 'bg-rosesoft text-rose' : 'text-ink2 hover:bg-surface2'}"
           onclick={() => setSmartView("brainstorm")}
         >
           <Lightbulb size={14} /> <span class="flex-1">Brainstorm</span>
@@ -931,19 +931,19 @@
             {#each notebooks as nb (nb.id)}
               <div class="group relative flex items-center rounded-lg {notebookFilter === nb.id ? 'bg-rosesoft text-rose' : 'text-ink2 hover:bg-surface2'}">
                 <button
-                  class="flex w-full items-center gap-2 px-2 py-1.5 pr-12 text-left text-[12.5px] font-medium"
+                  class="flex min-h-8 w-full items-center gap-2 px-2 py-1.5 pr-[76px] text-left text-[12.5px] font-medium min-[900px]:pr-12"
                   onclick={() => setNotebookFilter(nb.id)}
                 >
                   <span class="h-2.5 w-2.5 shrink-0 rounded-full" style="background:{nb.color}"></span>
                   <span class="min-w-0 flex-1 truncate">{nb.name}</span>
-                  <span class="num text-[10px] text-muted transition group-hover:opacity-0">{nb.noteCount}</span>
+                  <span class="num text-[10px] text-muted transition min-[900px]:group-hover:opacity-0">{nb.noteCount}</span>
                 </button>
-                <div class="absolute right-1 flex items-center gap-0.5 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100">
-                  <button class="flex h-6 w-6 items-center justify-center rounded text-muted transition hover:bg-surface hover:text-ink" title="Edit notebook" aria-label={`Edit notebook ${nb.name}`} onclick={(e) => { e.stopPropagation(); editingNotebook = nb; }}>
-                    <Pencil size={12} />
+                <div class="absolute right-1 flex items-center gap-0.5 opacity-100 transition group-focus-within:opacity-100 min-[900px]:opacity-0 min-[900px]:group-hover:opacity-100">
+                  <button class="flex h-8 w-8 items-center justify-center rounded text-muted transition hover:bg-surface hover:text-ink" title="Edit notebook" aria-label={`Edit notebook ${nb.name}`} onclick={(e) => { e.stopPropagation(); editingNotebook = nb; }}>
+                    <Pencil size={13} />
                   </button>
-                  <button class="flex h-6 w-6 items-center justify-center rounded text-muted transition hover:bg-surface hover:text-bad" title="Delete notebook" aria-label={`Delete notebook ${nb.name}`} onclick={(e) => { e.stopPropagation(); deletingNotebook = nb; }}>
-                    <Trash2 size={12} />
+                  <button class="flex h-8 w-8 items-center justify-center rounded text-muted transition hover:bg-surface hover:text-bad" title="Delete notebook" aria-label={`Delete notebook ${nb.name}`} onclick={(e) => { e.stopPropagation(); deletingNotebook = nb; }}>
+                    <Trash2 size={13} />
                   </button>
                 </div>
               </div>
@@ -960,7 +960,7 @@
           <div class="space-y-0.5">
             {#each tagCounts as t (t.name)}
               <button
-                class="flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-[12px] transition {tagFilter === t.name ? 'bg-rosesoft font-medium text-rose' : 'text-ink2 hover:bg-surface2'}"
+                class="flex min-h-8 w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-[12px] transition {tagFilter === t.name ? 'bg-rosesoft font-medium text-rose' : 'text-ink2 hover:bg-surface2'}"
                 onclick={() => setTagFilter(t.name)}
               >
                 <span class="text-muted">#</span>
@@ -988,14 +988,14 @@
           <div class="relative min-w-0 flex-1">
             <Search size={14} class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
             <input
-              class="input !py-2 !pl-8 !pr-8 !text-[12.5px]"
+              class="input !h-9 !py-2 !pl-8 !pr-9 !text-[12.5px]"
               placeholder="Search notes…"
               aria-label="Search notes"
               value={searchInput}
               oninput={onSearchInput}
             />
             {#if searchInput}
-              <button class="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-muted hover:bg-surface2 hover:text-ink" aria-label="Clear search" onclick={clearFilter}>
+              <button class="absolute right-0.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded text-muted hover:bg-surface2 hover:text-ink" aria-label="Clear search" onclick={clearFilter}>
                 <X size={13} />
               </button>
             {/if}
@@ -1101,7 +1101,7 @@
         <div class="min-w-0 flex-1">
           <input
             bind:this={titleEl}
-            class="w-full border-0 bg-transparent text-[22px] font-semibold leading-tight tracking-[-0.02em] text-ink outline-none placeholder:text-muted/50"
+            class="min-h-8 w-full border-0 bg-transparent text-[22px] font-semibold leading-tight tracking-[-0.02em] text-ink outline-none placeholder:text-muted/50"
             value={title}
             oninput={onTitleInput}
             placeholder={detail.note.type === "brainstorm" ? "Brainstorm title" : "Note title"}
@@ -1127,7 +1127,7 @@
         </div>
         <div class="flex shrink-0 items-center gap-1">
           <button
-            class="btn-ghost !h-8 !w-8 !px-0 {notePinned ? '!text-rose' : ''}"
+            class="btn-ghost !h-9 !w-9 !px-0 {notePinned ? '!text-rose' : ''}"
             title={notePinned ? "Unpin note" : "Pin note"}
             aria-label={notePinned ? "Unpin note" : "Pin note"}
             aria-pressed={notePinned}
@@ -1135,10 +1135,10 @@
           >
             <Pin size={16} class={notePinned ? "fill-current" : ""} />
           </button>
-          <button class="btn-ghost !h-8 !w-8 !px-0" title="Export note as Markdown" aria-label="Export note as Markdown" onclick={() => void exportNote()}>
+          <button class="btn-ghost !h-9 !w-9 !px-0" title="Export note as Markdown" aria-label="Export note as Markdown" onclick={() => void exportNote()}>
             <FileDown size={16} />
           </button>
-          <button class="btn-ghost !h-8 !w-8 !px-0 hover:!bg-badsoft hover:!text-bad" title="Delete note" aria-label="Delete note" onclick={() => (deletingNote = detail?.note ?? null)}>
+          <button class="btn-ghost !h-9 !w-9 !px-0 hover:!bg-badsoft hover:!text-bad" title="Delete note" aria-label="Delete note" onclick={() => (deletingNote = detail?.note ?? null)}>
             <Trash2 size={16} />
           </button>
         </div>
@@ -1191,10 +1191,10 @@
             onkeydown={onTagsKeydown}
           />
           {#if detail.note.type === "note"}
-            <label class="inline-flex h-8 items-center gap-1 rounded-[6px] border border-line bg-surface px-2 text-[11px] text-muted" title="Note color">
+            <label class="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-[6px] border border-line bg-surface px-2 text-[11px] text-muted" title="Note color">
               <input
                 type="color"
-                class="h-4 w-4 cursor-pointer border-0 bg-transparent p-0"
+                class="h-8 w-8 cursor-pointer border-0 bg-transparent p-0"
                 value={noteColor || "#b83a6b"}
                 aria-label="Note color"
                 onchange={onColorChange}
@@ -1225,7 +1225,7 @@
             {#each attachments as att (att.id)}
               <div class="inline-flex max-w-[240px] items-center overflow-hidden rounded-md border border-line bg-surface2/50">
                 <button
-                  class="inline-flex min-w-0 items-center gap-1.5 px-2 py-1 text-[11px] text-ink2 transition hover:bg-surface2 hover:text-ink"
+                  class="inline-flex min-h-8 min-w-0 items-center gap-1.5 px-2 py-1 text-[11px] text-ink2 transition hover:bg-surface2 hover:text-ink"
                   title={`${att.fileName} · ${formatBytes(att.sizeBytes)}${att.pending ? " · Ready to sync — click to download" : ""}`}
                   onclick={() => void openAttachment(att)}
                 >
@@ -1240,7 +1240,7 @@
                   <span class="shrink-0 text-[10px] text-muted">{formatBytes(att.sizeBytes)}</span>
                 </button>
                 <button
-                  class="flex h-6 w-6 shrink-0 items-center justify-center border-l border-line text-muted transition hover:bg-badsoft hover:text-bad"
+                  class="flex h-8 w-8 shrink-0 items-center justify-center border-l border-line text-muted transition hover:bg-badsoft hover:text-bad"
                   title="Remove attachment"
                   aria-label={`Remove attachment ${att.fileName}`}
                   onclick={() => (deletingAttachment = att)}
@@ -1282,16 +1282,16 @@
                   {#each entityLinks as l (l.id)}
                     <span class="inline-flex items-center overflow-hidden rounded-md border border-line bg-surface">
                       {#if l.toModule === "notes" && l.toId > 0}
-                        <button class="px-2 py-1 text-[11px] font-medium text-ink2 transition hover:text-accent" title="Open linked note" onclick={() => void openNoteById(l.toId)}>
+                        <button class="min-h-8 px-2 py-1 text-[11px] font-medium text-ink2 transition hover:text-accent" title="Open linked note" onclick={() => void openNoteById(l.toId)}>
                           {l.label} <span class="text-muted">· Note</span>
                         </button>
                       {:else}
-                        <span class="px-2 py-1 text-[11px] font-medium text-ink2">
-                          {l.label} <span class="text-muted">· {linkModuleLabel(l.toModule)}</span>
+                        <span class="inline-flex min-h-8 items-center px-2 py-1 text-[11px] font-medium text-ink2">
+                          {l.label} <span class="ml-1 text-muted">· {linkModuleLabel(l.toModule)}</span>
                         </span>
                       {/if}
                       <button
-                        class="flex h-6 w-6 items-center justify-center border-l border-line text-muted transition hover:bg-badsoft hover:text-bad"
+                        class="flex h-8 w-8 shrink-0 items-center justify-center border-l border-line text-muted transition hover:bg-badsoft hover:text-bad"
                         title="Remove link"
                         aria-label={`Remove link ${l.label}`}
                         onclick={() => void removeEntityLink(l)}

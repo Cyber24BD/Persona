@@ -409,7 +409,7 @@
 
 <div class="mb-6">
   <nav class="mb-2 text-[12px] text-muted" aria-label="Breadcrumb">
-    <button class="transition hover:text-ink" onclick={onBack}>Skills</button>
+    <button class="inline-flex min-h-8 min-w-8 -ml-1 items-center rounded px-1 transition hover:text-ink" onclick={onBack}>Skills</button>
     <span class="mx-1.5">/</span>
     <span class="text-ink2">{skill?.name ?? "Skill"}</span>
   </nav>
@@ -535,11 +535,11 @@
                 <div class="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label class="label" for="log-date">Date</label>
-                    <input id="log-date" type="date" class="input !h-9" max={today} bind:value={logDate} />
+                    <input id="log-date" type="date" class="input !h-9" aria-label="Practice date" max={today} bind:value={logDate} />
                   </div>
                   <div>
                     <label class="label" for="log-minutes">Minutes practiced</label>
-                    <input id="log-minutes" type="number" min="0" max="10000" step="1" class="input !h-9" bind:value={logMinutes} />
+                    <input id="log-minutes" type="number" min="0" max="10000" step="1" class="input !h-9" aria-label="Minutes practiced" bind:value={logMinutes} />
                   </div>
                 </div>
                 <div>
@@ -556,17 +556,18 @@
                   <input
                     id="log-progress"
                     type="range"
+                    aria-label="Set progress"
                     min="0"
                     max="100"
                     step="1"
-                    class="mt-2 w-full accent-[var(--violet)]"
+                    class="mt-2 h-8 w-full accent-[var(--violet)]"
                     bind:value={logTargetProgress}
                     oninput={() => (logTouched = true)}
                   />
                   {#if logDelta !== 0}
                     <button
                       type="button"
-                      class="mt-1 text-[11px] text-muted underline-offset-2 hover:text-ink hover:underline"
+                      class="mt-1 inline-flex min-h-8 items-center text-[11px] text-muted underline-offset-2 hover:text-ink hover:underline"
                       onclick={() => {
                         logTargetProgress = skill.progress;
                         logTouched = false;
@@ -631,7 +632,7 @@
                 {@const due = g.dueDate ? dueInfo(g.dueDate, today, g.done) : null}
                 <div class="group flex items-start gap-3 border-b border-line px-4 py-2.5 last:border-b-0">
                   <button
-                    class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted transition hover:border-violet hover:text-violet"
+                    class="-ml-1 mt-0 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted transition hover:border-violet hover:text-violet"
                     aria-label={g.done ? `Mark ${g.title} not done` : `Mark ${g.title} done`}
                     aria-pressed={g.done}
                     disabled={goalBusyId === g.id}
@@ -651,11 +652,11 @@
                       {/if}
                     </div>
                   </div>
-                  <div class="flex shrink-0 items-center gap-0.5 opacity-100 transition sm:opacity-0 sm:focus-within:opacity-100 sm:group-hover:opacity-100">
-                    <button class="btn-ghost !h-6 !w-6 !px-0" title="Edit goal" aria-label={`Edit goal ${g.title}`} onclick={() => (goalModal = { goal: g })}>
+                  <div class="flex shrink-0 items-center gap-0.5 opacity-100 transition min-[900px]:opacity-0 min-[900px]:focus-within:opacity-100 min-[900px]:group-hover:opacity-100">
+                    <button class="btn-ghost !h-8 !w-8 !px-0" title="Edit goal" aria-label={`Edit goal ${g.title}`} onclick={() => (goalModal = { goal: g })}>
                       <Pencil size={12} />
                     </button>
-                    <button class="btn-ghost !h-6 !w-6 !px-0 hover:!bg-badsoft hover:!text-bad" title="Delete goal" aria-label={`Delete goal ${g.title}`} onclick={() => askDeleteGoal(g)}>
+                    <button class="btn-ghost !h-8 !w-8 !px-0 hover:!bg-badsoft hover:!text-bad" title="Delete goal" aria-label={`Delete goal ${g.title}`} onclick={() => askDeleteGoal(g)}>
                       <Trash2 size={12} />
                     </button>
                   </div>
@@ -715,11 +716,11 @@
                       <p class="mt-1 whitespace-pre-wrap text-[12px] leading-relaxed text-ink2">{r.notes}</p>
                     {/if}
                   </div>
-                  <div class="flex shrink-0 items-center gap-0.5 opacity-100 transition sm:opacity-0 sm:focus-within:opacity-100 sm:group-hover:opacity-100">
-                    <button class="btn-ghost !h-6 !w-6 !px-0" title="Edit resource" aria-label={`Edit resource ${r.title}`} onclick={() => (resourceModal = { resource: r })}>
+                  <div class="flex shrink-0 items-center gap-0.5 opacity-100 transition min-[900px]:opacity-0 min-[900px]:focus-within:opacity-100 min-[900px]:group-hover:opacity-100">
+                    <button class="btn-ghost !h-8 !w-8 !px-0" title="Edit resource" aria-label={`Edit resource ${r.title}`} onclick={() => (resourceModal = { resource: r })}>
                       <Pencil size={12} />
                     </button>
-                    <button class="btn-ghost !h-6 !w-6 !px-0 hover:!bg-badsoft hover:!text-bad" title="Delete resource" aria-label={`Delete resource ${r.title}`} onclick={() => askDeleteResource(r)}>
+                    <button class="btn-ghost !h-8 !w-8 !px-0 hover:!bg-badsoft hover:!text-bad" title="Delete resource" aria-label={`Delete resource ${r.title}`} onclick={() => askDeleteResource(r)}>
                       <Trash2 size={12} />
                     </button>
                   </div>
@@ -762,10 +763,10 @@
                       </div>
                     </div>
                     <div class="flex shrink-0 items-center gap-0.5">
-                      <button class="btn-ghost !h-6 !w-6 !px-0" title="Edit certificate" aria-label={`Edit certificate ${c.title}`} onclick={() => (certModal = { cert: c })}>
+                      <button class="btn-ghost !h-8 !w-8 !px-0" title="Edit certificate" aria-label={`Edit certificate ${c.title}`} onclick={() => (certModal = { cert: c })}>
                         <Pencil size={12} />
                       </button>
-                      <button class="btn-ghost !h-6 !w-6 !px-0 hover:!bg-badsoft hover:!text-bad" title="Delete certificate" aria-label={`Delete certificate ${c.title}`} onclick={() => askDeleteCertificate(c)}>
+                      <button class="btn-ghost !h-8 !w-8 !px-0 hover:!bg-badsoft hover:!text-bad" title="Delete certificate" aria-label={`Delete certificate ${c.title}`} onclick={() => askDeleteCertificate(c)}>
                         <Trash2 size={12} />
                       </button>
                     </div>
@@ -815,7 +816,7 @@
                             {#if c.attachmentSize > 0}<span class="shrink-0 text-[10px] text-muted">{formatBytes(c.attachmentSize)}</span>{/if}
                           </button>
                           <button
-                            class="flex h-6 w-6 shrink-0 items-center justify-center border-l border-line text-muted transition hover:bg-badsoft hover:text-bad"
+                            class="flex h-8 w-8 shrink-0 items-center justify-center border-l border-line text-muted transition hover:bg-badsoft hover:text-bad"
                             title="Remove attachment"
                             aria-label={`Remove attachment from ${c.title}`}
                             onclick={() => askRemoveAttachment(c)}
@@ -824,7 +825,7 @@
                           </button>
                         </div>
                         <button
-                          class="btn-ghost !h-7 !px-2 !text-[11px]"
+                          class="btn-ghost !h-8 !px-2 !text-[11px]"
                           title="Replace attachment"
                           onclick={() => pickCertFile(c.id)}
                           disabled={uploadingCertId === c.id}
@@ -835,7 +836,7 @@
                       </div>
                     {:else}
                       <button
-                        class="btn-secondary !h-7 !px-2.5 !text-[11px]"
+                        class="btn-secondary !h-8 !px-2.5 !text-[11px]"
                         title="Attach an image or PDF"
                         onclick={() => pickCertFile(c.id)}
                         disabled={uploadingCertId === c.id}
@@ -925,7 +926,7 @@
                     {/if}
                   </div>
                   <button
-                    class="btn-ghost !h-6 !w-6 !shrink-0 !px-0 opacity-100 transition hover:!bg-badsoft hover:!text-bad sm:opacity-0 sm:focus-within:opacity-100 sm:group-hover:opacity-100"
+                    class="btn-ghost !h-8 !w-8 !shrink-0 !px-0 opacity-100 transition hover:!bg-badsoft hover:!text-bad min-[900px]:opacity-0 min-[900px]:focus-within:opacity-100 min-[900px]:group-hover:opacity-100"
                     title="Delete log"
                     aria-label={`Delete progress log ${l.date}`}
                     onclick={() => askDeleteLog(l.id, l.date)}

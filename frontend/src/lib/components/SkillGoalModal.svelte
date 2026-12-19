@@ -64,7 +64,7 @@
     </div>
     <div>
       <label class="label" for="goal-due">Due date (optional)</label>
-      <input id="goal-due" type="date" class="input" bind:value={dueDate} />
+      <input id="goal-due" type="date" class="input" aria-label="Due date" bind:value={dueDate} />
     </div>
     {#if error}<p class="rounded-lg border border-bad/30 bg-badsoft px-3 py-2 text-[12px] text-bad">{error}</p>{/if}
   </form>

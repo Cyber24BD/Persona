@@ -174,11 +174,11 @@
     <div class="grid gap-3 sm:grid-cols-3">
       <div>
         <label class="label" for="money-amount">Amount</label>
-        <input id="money-amount" type="number" min="0.01" step="0.01" class="input" bind:value={amount} use:focusOnMount />
+        <input id="money-amount" type="number" min="0.01" step="0.01" class="input" aria-label="Amount" bind:value={amount} use:focusOnMount />
       </div>
       <div>
         <label class="label" for="money-date">Date</label>
-        <input id="money-date" type="date" class="input" bind:value={date} />
+        <input id="money-date" type="date" class="input" aria-label="Date" bind:value={date} />
       </div>
       <div>
         <label class="label" for="money-category">Category</label>

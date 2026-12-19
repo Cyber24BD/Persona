@@ -376,7 +376,7 @@
     <div class="relative">
       <Search size={13} class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
       <input
-        class="input !w-[150px] !py-1.5 !pl-7 !text-xs"
+        class="input !h-9 !w-[150px] !py-1.5 !pl-7 !text-xs"
         placeholder="Search todos…"
         value={search}
         aria-label="Search todos"
@@ -387,7 +387,7 @@
       />
     </div>
     <select
-      class="input !w-auto !py-1.5 !text-xs"
+      class="input !h-9 !w-auto !py-1.5 !text-xs"
       value={projectId}
       aria-label="Filter by project"
       onchange={(e) => {
@@ -401,7 +401,7 @@
       {/each}
     </select>
     <select
-      class="input !w-auto !py-1.5 !text-xs"
+      class="input !h-9 !w-auto !py-1.5 !text-xs"
       value={priority}
       aria-label="Filter by priority"
       onchange={(e) => {
@@ -415,7 +415,7 @@
       {/each}
     </select>
     <select
-      class="input !w-auto !py-1.5 !text-xs"
+      class="input !h-9 !w-auto !py-1.5 !text-xs"
       value={tag}
       aria-label="Filter by tag"
       onchange={(e) => {
@@ -438,7 +438,7 @@
   <div class="card mb-5 flex items-center gap-2 p-2.5">
     <Plus size={16} class="ml-1.5 shrink-0 text-muted" />
     <input
-      class="flex-1 bg-transparent px-1 text-[13px] text-ink outline-none placeholder:text-muted/70"
+      class="min-h-9 flex-1 bg-transparent px-1 text-[13px] text-ink outline-none placeholder:text-muted/70"
       bind:value={quickTitle}
       placeholder={quickPlaceholder}
       aria-label="Add a todo"
@@ -490,16 +490,20 @@
         {#each g.tasks as t (t.id)}
           {@const prio = priorityMeta(t.priority)}
           {@const di = dueInfo(t.dueDate, todayISO(), t.status === "done")}
-          <div class="group flex items-start gap-3 border-t border-line px-4 py-2.5 transition first:border-t-0 hover:bg-surface2/40">
+          <div class="group flex items-start gap-2 border-t border-line px-3 py-2 transition first:border-t-0 hover:bg-surface2/40 sm:px-4">
             <button
-              class="mt-0.5 flex h-[17px] w-[17px] shrink-0 items-center justify-center rounded-full border transition {t.status === 'done'
-                ? 'border-ok bg-oksoft text-ok'
-                : 'border-linestrong text-transparent hover:border-ok hover:text-ok'}"
+              class="-ml-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center"
               aria-label={t.status === "done" ? "Reopen task" : "Complete task"}
               aria-pressed={t.status === "done"}
               onclick={() => toggleComplete(t)}
             >
-              <Check size={11} />
+              <span
+                class="flex h-[18px] w-[18px] items-center justify-center rounded-full border transition {t.status === 'done'
+                  ? 'border-ok bg-oksoft text-ok'
+                  : 'border-linestrong text-transparent hover:border-ok hover:text-ok'}"
+              >
+                <Check size={11} />
+              </span>
             </button>
             <div class="min-w-0 flex-1">
               {#if editingId === t.id}
@@ -513,7 +517,7 @@
                 />
               {:else}
                 <button
-                  class="block w-full text-left text-[13px] font-medium leading-snug {t.status === 'done' ? 'text-muted line-through' : 'text-ink hover:text-accent'}"
+                  class="block min-h-8 w-full py-1 text-left text-[13px] font-medium leading-snug {t.status === 'done' ? 'text-muted line-through' : 'text-ink hover:text-accent'}"
                   title="Click to open, double-click to edit the title"
                   onclick={() => onTitleClick(t)}
                   ondblclick={(e) => onTitleDblClick(e, t)}
@@ -546,9 +550,9 @@
                 {/if}
               </div>
             </div>
-            <div class="flex shrink-0 items-center gap-0.5 opacity-0 transition focus-within:opacity-100 group-hover:opacity-100">
+            <div class="flex shrink-0 items-center gap-0.5 opacity-100 transition focus-within:opacity-100 min-[900px]:opacity-0 min-[900px]:group-hover:opacity-100">
               <button
-                class="btn-ghost !h-7 !w-7 !px-0"
+                class="btn-ghost !h-8 !w-8 !px-0"
                 title="Edit title inline"
                 aria-label="Edit title inline"
                 onclick={() => startEdit(t)}
@@ -556,7 +560,7 @@
                 <Pencil size={13} />
               </button>
               <button
-                class="btn-ghost !h-7 !w-7 !px-0 hover:!bg-badsoft hover:!text-bad"
+                class="btn-ghost !h-8 !w-8 !px-0 hover:!bg-badsoft hover:!text-bad"
                 title="Delete task"
                 aria-label="Delete task"
                 onclick={() => (deleting = t)}

@@ -128,7 +128,7 @@
             Copy this key now and store it safely. It is shown only once; Persona cannot recover it.
           </p>
         </div>
-        <button class="btn-ghost !h-6 !px-1.5 !text-[11px]" onclick={() => cloudSync.dismissGeneratedKey()}>
+        <button class="btn-ghost !h-8 !px-2 !text-[11px]" onclick={() => cloudSync.dismissGeneratedKey()}>
           Dismiss
         </button>
       </div>
@@ -271,12 +271,12 @@
 
       <div class="mt-3 inline-flex items-center gap-1 rounded-[9px] border border-line bg-surface2/70 p-1" role="group" aria-label="Sync provider">
         <button
-          class="rounded-[7px] px-3 py-1 text-[12px] font-medium transition {cloudSync.provider === 'supabase' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}"
+          class="min-h-9 rounded-[7px] px-3 py-1.5 text-[12px] font-medium transition {cloudSync.provider === 'supabase' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}"
           aria-pressed={cloudSync.provider === "supabase"}
           onclick={() => (cloudSync.provider = "supabase")}
         >Supabase</button>
         <button
-          class="rounded-[7px] px-3 py-1 text-[12px] font-medium transition {cloudSync.provider === 'firebase' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}"
+          class="min-h-9 rounded-[7px] px-3 py-1.5 text-[12px] font-medium transition {cloudSync.provider === 'firebase' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}"
           aria-pressed={cloudSync.provider === "firebase"}
           onclick={() => (cloudSync.provider = "firebase")}
         >Firebase</button>

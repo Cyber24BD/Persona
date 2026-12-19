@@ -1832,14 +1832,14 @@
   </div>
 {:else}
   <div class="flex h-dvh flex-col bg-bg text-ink">
-    <header class="flex h-14 shrink-0 items-center gap-1.5 border-b border-line bg-surface px-2 sm:gap-2 sm:px-3">
+    <header class="flex min-h-14 shrink-0 flex-wrap items-center gap-1.5 border-b border-line bg-surface px-2 py-1.5 sm:flex-nowrap sm:gap-2 sm:px-3 sm:py-0">
       <button class="btn-ghost !h-8 shrink-0 !px-2" onclick={onclose} title="Back to whiteboards" aria-label="Back to whiteboards">
         <ArrowLeft size={16} />
         <span class="hidden sm:inline">Boards</span>
       </button>
       <span class="h-5 w-px bg-line"></span>
       <input
-        class="min-w-0 max-w-[300px] flex-1 truncate rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[14px] font-semibold text-ink outline-none transition hover:border-line focus:border-ink/40 focus:bg-surface2/50 sm:px-2"
+        class="min-h-8 min-w-[96px] max-w-[300px] flex-1 truncate rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[14px] font-semibold text-ink outline-none transition hover:border-line focus:border-ink/40 focus:bg-surface2/50 sm:min-w-0 sm:px-2"
         value={detail.title}
         oninput={(e) => onBoardTitleInput(e.currentTarget.value)}
         onblur={onBoardTitleBlur}
@@ -1858,7 +1858,7 @@
         {/if}
       </span>
 
-      <div class="ml-auto flex items-center gap-1 sm:gap-1.5">
+      <div class="ml-auto flex items-center gap-1 max-[639px]:ml-0 max-[639px]:w-full max-[639px]:justify-between sm:gap-1.5">
         <button class="icon-btn !h-8 !w-8" title="Undo (Ctrl+Z)" aria-label="Undo" onclick={() => void undo()} disabled={past.length === 0 || saveInFlight > 0}>
           <Undo2 size={15} />
         </button>
@@ -2193,7 +2193,7 @@
                       </div>
                       {#if n.linkedModule && tool === "select"}
                         <button
-                          class="absolute right-2 top-2 hidden h-6 w-6 items-center justify-center rounded-md border border-black/10 bg-white/90 text-[#475569] shadow-sm hover:text-[#1f2937] group-hover:flex"
+                          class="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-md border border-black/10 bg-white/95 text-[#475569] shadow-sm hover:text-[#1f2937] min-[900px]:hidden min-[900px]:group-hover:flex"
                           title="Open in Persona"
                           aria-label="Open in Persona"
                           onclick={(e) => {
@@ -2218,7 +2218,7 @@
                       >
                         <button
                           type="button"
-                          class="flex h-7 items-center justify-center rounded-full border border-white px-2.5 text-[9.5px] font-bold uppercase tracking-[0.06em] text-white shadow-md transition hover:scale-105"
+                          class="flex h-8 items-center justify-center rounded-full border border-white px-2.5 text-[9.5px] font-bold uppercase tracking-[0.06em] text-white shadow-md transition hover:scale-105"
                           style="background:#157f52;"
                           title="Add YES branch"
                           aria-label="Add YES branch"
@@ -2233,7 +2233,7 @@
                         </button>
                         <button
                           type="button"
-                          class="flex h-7 items-center justify-center rounded-full border border-white px-2.5 text-[9.5px] font-bold uppercase tracking-[0.06em] text-white shadow-md transition hover:scale-105"
+                          class="flex h-8 items-center justify-center rounded-full border border-white px-2.5 text-[9.5px] font-bold uppercase tracking-[0.06em] text-white shadow-md transition hover:scale-105"
                           style="background:#b83a6b;"
                           title="Add NO branch"
                           aria-label="Add NO branch"
@@ -2253,7 +2253,7 @@
                       >
                         <button
                           type="button"
-                          class="flex h-7 w-[58px] items-center justify-center rounded-full border border-white text-[9.5px] font-bold uppercase tracking-[0.06em] text-white shadow-md transition hover:scale-105"
+                          class="flex h-8 w-[58px] items-center justify-center rounded-full border border-white text-[9.5px] font-bold uppercase tracking-[0.06em] text-white shadow-md transition hover:scale-105"
                           style="background:#157f52;"
                           title="Add YES branch"
                           aria-label="Add YES branch"
@@ -2268,7 +2268,7 @@
                         </button>
                         <button
                           type="button"
-                          class="flex h-7 w-[58px] items-center justify-center rounded-full border border-white text-[9.5px] font-bold uppercase tracking-[0.06em] text-white shadow-md transition hover:scale-105"
+                          class="flex h-8 w-[58px] items-center justify-center rounded-full border border-white text-[9.5px] font-bold uppercase tracking-[0.06em] text-white shadow-md transition hover:scale-105"
                           style="background:#b83a6b;"
                           title="Add NO branch"
                           aria-label="Add NO branch"
@@ -2486,7 +2486,7 @@
               <div class="flex items-center gap-1">
                 <button
                   type="button"
-                  class="flex h-7 items-center gap-1 rounded-md border px-2 text-[10.5px] font-semibold transition {flowDirection === 'TB'
+                  class="flex h-8 items-center gap-1 rounded-md border px-2 text-[10.5px] font-semibold transition {flowDirection === 'TB'
                     ? 'border-accent/50 bg-accentsoft text-accent'
                     : 'border-black/[0.07] bg-white text-[#64748b] hover:border-black/20 hover:text-[#1f2937]'}"
                   aria-pressed={flowDirection === "TB"}
@@ -2497,7 +2497,7 @@
                 </button>
                 <button
                   type="button"
-                  class="flex h-7 items-center gap-1 rounded-md border px-2 text-[10.5px] font-semibold transition {flowDirection === 'LR'
+                  class="flex h-8 items-center gap-1 rounded-md border px-2 text-[10.5px] font-semibold transition {flowDirection === 'LR'
                     ? 'border-accent/50 bg-accentsoft text-accent'
                     : 'border-black/[0.07] bg-white text-[#64748b] hover:border-black/20 hover:text-[#1f2937]'}"
                   aria-pressed={flowDirection === "LR"}
@@ -2541,7 +2541,7 @@
               <div class="flex items-center gap-1.5">
                 <button
                   type="button"
-                  class="flex h-7 items-center gap-1 rounded-md border border-black/[0.08] bg-white px-2 text-[10.5px] font-semibold text-[#475569] transition hover:border-black/20 hover:text-[#1f2937]"
+                  class="flex h-8 items-center gap-1 rounded-md border border-black/[0.08] bg-white px-2 text-[10.5px] font-semibold text-[#475569] transition hover:border-black/20 hover:text-[#1f2937]"
                   onclick={() => void arrangeFlow("TB")}
                   title="Tidy the selected branch or the whole flow top to bottom"
                 >
@@ -2549,7 +2549,7 @@
                 </button>
                 <button
                   type="button"
-                  class="flex h-7 items-center gap-1 rounded-md border border-black/[0.08] bg-white px-2 text-[10.5px] font-semibold text-[#475569] transition hover:border-black/20 hover:text-[#1f2937]"
+                  class="flex h-8 items-center gap-1 rounded-md border border-black/[0.08] bg-white px-2 text-[10.5px] font-semibold text-[#475569] transition hover:border-black/20 hover:text-[#1f2937]"
                   onclick={() => void arrangeFlow(flowDirection === "TB" ? "LR" : "TB")}
                   title="Arrange the flow in the other direction"
                 >
@@ -2718,7 +2718,7 @@
           <div class="flex h-12 shrink-0 items-center justify-between border-b border-line px-4">
             <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Inspector</div>
             <button
-              class="btn-ghost !h-7 !w-7 !px-0"
+              class="btn-ghost !h-8 !w-8 !px-0"
               onclick={() => (inspectorOpen = false)}
               title="Close inspector"
               aria-label="Close inspector"
@@ -2978,7 +2978,7 @@
                       {@const activeColor = n.color.toLowerCase() === c.value.toLowerCase()}
                       <button
                         type="button"
-                        class="relative h-7 w-7 rounded-full border transition hover:scale-110
+                        class="relative h-8 w-8 rounded-full border transition hover:scale-110
                           {activeColor ? 'scale-110 border-ink shadow-sm' : 'border-black/10'}"
                         style="background:{c.value}"
                         title={c.label}
@@ -3156,7 +3156,7 @@
                     {@const activeColor = e.color.toLowerCase() === c.value.toLowerCase()}
                     <button
                       type="button"
-                      class="relative h-7 w-7 rounded-full border transition hover:scale-110
+                      class="relative h-8 w-8 rounded-full border transition hover:scale-110
                         {activeColor ? 'scale-110 border-ink shadow-sm' : 'border-black/10'}"
                       style="background:{c.value}"
                       title={c.label}
@@ -3180,7 +3180,7 @@
                   {#each [{ id: "solid", label: "Solid" }, { id: "dashed", label: "Dashed" }, { id: "dotted", label: "Dotted" }] as st (st.id)}
                     <button
                       type="button"
-                      class="rounded-lg border px-2 py-1.5 text-[11.5px] font-medium transition
+                      class="min-h-8 rounded-lg border px-2 py-1.5 text-[11.5px] font-medium transition
                         {e.style === st.id
                           ? 'border-accent/50 bg-accentsoft text-accent'
                           : 'border-line bg-surface text-muted hover:border-linestrong hover:text-ink'}"
@@ -3259,7 +3259,7 @@
                   {#each pal as c (c.value)}
                     <button
                       type="button"
-                      class="relative h-7 w-7 rounded-full border border-black/10 transition hover:scale-110"
+                      class="relative h-8 w-8 rounded-full border border-black/10 transition hover:scale-110"
                       style="background:{c.value}"
                       title={c.label}
                       aria-label={c.label}
@@ -3288,6 +3288,7 @@
                 <input
                   id="wb-board-title"
                   class="input !py-2 !text-[13px]"
+                  aria-label="Board title"
                   value={detail.title}
                   oninput={(e) => onBoardTitleInput(e.currentTarget.value)}
                   onblur={onBoardTitleBlur}
@@ -3299,6 +3300,7 @@
                 <textarea
                   id="wb-board-desc"
                   class="input min-h-[72px] resize-y !py-2 !text-[12.5px] leading-relaxed"
+                  aria-label="Board description"
                   rows="3"
                   placeholder="What is this board for?"
                   value={detail.description}
@@ -3312,7 +3314,7 @@
                   {#each backgroundOptions as bg (bg.id)}
                     <button
                       type="button"
-                      class="rounded-lg border px-2 py-1.5 text-[11.5px] font-medium transition
+                      class="min-h-8 rounded-lg border px-2 py-1.5 text-[11.5px] font-medium transition
                         {detail.background === bg.id
                           ? 'border-accent/50 bg-accentsoft text-accent'
                           : 'border-line bg-surface text-muted hover:border-linestrong hover:text-ink'}"
@@ -3331,7 +3333,7 @@
                   {#each accentChoices as c (c)}
                     <button
                       type="button"
-                      class="relative h-7 w-7 rounded-full border transition hover:scale-110
+                      class="relative h-8 w-8 rounded-full border transition hover:scale-110
                         {detail.accent.toLowerCase() === c.toLowerCase()
                           ? 'scale-110 border-ink shadow-sm'
                           : 'border-black/10'}"

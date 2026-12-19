@@ -260,7 +260,7 @@
   {#each tabs as t (t.id)}
     {@const Icon = t.icon}
     <button
-      class="inline-flex items-center gap-1.5 rounded-[7px] px-3 py-1.5 text-[12px] font-medium transition {mcp.tab === t.id
+      class="inline-flex min-h-9 items-center gap-1.5 rounded-[7px] px-3 py-1.5 text-[12px] font-medium transition {mcp.tab === t.id
         ? 'bg-surface text-ink shadow-sm'
         : 'text-muted hover:text-ink'}"
       onclick={() => (mcp.tab = t.id)}
@@ -315,11 +315,11 @@
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-4">
-          <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink2">
-            <input type="checkbox" checked={mcp.status?.enabled ?? false} onchange={toggleEnabled} /> Server on
+          <label class="flex min-h-8 cursor-pointer items-center gap-2 text-[13px] text-ink2">
+            <input type="checkbox" aria-label="Enable local MCP server" checked={mcp.status?.enabled ?? false} onchange={toggleEnabled} /> Server on
           </label>
-          <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink2" title="Blocks all write and delete tools.">
-            <input type="checkbox" checked={mcp.status?.readOnly ?? false} onchange={toggleReadOnly} /> Read-only mode
+          <label class="flex min-h-8 cursor-pointer items-center gap-2 text-[13px] text-ink2" title="Blocks all write and delete tools.">
+            <input type="checkbox" aria-label="Read-only mode" checked={mcp.status?.readOnly ?? false} onchange={toggleReadOnly} /> Read-only mode
           </label>
         </div>
       </div>
@@ -329,7 +329,7 @@
           <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Endpoint</div>
           <div class="mt-1 flex items-center gap-2">
             <code class="min-w-0 flex-1 truncate font-mono text-[12px] text-ink">{mcp.status?.url ?? "…"}</code>
-            <button class="btn-secondary !h-7 !px-2 !text-[11px]" onclick={() => void copy(mcp.status?.url ?? "", "URL")}>
+            <button class="btn-secondary !h-8 !px-2.5 !text-[11px]" onclick={() => void copy(mcp.status?.url ?? "", "URL")}>
               <Copy size={12} /> Copy
             </button>
           </div>
@@ -340,10 +340,10 @@
             <code class="min-w-0 flex-1 truncate font-mono text-[12px] text-ink"
               >{showToken ? (mcp.status?.token ?? "") : "•".repeat(24)}</code
             >
-            <button class="btn-secondary !h-7 !px-2 !text-[11px]" onclick={() => (showToken = !showToken)} title={showToken ? "Hide token" : "Show token"}>
+            <button class="btn-secondary !h-8 !px-2.5 !text-[11px]" onclick={() => (showToken = !showToken)} title={showToken ? "Hide token" : "Show token"} aria-label={showToken ? "Hide token" : "Show token"}>
               {#if showToken}<EyeOff size={12} />{:else}<Eye size={12} />{/if}
             </button>
-            <button class="btn-secondary !h-7 !px-2 !text-[11px]" onclick={() => void copy(mcp.status?.token ?? "", "Token")}>
+            <button class="btn-secondary !h-8 !px-2.5 !text-[11px]" onclick={() => void copy(mcp.status?.token ?? "", "Token")}>
               <Copy size={12} /> Copy
             </button>
           </div>
@@ -373,7 +373,7 @@
         <div>
           <div class="mb-1.5 flex items-center justify-between gap-2">
             <span class="text-xs font-medium text-ink">Claude Desktop / Cursor (<span class="font-mono">mcpServers</span>)</span>
-            <button class="btn-secondary !h-7 !px-2 !text-[11px]" onclick={() => void copy(settingsJson, "Config")}>
+            <button class="btn-secondary !h-8 !px-2.5 !text-[11px]" onclick={() => void copy(settingsJson, "Config")}>
               <Copy size={12} /> Copy JSON
             </button>
           </div>
@@ -382,7 +382,7 @@
         <div>
           <div class="mb-1.5 flex items-center justify-between gap-2">
             <span class="text-xs font-medium text-ink">OpenCode (<span class="font-mono">opencode.json</span>)</span>
-            <button class="btn-secondary !h-7 !px-2 !text-[11px]" onclick={() => void copy(opencodeJson, "Config")}>
+            <button class="btn-secondary !h-8 !px-2.5 !text-[11px]" onclick={() => void copy(opencodeJson, "Config")}>
               <Copy size={12} /> Copy JSON
             </button>
           </div>
@@ -434,8 +434,8 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
-            <label class="mr-1 flex cursor-pointer items-center gap-1.5 text-[12px] text-ink2">
-              <input type="checkbox" checked={s.enabled} onchange={(e) => void toggleServerEnabled(s, (e.currentTarget as HTMLInputElement).checked)} />
+            <label class="mr-1 flex min-h-8 cursor-pointer items-center gap-1.5 text-[12px] text-ink2">
+              <input type="checkbox" aria-label={`Enable ${s.name}`} checked={s.enabled} onchange={(e) => void toggleServerEnabled(s, (e.currentTarget as HTMLInputElement).checked)} />
               On
             </label>
             <button class="btn-secondary !h-8 !px-2.5 !text-xs" onclick={() => void testServer(s)} disabled={busyId === s.id}>
@@ -460,7 +460,7 @@
         {/if}
 
         <div class="mt-3 border-t border-line pt-2.5">
-          <button class="btn-ghost !h-7 !px-1.5" onclick={() => void toggleTools(s)}>
+          <button class="btn-ghost !h-8 !px-2" onclick={() => void toggleTools(s)}>
             {#if expanded === s.id}<ChevronDown size={14} />{:else}<ChevronRight size={14} />{/if}
             Tools {#if serverTools.length > 0}({serverTools.length}){/if}
           </button>
@@ -474,6 +474,7 @@
                     <input
                       type="checkbox"
                       class="mt-0.5"
+                      aria-label={`Enable tool ${t.fullName}`}
                       checked={t.enabled}
                       onchange={(e) => void toggleTool(t, (e.currentTarget as HTMLInputElement).checked)}
                     />

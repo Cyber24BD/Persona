@@ -323,18 +323,18 @@
 
 <div class="overflow-hidden rounded-[8px] border border-line bg-surface transition focus-within:border-accent/50">
   <div class="flex flex-wrap items-center gap-0.5 border-b border-line bg-surface2/40 px-2 py-1.5" role="toolbar" aria-label="Article formatting">
-    <button type="button" class="btn-ghost !h-7 !px-1.5 !text-[11px] font-semibold" title="Heading 1" aria-label="Heading 1" disabled={mode === "preview"} onclick={() => prefixHeading(1)}>H1</button>
-    <button type="button" class="btn-ghost !h-7 !px-1.5 !text-[11px] font-semibold" title="Heading 2" aria-label="Heading 2" disabled={mode === "preview"} onclick={() => prefixHeading(2)}>H2</button>
-    <button type="button" class="btn-ghost !h-7 !px-1.5 !text-[11px] font-semibold" title="Heading 3" aria-label="Heading 3" disabled={mode === "preview"} onclick={() => prefixHeading(3)}>H3</button>
+    <button type="button" class="btn-ghost !h-8 !min-w-8 !px-1.5 !text-[11px] font-semibold" title="Heading 1" aria-label="Heading 1" disabled={mode === "preview"} onclick={() => prefixHeading(1)}>H1</button>
+    <button type="button" class="btn-ghost !h-8 !min-w-8 !px-1.5 !text-[11px] font-semibold" title="Heading 2" aria-label="Heading 2" disabled={mode === "preview"} onclick={() => prefixHeading(2)}>H2</button>
+    <button type="button" class="btn-ghost !h-8 !min-w-8 !px-1.5 !text-[11px] font-semibold" title="Heading 3" aria-label="Heading 3" disabled={mode === "preview"} onclick={() => prefixHeading(3)}>H3</button>
     <span class="mx-1 h-4 w-px bg-line"></span>
-    <button type="button" class="btn-ghost !h-7 !w-7 !px-0" title="Bold (Ctrl+B)" aria-label="Bold" disabled={mode === "preview"} onclick={() => wrap("**", "**", "bold text")}><Bold size={14} /></button>
-    <button type="button" class="btn-ghost !h-7 !w-7 !px-0" title="Italic (Ctrl+I)" aria-label="Italic" disabled={mode === "preview"} onclick={() => wrap("*", "*", "italic text")}><Italic size={14} /></button>
-    <button type="button" class="btn-ghost !h-7 !w-7 !px-0" title="Inline code (Ctrl+E)" aria-label="Inline code" disabled={mode === "preview"} onclick={() => wrap("`", "`", "code")}><Code size={14} /></button>
-    <button type="button" class="btn-ghost !h-7 !w-7 !px-0" title="Link" aria-label="Insert link" disabled={mode === "preview"} onclick={makeLink}><Link size={14} /></button>
+    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Bold (Ctrl+B)" aria-label="Bold" disabled={mode === "preview"} onclick={() => wrap("**", "**", "bold text")}><Bold size={14} /></button>
+    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Italic (Ctrl+I)" aria-label="Italic" disabled={mode === "preview"} onclick={() => wrap("*", "*", "italic text")}><Italic size={14} /></button>
+    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Inline code (Ctrl+E)" aria-label="Inline code" disabled={mode === "preview"} onclick={() => wrap("`", "`", "code")}><Code size={14} /></button>
+    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Link" aria-label="Insert link" disabled={mode === "preview"} onclick={makeLink}><Link size={14} /></button>
     <span class="mx-1 h-4 w-px bg-line"></span>
     <button
       type="button"
-      class="btn-ghost !h-7 !px-1.5 {mediaPanel === 'image' ? '!bg-accentsoft !text-accent' : ''}"
+      class="btn-ghost !h-8 !min-w-8 !px-1.5 {mediaPanel === 'image' ? '!bg-accentsoft !text-accent' : ''}"
       title="Insert image"
       aria-label="Insert image"
       aria-pressed={mediaPanel === "image"}
@@ -345,7 +345,7 @@
     </button>
     <button
       type="button"
-      class="btn-ghost !h-7 !px-1.5 {mediaPanel === 'video' ? '!bg-accentsoft !text-accent' : ''}"
+      class="btn-ghost !h-8 !min-w-8 !px-1.5 {mediaPanel === 'video' ? '!bg-accentsoft !text-accent' : ''}"
       title="Embed video"
       aria-label="Embed video"
       aria-pressed={mediaPanel === "video"}
@@ -355,14 +355,14 @@
       <Video size={14} />
     </button>
     <span class="mx-1 h-4 w-px bg-line"></span>
-    <button type="button" class="btn-ghost !h-7 !w-7 !px-0" title="Bullet list" aria-label="Bullet list" disabled={mode === "preview"} onclick={() => prefixLines("- ")}><List size={14} /></button>
-    <button type="button" class="btn-ghost !h-7 !w-7 !px-0" title="Numbered list" aria-label="Numbered list" disabled={mode === "preview"} onclick={() => prefixLines("", true)}><ListOrdered size={14} /></button>
-    <button type="button" class="btn-ghost !h-7 !w-7 !px-0" title="Checkbox" aria-label="Checkbox" disabled={mode === "preview"} onclick={() => prefixLines("- [ ] ")}><SquareCheck size={14} /></button>
-    <button type="button" class="btn-ghost !h-7 !w-7 !px-0" title="Quote" aria-label="Quote" disabled={mode === "preview"} onclick={() => prefixLines("> ")}><Quote size={14} /></button>
-    <button type="button" class="btn-ghost !h-7 !w-7 !px-0" title="Code block" aria-label="Code block" disabled={mode === "preview"} onclick={codeBlock}><SquareCode size={14} /></button>
+    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Bullet list" aria-label="Bullet list" disabled={mode === "preview"} onclick={() => prefixLines("- ")}><List size={14} /></button>
+    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Numbered list" aria-label="Numbered list" disabled={mode === "preview"} onclick={() => prefixLines("", true)}><ListOrdered size={14} /></button>
+    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Checkbox" aria-label="Checkbox" disabled={mode === "preview"} onclick={() => prefixLines("- [ ] ")}><SquareCheck size={14} /></button>
+    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Quote" aria-label="Quote" disabled={mode === "preview"} onclick={() => prefixLines("> ")}><Quote size={14} /></button>
+    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Code block" aria-label="Code block" disabled={mode === "preview"} onclick={codeBlock}><SquareCode size={14} /></button>
     <button
       type="button"
-      class="btn-ghost !ml-auto !h-7 !px-2 {mode === 'preview' ? '!bg-accentsoft !text-accent' : ''}"
+      class="btn-ghost !ml-auto !h-8 !px-2 {mode === 'preview' ? '!bg-accentsoft !text-accent' : ''}"
       title={mode === "preview" ? "Back to writing" : "Preview article"}
       aria-label={mode === "preview" ? "Back to writing" : "Preview article"}
       aria-pressed={mode === "preview"}
@@ -376,7 +376,7 @@
     <div class="border-b border-line bg-surface2/40 px-3 py-3">
       <div class="flex items-center justify-between gap-2">
         <p class="text-[12px] font-semibold text-ink">Insert image</p>
-        <button type="button" class="btn-ghost !h-6 !w-6 !px-0" aria-label="Close image panel" onclick={closeMediaPanel}><X size={13} /></button>
+        <button type="button" class="btn-ghost !h-8 !w-8 !px-0" aria-label="Close image panel" onclick={closeMediaPanel}><X size={13} /></button>
       </div>
       <div class="mt-2 flex flex-wrap items-center gap-2">
         <button type="button" class="btn-secondary btn-sm" disabled={uploading} onclick={() => fileEl?.click()}>
@@ -397,7 +397,7 @@
     <div class="border-b border-line bg-surface2/40 px-3 py-3">
       <div class="flex items-center justify-between gap-2">
         <p class="text-[12px] font-semibold text-ink">Embed video</p>
-        <button type="button" class="btn-ghost !h-6 !w-6 !px-0" aria-label="Close video panel" onclick={closeMediaPanel}><X size={13} /></button>
+        <button type="button" class="btn-ghost !h-8 !w-8 !px-0" aria-label="Close video panel" onclick={closeMediaPanel}><X size={13} /></button>
       </div>
       <div class="mt-2 grid gap-2 sm:grid-cols-[1fr_180px_auto]">
         <input class="input !py-1.5 !text-[12px]" bind:value={videoUrl} placeholder="YouTube, Vimeo, Loom or .mp4 link" aria-label="Video URL" />

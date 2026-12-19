@@ -100,8 +100,8 @@
       </p>
     </div>
     {#if isEdit && initial?.hasKey}
-      <label class="flex items-center gap-2 text-[13px] text-ink2">
-        <input type="checkbox" bind:checked={clearKey} />
+      <label class="flex min-h-8 cursor-pointer items-center gap-2 text-[13px] text-ink2">
+        <input type="checkbox" aria-label="Remove the stored key" bind:checked={clearKey} />
         Remove the stored key
       </label>
     {/if}
@@ -110,8 +110,8 @@
       <input id="prov-model" class="input font-mono text-[12px]" bind:value={defaultModel} placeholder="auto" autocomplete="off" />
       <p class="mt-1 text-[11px] text-muted">New chats start with this model. You can fetch the model list after saving.</p>
     </div>
-    <label class="flex items-center gap-2 text-[13px] text-ink2">
-      <input type="checkbox" bind:checked={enabled} />
+    <label class="flex min-h-8 cursor-pointer items-center gap-2 text-[13px] text-ink2">
+      <input type="checkbox" aria-label="Enabled" bind:checked={enabled} />
       Enabled
     </label>
     {#if error}

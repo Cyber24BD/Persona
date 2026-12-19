@@ -544,17 +544,26 @@ func (s *Service) listNodes(boardID int64, limit int) ([]Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	out := []Node{}
 	for rows.Next() {
 		n, err := scanNode(rows)
 		if err != nil {
+			_ = rows.Close()
 			return nil, err
 		}
-		s.decorateNode(&n)
 		out = append(out, n)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, err
+	}
+	_ = rows.Close()
+	// Resolve linked record labels only after closing the cursor: the store
+	// uses one connection, so directory lookups inside the loop would deadlock.
+	for i := range out {
+		s.decorateNode(&out[i])
+	}
+	return out, nil
 }
 
 func (s *Service) getNode(id int64) (Node, error) {

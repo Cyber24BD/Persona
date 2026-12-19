@@ -319,18 +319,20 @@
               </div>
               <div class="space-y-0.5">
                 {#each checklistItems as item (item.id)}
-                  <div class="group flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-surface2/60">
+                  <div class="group flex items-center gap-1.5 rounded-lg px-1 py-0.5 hover:bg-surface2/60">
                     <button
                       type="button"
-                      class="flex h-[16px] w-[16px] shrink-0 items-center justify-center rounded border transition {item.done ? 'border-ok bg-oksoft text-ok' : 'border-linestrong text-transparent hover:border-ok'}"
+                      class="-ml-1 flex h-8 w-8 shrink-0 items-center justify-center"
                       aria-label={item.done ? "Mark item not done" : "Mark item done"}
                       onclick={() => toggleChecklist(item)}
                     >
-                      <Check size={10} />
+                      <span class="flex h-[18px] w-[18px] items-center justify-center rounded border transition {item.done ? 'border-ok bg-oksoft text-ok' : 'border-linestrong text-transparent hover:border-ok'}">
+                        <Check size={11} />
+                      </span>
                     </button>
                     <span class="flex-1 text-[12px] leading-snug {item.done ? 'text-muted line-through' : 'text-ink'}">{item.title}</span>
-                    <button type="button" class="btn-ghost !h-6 !w-6 !px-0 opacity-0 group-hover:opacity-100" aria-label="Delete checklist item" onclick={() => deleteChecklist(item)}>
-                      <X size={12} />
+                    <button type="button" class="btn-ghost !h-8 !w-8 !px-0 opacity-100 min-[900px]:opacity-0 min-[900px]:group-hover:opacity-100" aria-label="Delete checklist item" onclick={() => deleteChecklist(item)}>
+                      <X size={13} />
                     </button>
                   </div>
                 {/each}
@@ -339,7 +341,7 @@
             <div class="mt-1.5 flex items-center gap-1.5">
               <Plus size={13} class="shrink-0 text-muted" />
               <input
-                class="min-w-0 flex-1 bg-transparent py-1 text-[12px] text-ink outline-none placeholder:text-muted/70"
+                class="min-h-8 min-w-0 flex-1 bg-transparent py-1 text-[12px] text-ink outline-none placeholder:text-muted/70"
                 bind:value={checklistDraft}
                 placeholder="Add an item and press Enter"
                 aria-label="Add checklist item"
@@ -351,7 +353,7 @@
                 }}
               />
               {#if checklistDraft.trim()}
-                <button type="button" class="btn-ghost !h-6" onclick={() => void addChecklist()}>Add</button>
+                <button type="button" class="btn-ghost !h-8 !px-2" onclick={() => void addChecklist()}>Add</button>
               {/if}
             </div>
           </div>
@@ -369,8 +371,8 @@
                       <span class="text-[11px] font-medium text-ink2">
                         {c.actor === "user" ? "You" : c.actor} · <span class="font-normal text-muted">{formatTimestamp(c.createdAt)}</span>
                       </span>
-                      <button type="button" class="btn-ghost !h-5 !w-5 !px-0 opacity-0 group-hover:opacity-100" aria-label="Delete comment" onclick={() => deleteComment(c)}>
-                        <X size={11} />
+                      <button type="button" class="btn-ghost !h-8 !w-8 !px-0 opacity-100 min-[900px]:opacity-0 min-[900px]:group-hover:opacity-100" aria-label="Delete comment" onclick={() => deleteComment(c)}>
+                        <X size={13} />
                       </button>
                     </div>
                     <p class="mt-1 whitespace-pre-wrap text-[12px] leading-relaxed text-ink2">{c.body}</p>
@@ -381,7 +383,7 @@
             <div class="flex items-center gap-1.5">
               <MessageSquare size={13} class="shrink-0 text-muted" />
               <input
-                class="min-w-0 flex-1 bg-transparent py-1 text-[12px] text-ink outline-none placeholder:text-muted/70"
+                class="min-h-8 min-w-0 flex-1 bg-transparent py-1 text-[12px] text-ink outline-none placeholder:text-muted/70"
                 bind:value={commentDraft}
                 placeholder="Write a comment and press Enter"
                 aria-label="Add comment"
@@ -393,7 +395,7 @@
                 }}
               />
               {#if commentDraft.trim()}
-                <button type="button" class="btn-ghost !h-6" onclick={() => void addComment()}>Post</button>
+                <button type="button" class="btn-ghost !h-8 !px-2" onclick={() => void addComment()}>Post</button>
               {/if}
             </div>
           </div>
@@ -461,17 +463,17 @@
         <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="label" for="task-due">Due date</label>
-            <input id="task-due" type="date" class="input !px-2 !py-2 !text-[12px]" bind:value={input.dueDate} />
+            <input id="task-due" type="date" class="input !px-2 !py-2 !text-[12px]" aria-label="Due date" bind:value={input.dueDate} />
           </div>
           <div>
             <label class="label" for="task-time">Time</label>
-            <input id="task-time" type="time" class="input !px-2 !py-2 !text-[12px]" bind:value={input.dueTime} />
+            <input id="task-time" type="time" class="input !px-2 !py-2 !text-[12px]" aria-label="Due time" bind:value={input.dueTime} />
           </div>
         </div>
 
         <div>
           <label class="label" for="task-reminder">Reminder</label>
-          <input id="task-reminder" type="datetime-local" class="input !px-2 !py-2 !text-[12px]" bind:value={reminderLocal} />
+          <input id="task-reminder" type="datetime-local" class="input !px-2 !py-2 !text-[12px]" aria-label="Reminder" bind:value={reminderLocal} />
           <p class="mt-1 text-[10px] text-muted">Shows a notification while Persona is open.</p>
         </div>
 
@@ -511,7 +513,7 @@
               {#each input.tags ?? [] as tag (tag)}
                 <span class="chip-accent">
                   {tag}
-                  <button type="button" class="-mr-0.5 rounded p-0.5 hover:bg-accent/15" aria-label={`Remove tag ${tag}`} onclick={() => removeTag(tag)}>
+                  <button type="button" class="-my-1.5 -mr-1.5 flex h-8 w-8 items-center justify-center rounded hover:bg-accent/15" aria-label={`Remove tag ${tag}`} onclick={() => removeTag(tag)}>
                     <X size={10} />
                   </button>
                 </span>
@@ -520,7 +522,7 @@
           {/if}
           <input
             id="task-tags"
-            class="input !px-2 !py-1.5 !text-[12px]"
+            class="input !h-8 !px-2 !py-1 !text-[12px]"
             bind:value={tagDraft}
             list="task-tag-list"
             placeholder="Add tag, press Enter"

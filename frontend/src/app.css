@@ -308,6 +308,26 @@
   .card {
     min-width: 0;
   }
+  /* Touch-friendly native form controls on phones and tablets. */
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--accent);
+    flex-shrink: 0;
+  }
+  input,
+  select,
+  textarea,
+  button,
+  a {
+    touch-action: manipulation;
+  }
+  input[type="date"],
+  input[type="time"],
+  input[type="datetime-local"] {
+    min-height: 36px;
+  }
 }
 
 @media (max-width: 479px) {

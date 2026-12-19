@@ -176,7 +176,7 @@
       />
       {#if search}
         <button
-          class="absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-muted hover:text-ink"
+          class="absolute right-0.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded text-muted hover:text-ink"
           aria-label="Clear search"
           onclick={() => (search = "")}
         >
@@ -266,9 +266,9 @@
                 {#if s.level > 0}<span class="chip-neutral num">Lv {s.level}</span>{/if}
               </div>
             </div>
-            <div class="flex shrink-0 items-center gap-0.5 opacity-100 transition sm:opacity-0 sm:focus-within:opacity-100 sm:group-hover:opacity-100">
+            <div class="flex shrink-0 items-center gap-0.5 opacity-100 transition min-[900px]:opacity-0 min-[900px]:focus-within:opacity-100 min-[900px]:group-hover:opacity-100">
               <button
-                class="btn-ghost !h-7 !w-7 !px-0"
+                class="btn-ghost !h-8 !w-8 !px-0"
                 title="Edit skill"
                 aria-label={`Edit ${s.name}`}
                 onclick={(e) => {
@@ -279,7 +279,7 @@
                 <Pencil size={13} />
               </button>
               <button
-                class="btn-ghost !h-7 !w-7 !px-0"
+                class="btn-ghost !h-8 !w-8 !px-0"
                 title={isArchived ? "Restore skill" : "Archive skill"}
                 aria-label={isArchived ? `Restore ${s.name}` : `Archive ${s.name}`}
                 onclick={(e) => {
@@ -290,7 +290,7 @@
                 {#if isArchived}<ArchiveRestore size={13} />{:else}<Archive size={13} />{/if}
               </button>
               <button
-                class="btn-ghost !h-7 !w-7 !px-0 hover:!bg-badsoft hover:!text-bad"
+                class="btn-ghost !h-8 !w-8 !px-0 hover:!bg-badsoft hover:!text-bad"
                 title="Delete skill"
                 aria-label={`Delete ${s.name}`}
                 onclick={(e) => {

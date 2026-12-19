@@ -157,11 +157,11 @@
     <div class="grid gap-3 sm:grid-cols-2">
       <div>
         <label class="label" for="inv-issue">Issue date</label>
-        <input id="inv-issue" type="date" class="input" bind:value={issueDate} use:focusOnMount />
+        <input id="inv-issue" type="date" class="input" aria-label="Issue date" bind:value={issueDate} use:focusOnMount />
       </div>
       <div>
         <label class="label" for="inv-due">Due date</label>
-        <input id="inv-due" type="date" class="input" bind:value={dueDate} />
+        <input id="inv-due" type="date" class="input" aria-label="Due date" bind:value={dueDate} />
       </div>
     </div>
 
@@ -214,7 +214,7 @@
               <span class="num text-[12px] text-ink2">{(((Number(it.quantity) || 0) * (Number(it.unitPrice) || 0)) || 0).toFixed(2)}</span>
               <button
                 type="button"
-                class="icon-btn !h-8 !w-8 !border-0 !bg-transparent !px-0"
+                class="icon-btn !h-8 !w-8 shrink-0 !border-0 !bg-transparent !px-0"
                 aria-label={`Remove line ${i + 1}`}
                 disabled={items.length <= 1}
                 onclick={() => removeLine(i)}
@@ -230,11 +230,11 @@
     <div class="grid gap-3 sm:grid-cols-3">
       <div>
         <label class="label" for="inv-discount">Discount (amount)</label>
-        <input id="inv-discount" type="number" min="0" step="0.01" class="input" bind:value={discount} />
+        <input id="inv-discount" type="number" min="0" step="0.01" class="input" aria-label="Discount amount" bind:value={discount} />
       </div>
       <div>
         <label class="label" for="inv-tax">Tax %</label>
-        <input id="inv-tax" type="number" min="0" max="100" step="0.1" class="input" bind:value={taxPct} />
+        <input id="inv-tax" type="number" min="0" max="100" step="0.1" class="input" aria-label="Tax percent" bind:value={taxPct} />
       </div>
       <div class="flex flex-col justify-end rounded-lg border border-line bg-surface2/40 px-3 py-2">
         <div class="flex items-center justify-between text-[11.5px] text-muted">

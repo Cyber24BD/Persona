@@ -53,7 +53,7 @@
         <div class="flex items-center gap-1.5 text-[11.5px] font-semibold text-ink2">
           <Database size={13} class="text-teal" /> Supabase SQL
         </div>
-        <button class="btn-ghost !h-6 !px-1.5 !text-[11px]" onclick={() => copy(setup?.supabaseSql ?? "", "sql")}>
+        <button class="btn-ghost !h-8 !px-2 !text-[11px]" onclick={() => copy(setup?.supabaseSql ?? "", "sql")}>
           {#if copied === "sql"}<Check size={11} class="text-ok" />{:else}<ClipboardCopy size={11} />{/if}
           Copy SQL
         </button>
@@ -66,7 +66,7 @@
         <div class="flex items-center gap-1.5 text-[11.5px] font-semibold text-ink2">
           <Database size={13} class="text-warn" /> Firestore rules
         </div>
-        <button class="btn-ghost !h-6 !px-1.5 !text-[11px]" onclick={() => copy(setup?.firebaseRules ?? "", "rules")}>
+        <button class="btn-ghost !h-8 !px-2 !text-[11px]" onclick={() => copy(setup?.firebaseRules ?? "", "rules")}>
           {#if copied === "rules"}<Check size={11} class="text-ok" />{:else}<ClipboardCopy size={11} />{/if}
           Copy rules
         </button>
@@ -78,7 +78,7 @@
         <div class="flex items-center gap-1.5 text-[11.5px] font-semibold text-ink2">
           <Database size={13} class="text-warn" /> Firebase Storage rules
         </div>
-        <button class="btn-ghost !h-6 !px-1.5 !text-[11px]" onclick={() => copy(setup?.firebaseStorageRules ?? "", "storage")}>
+        <button class="btn-ghost !h-8 !px-2 !text-[11px]" onclick={() => copy(setup?.firebaseStorageRules ?? "", "storage")}>
           {#if copied === "storage"}<Check size={11} class="text-ok" />{:else}<ClipboardCopy size={11} />{/if}
           Copy storage rules
         </button>

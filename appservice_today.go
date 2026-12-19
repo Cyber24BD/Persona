@@ -21,20 +21,24 @@ func NewTodayService(rt *app.Runtime) *TodayService {
 
 // TodayView is the Today screen data.
 type TodayView struct {
-	Today          string                     `json:"today"`
-	ActiveProjects int                        `json:"activeProjects"`
-	PausedProjects int                        `json:"pausedProjects"`
-	DueToday       int                        `json:"dueToday"`
-	Overdue        int                        `json:"overdue"`
-	OpenTodos      int                        `json:"openTodos"`
-	CompletedToday int                        `json:"completedToday"`
-	Focus          []todos.Task               `json:"focus"`
-	Projects       []projects.Project         `json:"projects"`
-	BestStreak     int                        `json:"bestStreak"`
-	Habits         []habits.TodayEntry        `json:"habits"`
-	HabitsDone     int                        `json:"habitsDone"`
-	HabitsTotal    int                        `json:"habitsTotal"`
-	Events         []schedule.EventOccurrence `json:"events"`
+	Today             string                     `json:"today"`
+	ActiveProjects    int                        `json:"activeProjects"`
+	PausedProjects    int                        `json:"pausedProjects"`
+	DueToday          int                        `json:"dueToday"`
+	Overdue           int                        `json:"overdue"`
+	OpenTodos         int                        `json:"openTodos"`
+	CompletedToday    int                        `json:"completedToday"`
+	Focus             []todos.Task               `json:"focus"`
+	Projects          []projects.Project         `json:"projects"`
+	BestStreak        int                        `json:"bestStreak"`
+	Habits            []habits.TodayEntry        `json:"habits"`
+	HabitsDone        int                        `json:"habitsDone"`
+	HabitsTotal       int                        `json:"habitsTotal"`
+	Events            []schedule.EventOccurrence `json:"events"`
+	IncomeThisMonth   float64                    `json:"incomeThisMonth"`
+	ExpensesThisMonth float64                    `json:"expensesThisMonth"`
+	ProfitThisMonth   float64                    `json:"profitThisMonth"`
+	Currency          string                     `json:"currency"`
 }
 
 // GetToday returns the KPI numbers, today's focus tasks and active projects.
@@ -95,20 +99,28 @@ func (s *TodayService) GetToday(today string) (TodayView, error) {
 	if events == nil {
 		events = []schedule.EventOccurrence{}
 	}
+	overview, err := s.rt.Business.Overview()
+	if err != nil {
+		return TodayView{}, err
+	}
 	return TodayView{
-		Today:          today,
-		ActiveProjects: byStatus["active"],
-		PausedProjects: byStatus["paused"],
-		DueToday:       counts.DueToday,
-		Overdue:        counts.Overdue,
-		OpenTodos:      counts.Open,
-		CompletedToday: counts.CompletedToday,
-		Focus:          focus,
-		Projects:       active,
-		BestStreak:     habitBoard.BestStreak,
-		Habits:         habitBoard.Entries,
-		HabitsDone:     habitBoard.DoneCount,
-		HabitsTotal:    habitBoard.Total,
-		Events:         events,
+		Today:             today,
+		ActiveProjects:    byStatus["active"],
+		PausedProjects:    byStatus["paused"],
+		DueToday:          counts.DueToday,
+		Overdue:           counts.Overdue,
+		OpenTodos:         counts.Open,
+		CompletedToday:    counts.CompletedToday,
+		Focus:             focus,
+		Projects:          active,
+		BestStreak:        habitBoard.BestStreak,
+		Habits:            habitBoard.Entries,
+		HabitsDone:        habitBoard.DoneCount,
+		HabitsTotal:       habitBoard.Total,
+		Events:            events,
+		IncomeThisMonth:   overview.Revenue,
+		ExpensesThisMonth: overview.Expenses,
+		ProfitThisMonth:   overview.Profit,
+		Currency:          overview.Currency,
 	}, nil
 }

@@ -123,7 +123,7 @@
         The daily report covers today. The weekly report covers Monday to Sunday of this week. Running again updates the same report.
       </p>
       <label class="mt-3 flex cursor-pointer items-start gap-2 rounded-lg border border-line bg-bg/40 px-3 py-2.5 text-xs text-ink2">
-        <input type="checkbox" class="mt-0.5" bind:checked={useAI} />
+        <input type="checkbox" class="mt-0.5" aria-label="Add an AI summary" bind:checked={useAI} />
         <span>
           Add an AI summary
           <span class="block text-[11px] text-muted">Uses your default AI provider. Needs one enabled provider in AI → Providers.</span>
@@ -153,32 +153,33 @@
       {#if scheduleLoaded}
         <div class="mt-3 space-y-3">
           <div class="rounded-lg border border-line bg-bg/40 p-3">
-            <label class="flex cursor-pointer items-center gap-2 text-[12.5px] font-medium text-ink">
-              <input type="checkbox" bind:checked={schedule.dailyEnabled} /> Daily report
+            <label class="flex min-h-8 cursor-pointer items-center gap-2 text-[12.5px] font-medium text-ink">
+              <input type="checkbox" aria-label="Enable daily report" bind:checked={schedule.dailyEnabled} /> Daily report
             </label>
-            <div class="mt-2 flex items-center gap-2">
+            <div class="mt-1 flex items-center gap-2">
               <label class="text-[11px] text-muted" for="daily-time">Time</label>
               <input
                 id="daily-time"
-                class="input !h-8 !w-auto text-xs"
+                class="input !h-9 !w-auto text-xs"
                 type="time"
+                aria-label="Daily report time"
                 bind:value={schedule.dailyTime}
                 disabled={!schedule.dailyEnabled}
               />
             </div>
           </div>
           <div class="rounded-lg border border-line bg-bg/40 p-3">
-            <label class="flex cursor-pointer items-center gap-2 text-[12.5px] font-medium text-ink">
-              <input type="checkbox" bind:checked={schedule.weeklyEnabled} /> Weekly report
+            <label class="flex min-h-8 cursor-pointer items-center gap-2 text-[12.5px] font-medium text-ink">
+              <input type="checkbox" aria-label="Enable weekly report" bind:checked={schedule.weeklyEnabled} /> Weekly report
             </label>
-            <div class="mt-2 flex flex-wrap items-center gap-2">
-              <select class="input !h-8 !w-auto text-xs capitalize" bind:value={schedule.weeklyDay} disabled={!schedule.weeklyEnabled} aria-label="Weekly report day">
+            <div class="mt-1 flex flex-wrap items-center gap-2">
+              <select class="input !h-9 !w-auto text-xs capitalize" bind:value={schedule.weeklyDay} disabled={!schedule.weeklyEnabled} aria-label="Weekly report day">
                 {#each days as d (d)}
                   <option value={d} class="capitalize">{d}</option>
                 {/each}
               </select>
               <input
-                class="input !h-8 !w-auto text-xs"
+                class="input !h-9 !w-auto text-xs"
                 type="time"
                 bind:value={schedule.weeklyTime}
                 disabled={!schedule.weeklyEnabled}
@@ -186,8 +187,8 @@
               />
             </div>
           </div>
-          <label class="flex cursor-pointer items-start gap-2 text-xs text-ink2">
-            <input type="checkbox" class="mt-0.5" bind:checked={schedule.autoAi} />
+          <label class="flex min-h-8 cursor-pointer items-start gap-2 py-1 text-xs text-ink2">
+            <input type="checkbox" class="mt-0.5" aria-label="Add an AI summary to scheduled reports" bind:checked={schedule.autoAi} />
             <span>
               Add an AI summary to scheduled reports
               <span class="block text-[11px] text-muted">Off means stats only. You can still add a summary when you generate by hand.</span>
@@ -258,7 +259,7 @@
                 <div class="mb-1.5 flex items-center justify-between gap-2">
                   <span class="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Summary</span>
                   {#if r.summaryMd}
-                    <button class="btn-ghost !h-6 !px-1.5 !text-[11px]" onclick={() => copySummary(r)}>Copy</button>
+                    <button class="btn-ghost !h-8 !px-2 !text-[11px]" onclick={() => copySummary(r)}>Copy</button>
                   {/if}
                 </div>
                 {#if r.summaryMd}

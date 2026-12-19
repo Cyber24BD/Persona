@@ -48,14 +48,14 @@
   <form class="space-y-4" onsubmit={save}>
     <div>
       <label class="label" for="column-name">Name</label>
-      <input id="column-name" class="input" bind:value={name} placeholder="Column name" />
+      <input id="column-name" class="input" aria-label="Column name" bind:value={name} placeholder="Column name" />
     </div>
     <div>
       <label class="label" for="column-wip">WIP limit (0 = no limit)</label>
-      <input id="column-wip" type="number" min="0" class="input" bind:value={wipLimit} />
+      <input id="column-wip" type="number" min="0" class="input" aria-label="WIP limit" bind:value={wipLimit} />
     </div>
-    <label class="flex cursor-pointer items-start gap-2.5 rounded-lg border border-line bg-surface2/40 px-3 py-2.5">
-      <input type="checkbox" class="mt-0.5 accent-[var(--accent)]" bind:checked={isDone} />
+    <label class="flex min-h-8 cursor-pointer items-start gap-2.5 rounded-lg border border-line bg-surface2/40 px-3 py-2.5">
+      <input type="checkbox" class="mt-0.5 accent-[var(--accent)]" aria-label="Done column" bind:checked={isDone} />
       <span class="text-[13px] leading-snug text-ink2">
         <span class="block font-medium text-ink">Done column</span>
         Cards moved here are marked done. Cards moved out become open again.

@@ -95,7 +95,7 @@
   <div class="mb-3">
     <div class="mb-1.5 flex items-center justify-between gap-2">
       <span class="eyebrow inline-flex items-center gap-1.5"><Sparkles size={11} /> Quick actions · {app.screen}</span>
-      <button class="btn-ghost !h-6 !px-1.5 !text-[11px]" onclick={openWorkspace}>
+      <button class="btn-ghost !h-8 !px-2 !text-[11px]" onclick={openWorkspace}>
         Open workspace <ArrowUpRight size={12} />
       </button>
     </div>

@@ -256,7 +256,7 @@
     <div class="relative min-w-[200px] flex-1 sm:max-w-[300px]">
       <Search size={14} class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
       <input
-        class="input !py-1.5 !pl-8 !text-[13px]"
+        class="input !h-9 !py-1.5 !pl-8 !text-[13px]"
         placeholder="Search projects, tags or categories…"
         value={search}
         oninput={(e) => {
@@ -267,7 +267,7 @@
       />
     </div>
     <select
-      class="input !w-auto !py-1.5 !text-[13px]"
+      class="input !h-9 !w-auto !py-1.5 !text-[13px]"
       value={status}
       aria-label="Filter by status"
       onchange={(e) => {
@@ -283,7 +283,7 @@
       <option value="all">All</option>
     </select>
     <select
-      class="input !w-auto !py-1.5 !text-[13px]"
+      class="input !h-9 !w-auto !py-1.5 !text-[13px]"
       value={category}
       aria-label="Filter by category"
       onchange={(e) => {
@@ -299,7 +299,7 @@
     <div class="relative" bind:this={tagMenuEl}>
       <Tag size={13} class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
       <input
-        class="input !w-[176px] !py-1.5 !pl-8 !text-[13px]"
+        class="input !h-9 !w-[176px] !py-1.5 !pl-8 !text-[13px]"
         placeholder="Filter by tag…"
         value={tagSearch}
         autocomplete="off"
@@ -349,7 +349,7 @@
       </span>
       {#each relatedTags as r (r.name)}
         <button
-          class="chip-neutral transition hover:bg-accentsoft hover:text-accent"
+          class="chip-neutral min-h-8 transition hover:bg-accentsoft hover:text-accent"
           title={`Filter by #${r.name}`}
           onclick={() => applyTagFilter(r.name)}
         >
@@ -413,7 +413,7 @@
             }
           }}
         >
-          <div class="flex items-start gap-3">
+          <div class="flex flex-wrap items-start gap-3">
             <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg" style="background:{`${p.color}22`};color:{p.color}">
               <PIcon size={18} />
             </span>
@@ -426,7 +426,7 @@
                 <span class={meta.chip}>{meta.label}</span>
                 {#if p.category}
                   <button
-                    class="chip-neutral max-w-[132px] transition hover:bg-accentsoft hover:text-accent"
+                    class="chip-neutral min-h-8 max-w-[132px] transition hover:bg-accentsoft hover:text-accent"
                     title={`Filter by ${p.category}`}
                     onclick={(e) => {
                       e.stopPropagation();
@@ -442,24 +442,24 @@
                 {/if}
               </div>
             </div>
-            <div class="flex shrink-0 items-center gap-0.5 opacity-0 transition focus-within:opacity-100 group-hover:opacity-100">
-              <button class="btn-ghost !h-7 !w-7 !px-0" title={p.pinned ? "Unpin" : "Pin"} aria-label={p.pinned ? "Unpin project" : "Pin project"} onclick={(e) => { e.stopPropagation(); void togglePin(p); }}>
-                <Pin size={13} class={p.pinned ? "text-accent" : ""} />
+            <div class="order-last flex w-full shrink-0 items-center justify-end gap-1 border-t border-line/60 pt-1.5 opacity-100 transition focus-within:opacity-100 min-[900px]:order-none min-[900px]:w-auto min-[900px]:justify-start min-[900px]:border-0 min-[900px]:pt-0 min-[900px]:opacity-0 min-[900px]:group-hover:opacity-100">
+              <button class="btn-ghost !h-9 !w-9 !px-0" title={p.pinned ? "Unpin" : "Pin"} aria-label={p.pinned ? "Unpin project" : "Pin project"} onclick={(e) => { e.stopPropagation(); void togglePin(p); }}>
+                <Pin size={14} class={p.pinned ? "text-accent" : ""} />
               </button>
-              <button class="btn-ghost !h-7 !w-7 !px-0" title="Edit project" aria-label="Edit project" onclick={(e) => { e.stopPropagation(); editing = p; }}>
-                <Pencil size={13} />
+              <button class="btn-ghost !h-9 !w-9 !px-0" title="Edit project" aria-label="Edit project" onclick={(e) => { e.stopPropagation(); editing = p; }}>
+                <Pencil size={14} />
               </button>
               {#if p.status === "archived"}
-                <button class="btn-ghost !h-7 !w-7 !px-0" title="Restore project" aria-label="Restore project" onclick={(e) => { e.stopPropagation(); void setArchived(p, false); }}>
-                  <ArchiveRestore size={13} />
+                <button class="btn-ghost !h-9 !w-9 !px-0" title="Restore project" aria-label="Restore project" onclick={(e) => { e.stopPropagation(); void setArchived(p, false); }}>
+                  <ArchiveRestore size={14} />
                 </button>
               {:else}
-                <button class="btn-ghost !h-7 !w-7 !px-0" title="Archive project" aria-label="Archive project" onclick={(e) => { e.stopPropagation(); void setArchived(p, true); }}>
-                  <Archive size={13} />
+                <button class="btn-ghost !h-9 !w-9 !px-0" title="Archive project" aria-label="Archive project" onclick={(e) => { e.stopPropagation(); void setArchived(p, true); }}>
+                  <Archive size={14} />
                 </button>
               {/if}
-              <button class="btn-ghost !h-7 !w-7 !px-0 hover:!bg-badsoft hover:!text-bad" title="Delete project" aria-label="Delete project" onclick={(e) => { e.stopPropagation(); deleting = p; }}>
-                <Trash2 size={13} />
+              <button class="btn-ghost !h-9 !w-9 !px-0 hover:!bg-badsoft hover:!text-bad" title="Delete project" aria-label="Delete project" onclick={(e) => { e.stopPropagation(); deleting = p; }}>
+                <Trash2 size={14} />
               </button>
             </div>
           </div>
@@ -472,7 +472,7 @@
             <div class="mt-2.5 flex flex-wrap items-center gap-1">
               {#each p.tags.slice(0, 4) as tag (tag)}
                 <button
-                  class="inline-flex items-center gap-0.5 rounded-md bg-surface2 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-muted transition hover:bg-accentsoft hover:text-accent"
+                  class="inline-flex min-h-8 items-center gap-0.5 rounded-md bg-surface2 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-muted transition hover:bg-accentsoft hover:text-accent"
                   title={`Filter by #${tag}`}
                   onclick={(e) => {
                     e.stopPropagation();

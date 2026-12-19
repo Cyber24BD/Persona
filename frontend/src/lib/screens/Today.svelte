@@ -15,7 +15,7 @@
   import { app } from "../stores/app.svelte";
   import { toneTiles } from "../nav";
   import { onChanged } from "../api/events";
-  import { errorMessage } from "../format";
+  import { errorMessage, formatMoney } from "../format";
   import { toasts } from "../toast.svelte";
   import { todayISO, addDays, dueInfo, dueChipClass, priorityMeta, emptyTaskInput, formatDay } from "../tasks";
   import { projectIcon, tint } from "../projectStyle";
@@ -241,9 +241,9 @@
 <div class="space-y-5">
   <!-- Quick add bar -->
   <div class="card flex items-center gap-2 p-2.5">
-    <span class="chip-info ml-1.5"><ListChecks size={12} /> Task</span>
+    <span class="chip-info ml-1.5 shrink-0"><ListChecks size={12} /> Task</span>
     <input
-      class="flex-1 bg-transparent px-1 text-[13px] text-ink outline-none placeholder:text-muted/70"
+      class="min-h-9 min-w-0 flex-1 bg-transparent px-1 text-[13px] text-ink outline-none placeholder:text-muted/70"
       bind:value={quickTitle}
       placeholder="Add a task for today… (Enter)"
       aria-label="Add a task for today"
@@ -279,8 +279,16 @@
         {#if (view?.habitsTotal ?? 0) > 0}{view?.habitsDone} of {view?.habitsTotal} done today{:else}No habits yet{/if}
       {/snippet}
     </StatCard>
-    <StatCard eyebrow="Income this month" icon={Wallet} value="$0" tone="warn">
-      {#snippet sub()}Business arrives in M7{/snippet}
+    <StatCard eyebrow="Income this month" icon={Wallet} value={formatMoney(view?.incomeThisMonth ?? 0, view?.currency ?? "USD")} tone="warn">
+      {#snippet sub()}
+        {#if (view?.expensesThisMonth ?? 0) > 0}
+          {formatMoney(view?.expensesThisMonth ?? 0, view?.currency ?? "USD")} expenses · {formatMoney(view?.profitThisMonth ?? 0, view?.currency ?? "USD")} net
+        {:else if (view?.incomeThisMonth ?? 0) > 0}
+          No expenses logged this month
+        {:else}
+          No income logged this month
+        {/if}
+      {/snippet}
     </StatCard>
   </section>
 
@@ -324,27 +332,33 @@
             {#each g.tasks as t (t.id)}
               {@const di = dueInfo(t.dueDate, today)}
               {@const pm = priorityMeta(t.priority)}
-              <div class="group flex items-center gap-3 border-b border-line px-5 py-2.5 hover:bg-surface2/40 last:border-b-0">
-                <span class="flex w-4 shrink-0 justify-center">
+              <div class="group flex items-start gap-2.5 border-b border-line px-5 py-2 hover:bg-surface2/40 last:border-b-0">
+                <span class="flex h-8 w-4 shrink-0 items-center justify-center">
                   {#if di.late}<span class="h-3.5 w-1 rounded-full bg-bad" title="Overdue"></span>{/if}
                 </span>
                 <button
-                  class="flex h-[17px] w-[17px] shrink-0 items-center justify-center rounded-full border border-linestrong text-transparent transition hover:border-ok hover:text-ok"
+                  class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-transparent transition"
                   aria-label={`Complete ${t.title}`}
                   onclick={() => toggleComplete(t)}
                 >
-                  <Check size={11} />
+                  <span class="flex h-[18px] w-[18px] items-center justify-center rounded-full border border-linestrong transition group-hover:border-ok group-hover:text-ok">
+                    <Check size={11} />
+                  </span>
                 </button>
-                <button class="min-w-0 flex-1 truncate text-left text-[13px] font-medium text-ink transition hover:text-accent" onclick={() => openTask(t.id)}>
-                  {t.title}
-                </button>
-                <div class="flex shrink-0 items-center gap-1.5">
-                  {#if t.priority > 0}<span class={pm.chip}>{pm.label}</span>{/if}
-                  {#if t.dueDate}<span class={dueChipClass(di)}><Calendar size={11} /> {di.label}</span>{/if}
-                  <button class="btn-ghost !h-7 !w-7 !px-0 opacity-0 transition focus-within:opacity-100 group-hover:opacity-100" title="Open task" aria-label={`Open ${t.title}`} onclick={() => openTask(t.id)}>
-                    <ArrowUpRight size={13} />
+                <div class="min-w-0 flex-1">
+                  <button class="block min-h-8 w-full min-w-8 truncate py-1 text-left text-[13px] font-medium text-ink transition hover:text-accent" onclick={() => openTask(t.id)}>
+                    {t.title}
                   </button>
+                  {#if t.priority > 0 || t.dueDate}
+                    <div class="flex flex-wrap items-center gap-1.5 pb-1">
+                      {#if t.priority > 0}<span class={pm.chip}>{pm.label}</span>{/if}
+                      {#if t.dueDate}<span class={dueChipClass(di)}><Calendar size={11} /> {di.label}</span>{/if}
+                    </div>
+                  {/if}
                 </div>
+                <button class="btn-ghost !h-8 !w-8 !px-0 opacity-100 transition focus-within:opacity-100 min-[900px]:opacity-0 min-[900px]:group-hover:opacity-100" title="Open task" aria-label={`Open ${t.title}`} onclick={() => openTask(t.id)}>
+                  <ArrowUpRight size={13} />
+                </button>
               </div>
             {/each}
           {/each}
@@ -392,7 +406,7 @@
               </span>
               <div class="min-w-0 flex-1">
                 <button
-                  class="block max-w-full truncate text-left text-[13px] font-medium transition hover:text-accent {slipped ? 'text-ink underline decoration-bad decoration-2 underline-offset-4' : 'text-ink'}"
+                  class="block min-h-8 min-w-8 max-w-full truncate py-1 text-left text-[13px] font-medium transition hover:text-accent {slipped ? 'text-ink underline decoration-bad decoration-2 underline-offset-4' : 'text-ink'}"
                   onclick={() => app.openHabit(h.id)}
                 >
                   {h.name}
@@ -412,7 +426,7 @@
               <div class="flex shrink-0 items-center gap-1.5">
                 {#if h.kind === "avoid"}
                   <button
-                    class="flex h-7 w-7 items-center justify-center rounded-full border transition {clean ? 'border-transparent text-white' : 'border-linestrong text-transparent hover:border-ok hover:text-ok'}"
+                    class="flex h-8 w-8 items-center justify-center rounded-full border transition {clean ? 'border-transparent text-white' : 'border-linestrong text-transparent hover:border-ok hover:text-ok'}"
                     style={clean ? `background:${h.color}` : ""}
                     aria-label={clean ? `Undo stayed clean for ${h.name}` : `Mark ${h.name} stayed clean`}
                     aria-pressed={clean}
@@ -422,7 +436,7 @@
                     <Check size={13} />
                   </button>
                   <button
-                    class="btn-ghost !h-7 !px-1.5 !text-[10px] {slipped ? 'text-bad' : 'hover:!bg-badsoft hover:!text-bad'}"
+                    class="btn-ghost !h-8 !px-2 !text-[11px] {slipped ? 'text-bad' : 'hover:!bg-badsoft hover:!text-bad'}"
                     disabled={habitBusy === h.id}
                     onclick={() => markHabitSlipped(e)}
                   >
@@ -430,7 +444,7 @@
                   </button>
                 {:else if h.targetType === "check"}
                   <button
-                    class="flex h-7 w-7 items-center justify-center rounded-full border transition {e.done ? 'border-transparent text-white' : 'border-linestrong text-transparent hover:border-ok hover:text-ok'}"
+                    class="flex h-8 w-8 items-center justify-center rounded-full border transition {e.done ? 'border-transparent text-white' : 'border-linestrong text-transparent hover:border-ok hover:text-ok'}"
                     style={e.done ? `background:${h.color}` : ""}
                     aria-label={e.done ? `Undo ${h.name} for today` : `Check in ${h.name} for today`}
                     aria-pressed={e.done}
@@ -440,11 +454,11 @@
                     <Check size={13} />
                   </button>
                 {:else if h.targetType === "weekly"}
-                  <div class="h-1.5 w-16 overflow-hidden rounded-full bg-surface2">
+                  <div class="h-1.5 w-14 overflow-hidden rounded-full bg-surface2 sm:w-16">
                     <div class="h-full rounded-full transition-all" style="width:{Math.round(habitProgress(e) * 100)}%;background:{h.color}"></div>
                   </div>
                   <button
-                    class="flex h-7 w-7 items-center justify-center rounded-full border transition {weeklyToday ? 'border-transparent text-white' : 'border-linestrong text-transparent hover:border-ok hover:text-ok'}"
+                    class="flex h-8 w-8 items-center justify-center rounded-full border transition {weeklyToday ? 'border-transparent text-white' : 'border-linestrong text-transparent hover:border-ok hover:text-ok'}"
                     style={weeklyToday ? `background:${h.color}` : ""}
                     aria-label={weeklyToday ? `Undo ${h.name} for today` : `Check in ${h.name} for today`}
                     aria-pressed={weeklyToday}
@@ -455,18 +469,18 @@
                   </button>
                 {:else}
                   <button
-                    class="flex h-6 w-6 items-center justify-center rounded-[6px] border border-line bg-surface text-ink2 transition hover:border-linestrong hover:text-ink disabled:opacity-40"
+                    class="flex h-8 w-8 items-center justify-center rounded-[7px] border border-line bg-surface text-ink2 transition hover:border-linestrong hover:text-ink disabled:opacity-40"
                     aria-label={`Decrease ${h.name}`}
                     disabled={habitBusy === h.id || !e.logged || e.stats.todayValue <= 0}
                     onclick={() => habitInc(e, -habitStep(h))}
                   >
                     <Minus size={12} />
                   </button>
-                  <div class="h-1.5 w-14 overflow-hidden rounded-full bg-surface2">
+                  <div class="h-1.5 w-8 overflow-hidden rounded-full bg-surface2 sm:w-14">
                     <div class="h-full rounded-full transition-all" style="width:{Math.round(habitProgress(e) * 100)}%;background:{h.color}"></div>
                   </div>
                   <button
-                    class="flex h-6 w-6 items-center justify-center rounded-[6px] border border-line bg-surface text-ink2 transition hover:border-linestrong hover:text-ink disabled:opacity-40"
+                    class="flex h-8 w-8 items-center justify-center rounded-[7px] border border-line bg-surface text-ink2 transition hover:border-linestrong hover:text-ink disabled:opacity-40"
                     aria-label={`Add ${h.name}`}
                     disabled={habitBusy === h.id}
                     onclick={() => habitInc(e, habitStep(h))}
@@ -514,7 +528,7 @@
               </span>
               <div class="min-w-0 flex-1">
                 <div class="flex items-center justify-between gap-2">
-                  <button class="truncate text-left text-[13px] font-medium text-ink transition hover:text-accent" onclick={() => app.openProject(p.id)}>
+                  <button class="inline-flex min-h-8 min-w-8 items-center truncate py-1 text-left text-[13px] font-medium text-ink transition hover:text-accent" onclick={() => app.openProject(p.id)}>
                     {p.name}
                   </button>
                   <span class="flex shrink-0 items-center gap-2">
@@ -591,22 +605,31 @@
 
   <!-- Next steps -->
   <section class="card p-5">
-    <h2 class="text-sm font-semibold tracking-[-0.01em]">Next steps</h2>
+    <h2 class="text-sm font-semibold tracking-[-0.01em]">Explore your workspace</h2>
     <div class="mt-3 grid gap-1.5 sm:grid-cols-3">
       <button class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-medium text-ink2 transition hover:bg-surface2 hover:text-ink" onclick={() => app.navigate("notes")}>
-        <span class="flex h-8 w-8 items-center justify-center rounded-lg {toneTiles.rose}"><Sparkles size={15} /></span>
-        <span class="flex-1">Notes &amp; Brainstorm</span>
-        <span class="chip-neutral">M4</span>
+        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg {toneTiles.rose}"><Sparkles size={15} /></span>
+        <span class="min-w-0 flex-1">
+          <span class="block truncate">Notes &amp; Brainstorm</span>
+          <span class="block truncate text-[11px] font-normal text-muted">Markdown notes and idea boards</span>
+        </span>
+        <ArrowUpRight size={14} class="shrink-0 text-muted" />
       </button>
       <button class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-medium text-ink2 transition hover:bg-surface2 hover:text-ink" onclick={() => app.navigate("business")}>
-        <span class="flex h-8 w-8 items-center justify-center rounded-lg {toneTiles.warn}"><Wallet size={15} /></span>
-        <span class="flex-1">Business</span>
-        <span class="chip-neutral">M7</span>
+        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg {toneTiles.warn}"><Wallet size={15} /></span>
+        <span class="min-w-0 flex-1">
+          <span class="block truncate">Business</span>
+          <span class="block truncate text-[11px] font-normal text-muted">Clients, deals, invoices and money</span>
+        </span>
+        <ArrowUpRight size={14} class="shrink-0 text-muted" />
       </button>
       <button class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-medium text-ink2 transition hover:bg-surface2 hover:text-ink" onclick={() => app.navigate("ai")}>
-        <span class="flex h-8 w-8 items-center justify-center rounded-lg {toneTiles.violet}"><Sparkles size={15} /></span>
-        <span class="flex-1">AI workspace</span>
-        <span class="chip-neutral">M8</span>
+        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg {toneTiles.violet}"><Sparkles size={15} /></span>
+        <span class="min-w-0 flex-1">
+          <span class="block truncate">AI workspace</span>
+          <span class="block truncate text-[11px] font-normal text-muted">Chat with your workspace data</span>
+        </span>
+        <ArrowUpRight size={14} class="shrink-0 text-muted" />
       </button>
     </div>
   </section>
@@ -632,10 +655,18 @@
       </div>
       <div class="bg-surface px-5 py-4">
         <div class="flex items-center gap-1.5 eyebrow"><Server size={12} /> Local server</div>
-        <div class="mt-1.5 flex items-center gap-1.5 font-mono text-[13px] text-ink2">
-          <CircleDot size={13} class={status.serverRunning ? "text-ok" : "text-warn"} />
-          {status.host}:{status.port} · {status.serverRunning ? "listening" : "not listening"}
-        </div>
+        {#if status.serverSupported === false}
+          <div class="mt-1.5 flex items-center gap-1.5 font-mono text-[13px] text-ink2">
+            <CircleDot size={13} class="text-muted" />
+            Disabled on this platform
+          </div>
+          <div class="mt-0.5 text-[11px] text-muted">The app uses the built-in native bridge instead.</div>
+        {:else}
+          <div class="mt-1.5 flex items-center gap-1.5 font-mono text-[13px] text-ink2">
+            <CircleDot size={13} class={status.serverRunning ? "text-ok" : "text-warn"} />
+            {status.host}:{status.port} · {status.serverRunning ? "listening" : "not listening"}
+          </div>
+        {/if}
       </div>
       <div class="bg-surface px-5 py-4">
         <div class="flex items-center gap-1.5 eyebrow"><HardDrive size={12} /> Data folder</div>

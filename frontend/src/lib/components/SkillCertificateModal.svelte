@@ -90,11 +90,11 @@
     <div class="grid gap-3 sm:grid-cols-2">
       <div>
         <label class="label" for="cert-issued">Issue date</label>
-        <input id="cert-issued" type="date" class="input" bind:value={issuedOn} />
+        <input id="cert-issued" type="date" class="input" aria-label="Issue date" bind:value={issuedOn} />
       </div>
       <div>
         <label class="label" for="cert-expires">Expiry date (optional)</label>
-        <input id="cert-expires" type="date" class="input" bind:value={expiresOn} />
+        <input id="cert-expires" type="date" class="input" aria-label="Expiry date" bind:value={expiresOn} />
       </div>
     </div>
     <div>

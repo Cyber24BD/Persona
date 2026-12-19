@@ -120,11 +120,11 @@
 <div class="relative" bind:this={rootEl}>
   <div class="input flex min-h-[42px] flex-wrap items-center gap-1.5 !py-1.5 focus-within:border-ink/60 focus-within:ring-2 focus-within:ring-ink/10">
     {#each tags ?? [] as tag (tag)}
-      <span class="inline-flex items-center gap-1 rounded-md bg-accentsoft px-1.5 py-0.5 text-[11px] font-medium leading-4 text-accent">
+      <span class="inline-flex h-8 items-center gap-0.5 rounded-md bg-accentsoft pl-1.5 pr-0 text-[11px] font-medium leading-4 text-accent">
         #{tag}
         <button
           type="button"
-          class="rounded-sm p-0.5 transition hover:bg-accent/15"
+          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition hover:bg-accent/15"
           aria-label={`Remove tag ${tag}`}
           onclick={(e) => {
             e.stopPropagation();
@@ -138,7 +138,7 @@
     <input
       bind:this={inputEl}
       {id}
-      class="min-w-[92px] flex-1 bg-transparent py-0.5 text-[13px] text-ink outline-none placeholder:text-muted/70"
+      class="min-h-8 min-w-[92px] flex-1 bg-transparent py-0.5 text-[13px] text-ink outline-none placeholder:text-muted/70"
       bind:value={draft}
       {placeholder}
       autocomplete="off"
@@ -156,7 +156,7 @@
         {#each suggestions as t (t.name)}
           <button
             type="button"
-            class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-[12px] text-ink2 transition hover:bg-surface2 hover:text-ink"
+            class="flex min-h-8 w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-[12px] text-ink2 transition hover:bg-surface2 hover:text-ink"
             onclick={() => addTag(t.name)}
           >
             <span class="truncate">#{t.name}</span>
@@ -172,7 +172,7 @@
         {#each relatedSuggestions as t (t.name)}
           <button
             type="button"
-            class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-[12px] text-ink2 transition hover:bg-surface2 hover:text-ink"
+            class="flex min-h-8 w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-[12px] text-ink2 transition hover:bg-surface2 hover:text-ink"
             onclick={() => addTag(t.name)}
           >
             <span class="truncate">#{t.name}</span>
@@ -184,7 +184,7 @@
       {#if canCreate}
         <button
           type="button"
-          class="mt-1 flex w-full items-center gap-2 rounded-md border-t border-line px-2 py-1.5 text-left text-[12px] font-medium text-accent transition hover:bg-accentsoft"
+          class="mt-1 flex min-h-8 w-full items-center gap-2 rounded-md border-t border-line px-2 py-1.5 text-left text-[12px] font-medium text-accent transition hover:bg-accentsoft"
           onclick={() => addTag(draft)}
         >
           <Tags size={12} /> Add “{draft.trim().replace(/^#/, "")}”

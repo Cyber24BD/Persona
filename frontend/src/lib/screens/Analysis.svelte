@@ -150,7 +150,7 @@
     <div class="flex flex-wrap items-center gap-1 rounded-[9px] border border-line bg-surface2/70 p-1">
       {#each presets as p (p.id)}
         <button
-          class="rounded-[7px] px-2.5 py-1 text-[12px] font-medium transition {analysis.preset === p.id
+          class="min-h-8 rounded-[7px] px-2.5 py-1.5 text-[12px] font-medium transition {analysis.preset === p.id
             ? 'bg-surface text-ink shadow-sm'
             : 'text-muted hover:text-ink'}"
           onclick={() => void analysis.setPreset(p.id)}

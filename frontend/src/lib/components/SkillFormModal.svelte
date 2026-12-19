@@ -144,11 +144,11 @@
     <div class="grid gap-3 sm:grid-cols-3">
       <div>
         <label class="label" for="skill-start">Start date</label>
-        <input id="skill-start" type="date" class="input" bind:value={startDate} />
+        <input id="skill-start" type="date" class="input" aria-label="Start date" bind:value={startDate} />
       </div>
       <div>
         <label class="label" for="skill-target">Target date</label>
-        <input id="skill-target" type="date" class="input" bind:value={targetDate} />
+        <input id="skill-target" type="date" class="input" aria-label="Target date" bind:value={targetDate} />
       </div>
       <div>
         <label class="label" for="skill-level">Level (optional)</label>
@@ -172,7 +172,8 @@
         min="0"
         max="100"
         step="1"
-        class="mt-2 w-full accent-[var(--violet)]"
+        class="mt-2 h-8 w-full accent-[var(--violet)]"
+        aria-label="Starting progress"
         bind:value={progress}
       />
       {#if isEdit}
@@ -189,7 +190,7 @@
           {#each skillColors as c (c)}
             <button
               type="button"
-              class="flex h-7 w-7 items-center justify-center rounded-full transition {color === c ? 'ring-2 ring-offset-2 ring-offset-surface' : 'hover:scale-110'}"
+              class="flex h-8 w-8 items-center justify-center rounded-full transition {color === c ? 'ring-2 ring-offset-2 ring-offset-surface' : 'hover:scale-110'}"
               style="background:{c};--tw-ring-color:{c}"
               aria-label={`Color ${c}`}
               aria-pressed={color === c}
@@ -198,10 +199,10 @@
               {#if color === c}<Check size={13} class="text-white" />{/if}
             </button>
           {/each}
-          <label class="ml-1 inline-flex h-7 items-center gap-1.5 rounded-md border border-line px-2 text-[11px] text-muted hover:border-linestrong hover:text-ink">
+          <label class="ml-1 inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md border border-line px-2 text-[11px] text-muted hover:border-linestrong hover:text-ink">
             <input
               type="color"
-              class="h-4 w-4 cursor-pointer border-0 bg-transparent p-0"
+              class="h-8 w-8 cursor-pointer border-0 bg-transparent p-0"
               value={color}
               aria-label="Custom skill color"
               oninput={(e) => (color = (e.currentTarget as HTMLInputElement).value)}

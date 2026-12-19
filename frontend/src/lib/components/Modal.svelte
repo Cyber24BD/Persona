@@ -61,7 +61,7 @@
         <h2 class="text-[17px] font-semibold tracking-[-0.01em] text-ink">{title}</h2>
         {#if subtitle}<p class="mt-1 text-[13px] leading-relaxed text-muted">{subtitle}</p>{/if}
       </div>
-      <button class="btn-ghost -mr-1.5 -mt-1.5 !h-8 !w-8 !px-0" onclick={onclose} aria-label="Close dialog">
+      <button class="btn-ghost -mr-1.5 -mt-1.5 !h-8 !w-8 shrink-0 !px-0" onclick={onclose} aria-label="Close dialog">
         <X size={17} />
       </button>
     </div>

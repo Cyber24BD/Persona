@@ -630,7 +630,7 @@
       <Search size={14} class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
       <input class="input !h-9 !pl-8 !text-[12.5px]" bind:value={clientSearch} placeholder="Search clients, tags…" aria-label="Search clients" />
       {#if clientSearch}
-        <button class="absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-muted hover:text-ink" aria-label="Clear search" onclick={() => (clientSearch = "")}>
+        <button class="absolute right-0.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded text-muted hover:text-ink" aria-label="Clear search" onclick={() => (clientSearch = "")}>
           <X size={12} />
         </button>
       {/if}
@@ -686,10 +686,10 @@
               </div>
             </div>
             <div class="flex shrink-0 items-center gap-0.5">
-              <button class="btn-ghost !px-1.5" aria-label={`Edit ${c.name}`} onclick={() => (clientModal = { open: true, client: c })}>
+              <button class="btn-ghost !h-8 !w-8 !px-0" aria-label={`Edit ${c.name}`} onclick={() => (clientModal = { open: true, client: c })}>
                 <Pencil size={14} />
               </button>
-              <button class="btn-ghost !px-1.5 hover:!text-bad" aria-label={`Delete ${c.name}`} onclick={() => (deleting = { kind: "client", id: c.id, label: c.name })}>
+              <button class="btn-ghost !h-8 !w-8 !px-0 hover:!text-bad" aria-label={`Delete ${c.name}`} onclick={() => (deleting = { kind: "client", id: c.id, label: c.name })}>
                 <Trash2 size={14} />
               </button>
             </div>
@@ -754,7 +754,7 @@
               </div>
               <div class="text-[11px] text-muted">{list.length} · {money(list.reduce((s, d) => s + d.value, 0), currency)}</div>
             </div>
-            <button class="btn-ghost !h-7 !w-7 !px-0" title={`Add deal to ${st.name}`} aria-label={`Add deal to ${st.name}`} onclick={() => (dealModal = { open: true, deal: null, stageId: st.id })}>
+            <button class="btn-ghost !h-8 !w-8 !px-0" title={`Add deal to ${st.name}`} aria-label={`Add deal to ${st.name}`} onclick={() => (dealModal = { open: true, deal: null, stageId: st.id })}>
               <Plus size={14} />
             </button>
           </div>
@@ -769,7 +769,7 @@
                 ondrop={(e) => onDropCard(e, st.id, di, d)}
               >
                 <div class="flex items-start justify-between gap-2">
-                  <button class="min-w-0 flex-1 text-left text-[12.5px] font-medium text-ink hover:text-accent" onclick={() => (dealModal = { open: true, deal: d, stageId: d.stageId })}>
+                  <button class="inline-flex min-h-8 min-w-0 flex-1 items-center text-left text-[12.5px] font-medium text-ink hover:text-accent" onclick={() => (dealModal = { open: true, deal: d, stageId: d.stageId })}>
                     {d.title}
                   </button>
                   <span class="num shrink-0 text-[12px] font-semibold text-ink2">{money(d.value, currency)}</span>
@@ -781,16 +781,16 @@
                 </div>
                 <div class="mt-2 flex items-center justify-between gap-1 border-t border-line pt-1.5">
                   <div class="flex items-center gap-0.5">
-                    <button class="btn-ghost !h-6 !px-1" title="Move to previous stage" aria-label={`Move ${d.title} to previous stage`} disabled={si === 0} onclick={() => shiftDealStage(d, -1)}>
+                    <button class="btn-ghost !h-8 !w-8 !px-0" title="Move to previous stage" aria-label={`Move ${d.title} to previous stage`} disabled={si === 0} onclick={() => shiftDealStage(d, -1)}>
                       <ChevronLeft size={13} />
                     </button>
-                    <button class="btn-ghost !h-6 !px-1" title="Move to next stage" aria-label={`Move ${d.title} to next stage`} disabled={si === stages.length - 1} onclick={() => shiftDealStage(d, 1)}>
+                    <button class="btn-ghost !h-8 !w-8 !px-0" title="Move to next stage" aria-label={`Move ${d.title} to next stage`} disabled={si === stages.length - 1} onclick={() => shiftDealStage(d, 1)}>
                       <ChevronRight size={13} />
                     </button>
                   </div>
                   <div class="flex items-center gap-0.5">
                     <button
-                      class="btn-ghost !h-6 !px-1 hover:!text-bad"
+                      class="btn-ghost !h-8 !w-8 !px-0 hover:!text-bad"
                       title="Delete deal"
                       aria-label={`Delete ${d.title}`}
                       onclick={(e) => {
@@ -818,8 +818,8 @@
       <Search size={14} class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
       <input class="input !h-9 !pl-8 !text-[12.5px]" bind:value={productSearch} placeholder="Search products…" aria-label="Search products" />
     </div>
-    <label class="flex items-center gap-2 text-[12.5px] text-ink2">
-      <input type="checkbox" class="accent-[var(--accent)]" bind:checked={productIncludeInactive} />
+    <label class="flex min-h-8 cursor-pointer items-center gap-2 text-[12.5px] text-ink2">
+      <input type="checkbox" class="accent-[var(--accent)]" aria-label="Show inactive" bind:checked={productIncludeInactive} />
       Show inactive
     </label>
     <span class="ml-auto text-[11.5px] text-muted">{filteredProducts.length} {filteredProducts.length === 1 ? "product" : "products"}</span>
@@ -859,8 +859,8 @@
               <td class="td num text-right font-medium">{money(p.price, currency)}</td>
               <td class="td"><span class={p.active ? "chip-ok" : "chip-neutral"}>{p.active ? "Active" : "Inactive"}</span></td>
               <td class="td text-right">
-                <button class="btn-ghost !px-1.5" aria-label={`Edit ${p.name}`} onclick={() => (productModal = { open: true, product: p })}><Pencil size={14} /></button>
-                <button class="btn-ghost !px-1.5 hover:!text-bad" aria-label={`Delete ${p.name}`} onclick={() => (deleting = { kind: "product", id: p.id, label: p.name })}><Trash2 size={14} /></button>
+                <button class="btn-ghost !h-8 !w-8 !px-0" aria-label={`Edit ${p.name}`} onclick={() => (productModal = { open: true, product: p })}><Pencil size={14} /></button>
+                <button class="btn-ghost !h-8 !w-8 !px-0 hover:!text-bad" aria-label={`Delete ${p.name}`} onclick={() => (deleting = { kind: "product", id: p.id, label: p.name })}><Trash2 size={14} /></button>
               </td>
             </tr>
           {:else}
@@ -926,8 +926,8 @@
               <td class="td num text-right">{money(inv.total, currency)}</td>
               <td class="td num text-right font-medium {inv.balance > 0 ? "text-ink" : "text-muted"}">{money(inv.balance, currency)}</td>
               <td class="td text-right" onclick={(e) => e.stopPropagation()}>
-                <button class="btn-ghost !px-1.5" aria-label={`Edit ${inv.number}`} onclick={() => (invoiceModal = { open: true, invoice: inv })}><Pencil size={14} /></button>
-                <button class="btn-ghost !px-1.5 hover:!text-bad" aria-label={`Delete ${inv.number}`} onclick={() => (deleting = { kind: "invoice", id: inv.id, label: `Invoice ${inv.number}` })}><Trash2 size={14} /></button>
+                <button class="btn-ghost !h-8 !w-8 !px-0" aria-label={`Edit ${inv.number}`} onclick={() => (invoiceModal = { open: true, invoice: inv })}><Pencil size={14} /></button>
+                <button class="btn-ghost !h-8 !w-8 !px-0 hover:!text-bad" aria-label={`Delete ${inv.number}`} onclick={() => (deleting = { kind: "invoice", id: inv.id, label: `Invoice ${inv.number}` })}><Trash2 size={14} /></button>
               </td>
             </tr>
           {:else}
@@ -1026,8 +1026,8 @@
                 {m.kind === "income" ? "+" : "−"}{money(m.amount, currency)}
               </td>
               <td class="td text-right">
-                <button class="btn-ghost !px-1.5" aria-label="Edit money entry" onclick={() => (moneyModal = { open: true, entry: m })}><Pencil size={14} /></button>
-                <button class="btn-ghost !px-1.5 hover:!text-bad" aria-label="Delete money entry" onclick={() => (deleting = { kind: "money", id: m.id, label: `${m.kind} of ${money(m.amount, currency)}` })}><Trash2 size={14} /></button>
+                <button class="btn-ghost !h-8 !w-8 !px-0" aria-label="Edit money entry" onclick={() => (moneyModal = { open: true, entry: m })}><Pencil size={14} /></button>
+                <button class="btn-ghost !h-8 !w-8 !px-0 hover:!text-bad" aria-label="Delete money entry" onclick={() => (deleting = { kind: "money", id: m.id, label: `${m.kind} of ${money(m.amount, currency)}` })}><Trash2 size={14} /></button>
               </td>
             </tr>
           {/each}
@@ -1075,8 +1075,8 @@
           <label class="label" for="timer-rate">Rate / hour</label>
           <input id="timer-rate" type="number" min="0" step="0.01" class="input !h-9 !py-0 !text-[12.5px]" bind:value={timerRate} />
         </div>
-        <label class="flex h-9 items-center gap-2 text-[12.5px] text-ink2">
-          <input type="checkbox" class="accent-[var(--accent)]" bind:checked={timerBillable} />
+        <label class="flex h-9 cursor-pointer items-center gap-2 text-[12.5px] text-ink2">
+          <input type="checkbox" class="accent-[var(--accent)]" aria-label="Billable" bind:checked={timerBillable} />
           Billable
         </label>
         <button type="submit" class="btn-accent" disabled={timerBusy}>
@@ -1165,9 +1165,9 @@
                 {#if t.running}
                   <button class="btn-danger !text-ink2" onclick={stopTimer}><Square size={12} /> Stop</button>
                 {:else}
-                  <button class="btn-ghost !px-1.5" aria-label="Edit time entry" onclick={() => (timeModal = { open: true, entry: t })}><Pencil size={14} /></button>
+                  <button class="btn-ghost !h-8 !w-8 !px-0" aria-label="Edit time entry" onclick={() => (timeModal = { open: true, entry: t })}><Pencil size={14} /></button>
                 {/if}
-                <button class="btn-ghost !px-1.5 hover:!text-bad" aria-label="Delete time entry" onclick={() => (deleting = { kind: "time", id: t.id, label: "Time entry" })}><Trash2 size={14} /></button>
+                <button class="btn-ghost !h-8 !w-8 !px-0 hover:!text-bad" aria-label="Delete time entry" onclick={() => (deleting = { kind: "time", id: t.id, label: "Time entry" })}><Trash2 size={14} /></button>
               </td>
             </tr>
           {/each}

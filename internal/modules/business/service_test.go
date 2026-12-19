@@ -373,6 +373,77 @@ func TestProductsMoneyAndReceipts(t *testing.T) {
 	}
 }
 
+type queryingDirectory struct {
+	svc      *Service
+	projects map[int64]string
+	tasks    map[int64]string
+}
+
+func (d queryingDirectory) ProjectName(id int64) (string, bool) {
+	// Hit the store so the single-connection SQLite pool is exercised, just
+	// like the real app directory does.
+	var one int
+	_ = d.svc.db.DB().QueryRow(`SELECT 1`).Scan(&one)
+	name, ok := d.projects[id]
+	return name, ok
+}
+
+func (d queryingDirectory) TaskTitle(id int64) (string, bool) {
+	var one int
+	_ = d.svc.db.DB().QueryRow(`SELECT 1`).Scan(&one)
+	title, ok := d.tasks[id]
+	return title, ok
+}
+
+func TestDirectoryLookupsDoNotDeadlockListScans(t *testing.T) {
+	svc, _ := newTestService(t)
+	svc.SetDirectory(queryingDirectory{
+		svc:      svc,
+		projects: map[int64]string{7: "Website Redesign"},
+		tasks:    map[int64]string{9: "Build login"},
+	})
+	client, err := svc.CreateClient(ClientInput{Name: "Acme"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	month := time.Now().Format("2006-01")
+	if _, err := svc.CreateMoneyEntry(MoneyEntryInput{
+		Date: month + "-05", Kind: "income", Amount: 500, ClientID: client.ID, ProjectID: 7,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := svc.ListMoneyEntries(MoneyFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].ProjectName != "Website Redesign" {
+		t.Fatalf("money labels missing: %+v", entries)
+	}
+	if _, err := svc.CreateTimeEntry(TimeEntryInput{
+		ProjectID: 7, TaskID: 9, Description: "Design", Date: month + "-05",
+		StartTime: "09:00", DurationMinutes: 60, Billable: true, HourlyRate: 80,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	timeEntries, err := svc.ListTimeEntries(TimeEntryFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(timeEntries) != 1 || timeEntries[0].ProjectName != "Website Redesign" || timeEntries[0].TaskTitle != "Build login" {
+		t.Fatalf("time labels missing: %+v", timeEntries)
+	}
+	if _, err := svc.Overview(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.StartTimer(TimerStartInput{ProjectID: 7, Description: "Running"}); err != nil {
+		t.Fatal(err)
+	}
+	timer, err := svc.RunningTimer()
+	if err != nil || timer == nil || timer.ProjectName != "Website Redesign" {
+		t.Fatalf("running timer labels missing: %+v (%v)", timer, err)
+	}
+}
+
 func TestTimeTracking(t *testing.T) {
 	svc, _ := newTestService(t)
 	svc.SetDirectory(stubDirectory{

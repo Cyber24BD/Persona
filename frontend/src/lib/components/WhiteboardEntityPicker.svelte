@@ -368,7 +368,7 @@
       {#each visibleTabs as tab (tab.id)}
         <button
           type="button"
-          class="shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-medium transition
+          class="min-h-8 shrink-0 rounded-full border px-3 py-1 text-[12px] font-medium transition
             {activeTab === tab.id
               ? 'border-accent/40 bg-accentsoft text-accent'
               : 'border-line bg-surface text-muted hover:border-linestrong hover:text-ink'}"

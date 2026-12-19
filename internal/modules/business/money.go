@@ -126,10 +126,15 @@ func (s *Service) scanMoneyEntry(sc interface{ Scan(dest ...any) error }) (Money
 	if m.ReceiptID > 0 {
 		m.ReceiptPending = !s.receiptAvailable(stored)
 	}
+	return m, nil
+}
+
+// decorateMoneyEntry resolves the optional soft project link. It must run only
+// after the scan's rows are closed so the single SQLite connection is free.
+func (s *Service) decorateMoneyEntry(m *MoneyEntry) {
 	if m.ProjectID > 0 && s.dir != nil {
 		m.ProjectName, _ = s.dir.ProjectName(m.ProjectID)
 	}
-	return m, nil
 }
 
 func normalizeMoneyInput(in MoneyEntryInput) (MoneyEntryInput, error) {
@@ -163,7 +168,11 @@ func (s *Service) GetMoneyEntry(id int64) (MoneyEntry, error) {
 	if err == sql.ErrNoRows {
 		return MoneyEntry{}, errors.New("money entry not found")
 	}
-	return m, err
+	if err != nil {
+		return m, err
+	}
+	s.decorateMoneyEntry(&m)
+	return m, nil
 }
 
 // ListMoneyEntries returns entries matching the filter, newest date first.
@@ -203,16 +212,24 @@ func (s *Service) ListMoneyEntries(filter MoneyFilter) ([]MoneyEntry, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	out := []MoneyEntry{}
 	for rows.Next() {
 		m, err := s.scanMoneyEntry(rows)
 		if err != nil {
+			_ = rows.Close()
 			return nil, err
 		}
 		out = append(out, m)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, err
+	}
+	_ = rows.Close()
+	for i := range out {
+		s.decorateMoneyEntry(&out[i])
+	}
+	return out, nil
 }
 
 // CreateMoneyEntry records income or an expense.

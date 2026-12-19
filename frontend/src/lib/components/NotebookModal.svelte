@@ -84,7 +84,7 @@
         {#each notebookColors as c (c)}
           <button
             type="button"
-            class="flex h-7 w-7 items-center justify-center rounded-full transition {color === c ? 'ring-2 ring-offset-2 ring-offset-surface' : 'hover:scale-110'}"
+            class="flex h-8 w-8 items-center justify-center rounded-full transition {color === c ? 'ring-2 ring-offset-2 ring-offset-surface' : 'hover:scale-110'}"
             style="background:{c};--tw-ring-color:{c}"
             aria-label={`Color ${c}`}
             aria-pressed={color === c}
@@ -93,10 +93,10 @@
             {#if color === c}<Check size={13} class="text-white" />{/if}
           </button>
         {/each}
-        <label class="ml-1 inline-flex h-7 items-center gap-1.5 rounded-md border border-line px-2 text-[11px] text-muted hover:border-linestrong hover:text-ink">
+        <label class="ml-1 inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md border border-line px-2 text-[11px] text-muted hover:border-linestrong hover:text-ink">
           <input
             type="color"
-            class="h-4 w-4 cursor-pointer border-0 bg-transparent p-0"
+            class="h-8 w-8 cursor-pointer border-0 bg-transparent p-0"
             value={color}
             aria-label="Custom notebook color"
             oninput={(e) => (color = (e.currentTarget as HTMLInputElement).value)}

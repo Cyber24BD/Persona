@@ -158,8 +158,8 @@
       </div>
     {/if}
 
-    <label class="flex items-center gap-2 text-[13px] text-ink2">
-      <input type="checkbox" bind:checked={enabled} /> Enabled
+    <label class="flex min-h-8 cursor-pointer items-center gap-2 text-[13px] text-ink2">
+      <input type="checkbox" aria-label="Enabled" bind:checked={enabled} /> Enabled
     </label>
     {#if error}
       <p class="rounded-lg border border-bad/25 bg-badsoft px-3 py-2 text-xs text-bad">{error}</p>
