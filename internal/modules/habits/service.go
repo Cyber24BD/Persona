@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -21,6 +22,9 @@ const (
 	maxNameLen      = 200
 	maxNotesLen     = 4000
 	maxLogNoteLen   = 2000
+	maxTriggerLen   = 80
+	maxSlipNoteLen  = 2000
+	maxHarmWeight   = 100000
 	reminderScanSec = 30
 )
 
@@ -185,11 +189,31 @@ func normalizeInput(in HabitInput) (HabitInput, error) {
 	if len(in.Notes) > maxNotesLen {
 		return in, errors.New("notes are too long")
 	}
+	in.QuitReason = strings.TrimSpace(in.QuitReason)
+	if len(in.QuitReason) > maxNotesLen {
+		return in, errors.New("quit reasons are too long")
+	}
+	if in.Kind == "avoid" {
+		if in.HarmPerSlip < 0 || in.HarmPerMinute < 0 {
+			return in, errors.New("harm weights cannot be negative")
+		}
+		if in.HarmPerSlip > maxHarmWeight || in.HarmPerMinute > maxHarmWeight {
+			return in, errors.New("harm weight is too large")
+		}
+		if in.HarmPerSlip == 0 && in.HarmPerMinute == 0 {
+			in.HarmPerSlip = 1
+		}
+	} else {
+		in.QuitReason = ""
+		in.HarmPerSlip = 0
+		in.HarmPerMinute = 0
+	}
 	return in, nil
 }
 
 const habitSelect = `SELECT id, name, icon, color, kind, target_type, unit, target_value,
-	times_per_week, reminder_time, start_date, notes, archived_at, created_at, updated_at FROM habits`
+	times_per_week, reminder_time, start_date, notes, quit_reason, harm_per_slip, harm_per_minute,
+	archived_at, created_at, updated_at FROM habits`
 
 type rowScanner interface {
 	Scan(dest ...any) error
@@ -200,6 +224,7 @@ func scanHabit(sc rowScanner) (Habit, error) {
 	err := sc.Scan(
 		&h.ID, &h.Name, &h.Icon, &h.Color, &h.Kind, &h.TargetType, &h.Unit,
 		&h.TargetValue, &h.TimesPerWeek, &h.ReminderTime, &h.StartDate, &h.Notes,
+		&h.QuitReason, &h.HarmPerSlip, &h.HarmPerMinute,
 		&h.ArchivedAt, &h.CreatedAt, &h.UpdatedAt,
 	)
 	return h, err
@@ -257,10 +282,10 @@ func (s *Service) CreateHabit(in HabitInput) (Habit, error) {
 	now := nowRFC()
 	res, err := s.db.DB().Exec(
 		`INSERT INTO habits(name, icon, color, kind, target_type, unit, target_value, times_per_week,
-		 reminder_time, start_date, notes, created_at, updated_at)
-		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		 reminder_time, start_date, notes, quit_reason, harm_per_slip, harm_per_minute, created_at, updated_at)
+		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		in.Name, in.Icon, in.Color, in.Kind, in.TargetType, in.Unit, in.TargetValue, in.TimesPerWeek,
-		in.ReminderTime, in.StartDate, in.Notes, now, now,
+		in.ReminderTime, in.StartDate, in.Notes, in.QuitReason, in.HarmPerSlip, in.HarmPerMinute, now, now,
 	)
 	if err != nil {
 		return Habit{}, err
@@ -290,9 +315,9 @@ func (s *Service) UpdateHabit(in HabitInput) (Habit, error) {
 		`UPDATE habits SET name = ?, icon = ?, color = ?, kind = ?, target_type = ?, unit = ?, target_value = ?,
 		 times_per_week = ?, reminder_time = ?,
 		 reminder_fired_date = CASE WHEN reminder_time != ? THEN '' ELSE reminder_fired_date END,
-		 start_date = ?, notes = ?, updated_at = ? WHERE id = ?`,
+		 start_date = ?, notes = ?, quit_reason = ?, harm_per_slip = ?, harm_per_minute = ?, updated_at = ? WHERE id = ?`,
 		in.Name, in.Icon, in.Color, in.Kind, in.TargetType, in.Unit, in.TargetValue, in.TimesPerWeek,
-		in.ReminderTime, in.ReminderTime, in.StartDate, in.Notes, now, in.ID,
+		in.ReminderTime, in.ReminderTime, in.StartDate, in.Notes, in.QuitReason, in.HarmPerSlip, in.HarmPerMinute, now, in.ID,
 	); err != nil {
 		return Habit{}, err
 	}
@@ -334,6 +359,12 @@ func (s *Service) DeleteHabit(id int64) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 	if _, err := tx.Exec(`DELETE FROM habit_logs WHERE habit_id = ?`, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM habit_slips WHERE habit_id = ?`, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM habit_urges WHERE habit_id = ?`, id); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(`DELETE FROM activity_log WHERE entity_module = 'habits' AND entity_id = ?`, id); err != nil {
@@ -410,12 +441,22 @@ func normLogDate(raw string) (string, error) {
 
 // SetLog sets the value, note and mood of one check-in (one per habit per day).
 func (s *Service) SetLog(in LogInput) (HabitLog, error) {
-	if _, err := s.activeHabit(in.HabitID); err != nil {
+	h, err := s.activeHabit(in.HabitID)
+	if err != nil {
 		return HabitLog{}, err
 	}
 	date, err := normLogDate(in.Date)
 	if err != nil {
 		return HabitLog{}, err
+	}
+	if h.Kind == "avoid" && in.Value >= 1 {
+		n, err := s.slipCount(in.HabitID, date)
+		if err != nil {
+			return HabitLog{}, err
+		}
+		if n > 0 {
+			return HabitLog{}, errors.New("this day has logged slips; edit or remove them before marking it clean")
+		}
 	}
 	if in.Value < 0 {
 		return HabitLog{}, errors.New("value cannot be negative")
@@ -512,6 +553,279 @@ func (s *Service) DeleteLog(habitID int64, date string) error {
 	return nil
 }
 
+// --- Slips and resisted urges (avoid habits) ---
+
+func round1(v float64) float64 { return math.Round(v*10) / 10 }
+func round2(v float64) float64 { return math.Round(v*100) / 100 }
+
+func normClock(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", nil
+	}
+	if len(raw) > 5 {
+		raw = raw[:5]
+	}
+	if _, err := time.Parse("15:04", raw); err != nil {
+		return "", errors.New("time must use HH:MM")
+	}
+	return raw, nil
+}
+
+const slipSelect = `SELECT id, habit_id, date, time, amount, duration_min, severity, trigger,
+	mood_before, mood_after, note, created_at, updated_at FROM habit_slips`
+
+func scanSlip(sc rowScanner) (HabitSlip, error) {
+	var l HabitSlip
+	err := sc.Scan(&l.ID, &l.HabitID, &l.Date, &l.Time, &l.Amount, &l.DurationMin, &l.Severity,
+		&l.Trigger, &l.MoodBefore, &l.MoodAfter, &l.Note, &l.CreatedAt, &l.UpdatedAt)
+	return l, err
+}
+
+func (s *Service) listSlips(habitID int64) ([]HabitSlip, error) {
+	rows, err := s.db.DB().Query(slipSelect+` WHERE habit_id = ? ORDER BY date DESC, time DESC, id DESC`, habitID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []HabitSlip{}
+	for rows.Next() {
+		l, err := scanSlip(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, l)
+	}
+	return out, rows.Err()
+}
+
+func (s *Service) getSlip(id int64) (HabitSlip, error) {
+	l, err := scanSlip(s.db.DB().QueryRow(slipSelect+` WHERE id = ?`, id))
+	if err == sql.ErrNoRows {
+		return HabitSlip{}, errors.New("slip not found")
+	}
+	return l, err
+}
+
+func (s *Service) slipCount(habitID int64, date string) (int, error) {
+	var n int
+	err := s.db.DB().QueryRow(`SELECT COUNT(*) FROM habit_slips WHERE habit_id = ? AND date = ?`, habitID, date).Scan(&n)
+	return n, err
+}
+
+// slipHarm is the harm score of one slip, using the habit's harm weights.
+func slipHarm(h Habit, sl HabitSlip) float64 {
+	return sl.Amount*h.HarmPerSlip + sl.DurationMin*h.HarmPerMinute
+}
+
+func applySlipHarm(h Habit, slips []HabitSlip) {
+	for i := range slips {
+		slips[i].Harm = round2(slipHarm(h, slips[i]))
+	}
+}
+
+// SaveSlip creates (ID 0) or updates (ID > 0) one slip on an avoid habit.
+func (s *Service) SaveSlip(in SlipInput) (HabitSlip, error) {
+	updating := in.ID > 0
+	if updating {
+		cur, err := s.getSlip(in.ID)
+		if err != nil {
+			return HabitSlip{}, err
+		}
+		if in.HabitID > 0 && in.HabitID != cur.HabitID {
+			return HabitSlip{}, errors.New("slip does not belong to this habit")
+		}
+		in.HabitID = cur.HabitID
+	}
+	h, err := s.activeHabit(in.HabitID)
+	if err != nil {
+		return HabitSlip{}, err
+	}
+	if h.Kind != "avoid" {
+		return HabitSlip{}, errors.New("slips can only be logged for avoid habits")
+	}
+	date, err := normLogDate(in.Date)
+	if err != nil {
+		return HabitSlip{}, err
+	}
+	clock, err := normClock(in.Time)
+	if err != nil {
+		return HabitSlip{}, err
+	}
+	amount := in.Amount
+	if amount <= 0 {
+		amount = 1
+	}
+	if amount > 1000000 {
+		return HabitSlip{}, errors.New("amount is too large")
+	}
+	if in.DurationMin < 0 {
+		return HabitSlip{}, errors.New("duration cannot be negative")
+	}
+	if in.DurationMin > 10080 {
+		return HabitSlip{}, errors.New("duration is too long")
+	}
+	severity := in.Severity
+	if severity == 0 {
+		severity = 3
+	}
+	if severity < 1 || severity > 5 {
+		return HabitSlip{}, errors.New("severity must be between 1 and 5")
+	}
+	trigger := strings.TrimSpace(in.Trigger)
+	if len(trigger) > maxTriggerLen {
+		return HabitSlip{}, errors.New("trigger is too long")
+	}
+	if in.MoodBefore < 0 || in.MoodBefore > 5 || in.MoodAfter < 0 || in.MoodAfter > 5 {
+		return HabitSlip{}, errors.New("mood must be between 1 and 5")
+	}
+	note := strings.TrimSpace(in.Note)
+	if len(note) > maxSlipNoteLen {
+		return HabitSlip{}, errors.New("note is too long")
+	}
+	now := nowRFC()
+	if updating {
+		if _, err := s.db.DB().Exec(
+			`UPDATE habit_slips SET date = ?, time = ?, amount = ?, duration_min = ?, severity = ?, trigger = ?,
+			 mood_before = ?, mood_after = ?, note = ?, updated_at = ? WHERE id = ?`,
+			date, clock, amount, in.DurationMin, severity, trigger, in.MoodBefore, in.MoodAfter, note, now, in.ID,
+		); err != nil {
+			return HabitSlip{}, err
+		}
+		_ = store.LogActivity(s.db.DB(), "habits", in.HabitID, "slip_updated", "Slip updated for "+date, "user")
+	} else {
+		res, err := s.db.DB().Exec(
+			`INSERT INTO habit_slips(habit_id, date, time, amount, duration_min, severity, trigger,
+			 mood_before, mood_after, note, created_at, updated_at)
+			 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			in.HabitID, date, clock, amount, in.DurationMin, severity, trigger, in.MoodBefore, in.MoodAfter, note, now, now,
+		)
+		if err != nil {
+			return HabitSlip{}, err
+		}
+		id, err := res.LastInsertId()
+		if err != nil {
+			return HabitSlip{}, err
+		}
+		in.ID = id
+		_ = store.LogActivity(s.db.DB(), "habits", in.HabitID, "slipped", "Slip logged for "+date, "user")
+	}
+	sl, err := s.getSlip(in.ID)
+	if err != nil {
+		return HabitSlip{}, err
+	}
+	sl.Harm = round2(slipHarm(h, sl))
+	return sl, nil
+}
+
+// DeleteSlip removes one slip.
+func (s *Service) DeleteSlip(id int64) error {
+	sl, err := s.getSlip(id)
+	if err != nil {
+		return err
+	}
+	if _, err := s.db.DB().Exec(`DELETE FROM habit_slips WHERE id = ?`, id); err != nil {
+		return err
+	}
+	_ = store.LogActivity(s.db.DB(), "habits", sl.HabitID, "slip_removed", "Slip removed for "+sl.Date, "user")
+	return nil
+}
+
+const urgeSelect = `SELECT id, habit_id, date, time, intensity, trigger, note, created_at FROM habit_urges`
+
+func scanUrge(sc rowScanner) (HabitUrge, error) {
+	var u HabitUrge
+	err := sc.Scan(&u.ID, &u.HabitID, &u.Date, &u.Time, &u.Intensity, &u.Trigger, &u.Note, &u.CreatedAt)
+	return u, err
+}
+
+func (s *Service) listUrges(habitID int64) ([]HabitUrge, error) {
+	rows, err := s.db.DB().Query(urgeSelect+` WHERE habit_id = ? ORDER BY date DESC, time DESC, id DESC`, habitID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []HabitUrge{}
+	for rows.Next() {
+		u, err := scanUrge(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
+func (s *Service) getUrge(id int64) (HabitUrge, error) {
+	u, err := scanUrge(s.db.DB().QueryRow(urgeSelect+` WHERE id = ?`, id))
+	if err == sql.ErrNoRows {
+		return HabitUrge{}, errors.New("urge entry not found")
+	}
+	return u, err
+}
+
+// SaveUrge logs an urge that was surfed or resisted on an avoid habit.
+func (s *Service) SaveUrge(in UrgeInput) (HabitUrge, error) {
+	h, err := s.activeHabit(in.HabitID)
+	if err != nil {
+		return HabitUrge{}, err
+	}
+	if h.Kind != "avoid" {
+		return HabitUrge{}, errors.New("urges can only be logged for avoid habits")
+	}
+	date, err := normLogDate(in.Date)
+	if err != nil {
+		return HabitUrge{}, err
+	}
+	clock, err := normClock(in.Time)
+	if err != nil {
+		return HabitUrge{}, err
+	}
+	intensity := in.Intensity
+	if intensity == 0 {
+		intensity = 3
+	}
+	if intensity < 1 || intensity > 5 {
+		return HabitUrge{}, errors.New("intensity must be between 1 and 5")
+	}
+	trigger := strings.TrimSpace(in.Trigger)
+	if len(trigger) > maxTriggerLen {
+		return HabitUrge{}, errors.New("trigger is too long")
+	}
+	note := strings.TrimSpace(in.Note)
+	if len(note) > maxSlipNoteLen {
+		return HabitUrge{}, errors.New("note is too long")
+	}
+	now := nowRFC()
+	res, err := s.db.DB().Exec(
+		`INSERT INTO habit_urges(habit_id, date, time, intensity, trigger, note, created_at)
+		 VALUES(?, ?, ?, ?, ?, ?, ?)`,
+		in.HabitID, date, clock, intensity, trigger, note, now,
+	)
+	if err != nil {
+		return HabitUrge{}, err
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return HabitUrge{}, err
+	}
+	_ = store.LogActivity(s.db.DB(), "habits", in.HabitID, "urge_resisted", "Urge resisted on "+date, "user")
+	return s.getUrge(id)
+}
+
+// DeleteUrge removes one resisted-urge entry.
+func (s *Service) DeleteUrge(id int64) error {
+	u, err := s.getUrge(id)
+	if err != nil {
+		return err
+	}
+	if _, err := s.db.DB().Exec(`DELETE FROM habit_urges WHERE id = ?`, id); err != nil {
+		return err
+	}
+	_ = store.LogActivity(s.db.DB(), "habits", u.HabitID, "urge_removed", "Urge entry removed for "+u.Date, "user")
+	return nil
+}
+
 // --- Stats ---
 
 // dayTarget is the value that marks a successful day.
@@ -525,11 +839,16 @@ func dayTarget(h Habit) float64 {
 }
 
 // effectiveStart is the first day that counts for streaks and rates.
-func effectiveStart(h Habit, logs []HabitLog, today string) string {
+func effectiveStart(h Habit, logs []HabitLog, slips []HabitSlip, today string) string {
 	start := h.StartDate
 	for _, l := range logs {
 		if start == "" || l.Date < start {
 			start = l.Date
+		}
+	}
+	for _, sl := range slips {
+		if start == "" || sl.Date < start {
+			start = sl.Date
 		}
 	}
 	if start == "" {
@@ -583,10 +902,65 @@ func roundPct(part, whole int) int {
 	return int(math.Round(float64(part) * 100 / float64(whole)))
 }
 
-func computeStats(h Habit, logs []HabitLog, today string) HabitStats {
+type slipSummary struct {
+	Count   int
+	Amount  float64
+	Minutes float64
+	Harm    float64
+}
+
+func summarizeSlips(h Habit, slips []HabitSlip) map[string]slipSummary {
+	out := map[string]slipSummary{}
+	for _, sl := range slips {
+		ss := out[sl.Date]
+		ss.Count++
+		ss.Amount += sl.Amount
+		ss.Minutes += sl.DurationMin
+		ss.Harm += slipHarm(h, sl)
+		out[sl.Date] = ss
+	}
+	return out
+}
+
+func computeStats(h Habit, logs []HabitLog, slips []HabitSlip, urges []HabitUrge, today string) HabitStats {
 	idx := indexLogs(h, logs)
+	slipIdx := summarizeSlips(h, slips)
+	slipped := func(d string) bool { return idx.slipped[d] || slipIdx[d].Count > 0 }
 	var stats HabitStats
 	stats.TotalLogs = len(logs)
+
+	for _, ss := range slipIdx {
+		stats.TotalSlips += ss.Count
+		stats.TotalSlipAmount += ss.Amount
+		stats.TotalSlipMinutes += ss.Minutes
+		stats.TotalHarm += ss.Harm
+	}
+	if ss, ok := slipIdx[today]; ok {
+		stats.SlipsToday = ss.Count
+		stats.SlipMinutesToday = ss.Minutes
+		stats.HarmToday = ss.Harm
+	}
+	stats.TotalSlipAmount = round2(stats.TotalSlipAmount)
+	stats.TotalSlipMinutes = round1(stats.TotalSlipMinutes)
+	stats.TotalHarm = round2(stats.TotalHarm)
+	stats.SlipMinutesToday = round1(stats.SlipMinutesToday)
+	stats.HarmToday = round2(stats.HarmToday)
+	if len(slips) > 0 {
+		last := slips[0]
+		for _, sl := range slips[1:] {
+			if sl.Date > last.Date || (sl.Date == last.Date && sl.Time > last.Time) {
+				last = sl
+			}
+		}
+		stats.LastSlipDate = last.Date
+		stats.LastSlipTime = last.Time
+	}
+	stats.UrgesTotal = len(urges)
+	for _, u := range urges {
+		if u.Date == today {
+			stats.UrgesToday++
+		}
+	}
 
 	todayLog, logged := idx.byDate[today]
 	stats.TodayLogged = logged
@@ -598,9 +972,9 @@ func computeStats(h Habit, logs []HabitLog, today string) HabitStats {
 	we := addDays(ws, 6)
 	weekCount := 0
 	if h.Kind == "avoid" {
-		// Clean days logged this week.
+		// Days explicitly checked in as clean this week.
 		for d, l := range idx.byDate {
-			if d >= ws && d <= we && l.Value >= 1 {
+			if d >= ws && d <= we && l.Value >= 1 && !slipped(d) {
 				weekCount++
 			}
 		}
@@ -615,24 +989,34 @@ func computeStats(h Habit, logs []HabitLog, today string) HabitStats {
 
 	switch {
 	case h.Kind == "avoid":
-		stats.TodaySlipped = logged && todayLog.Value < 1
-		stats.TodayDone = logged && todayLog.Value >= 1
+		stats.TodaySlipped = slipped(today)
+		stats.TodayDone = logged && todayLog.Value >= 1 && !stats.TodaySlipped
 	case h.TargetType == "weekly":
 		stats.TodayDone = stats.WeekDone
 	default:
 		stats.TodayDone = logged && todayLog.Value >= dayTarget(h)
 	}
 
-	start := effectiveStart(h, logs, today)
+	start := effectiveStart(h, logs, slips, today)
 	if start == "" {
 		return stats
+	}
+
+	if h.Kind == "avoid" {
+		for d := start; d <= today; d = addDays(d, 1) {
+			if slipped(d) {
+				stats.SlipDays++
+			} else {
+				stats.CleanDays++
+			}
+		}
 	}
 
 	switch {
 	case h.Kind == "avoid":
 		cur, best := 0, 0
 		for d := start; d <= today; d = addDays(d, 1) {
-			if idx.slipped[d] {
+			if slipped(d) {
 				cur = 0
 			} else {
 				cur++
@@ -651,7 +1035,7 @@ func computeStats(h Habit, logs []HabitLog, today string) HabitStats {
 		eligible, okDays := 0, 0
 		for d := from; d <= today; d = addDays(d, 1) {
 			eligible++
-			if !idx.slipped[d] {
+			if !slipped(d) {
 				okDays++
 			}
 		}
@@ -717,14 +1101,264 @@ func computeStats(h Habit, logs []HabitLog, today string) HabitStats {
 	return stats
 }
 
-func weekDots(h Habit, logs []HabitLog, today string) []bool {
+func pctOf(part, total float64) int {
+	if total <= 0 {
+		return 0
+	}
+	return int(math.Round(part * 100 / total))
+}
+
+func timeBucketKey(clock string) string {
+	if clock == "" {
+		return "unknown"
+	}
+	t, err := time.Parse("15:04", clock)
+	if err != nil {
+		return "unknown"
+	}
+	switch h := t.Hour(); {
+	case h >= 5 && h < 12:
+		return "morning"
+	case h >= 12 && h < 17:
+		return "afternoon"
+	case h >= 17 && h < 22:
+		return "evening"
+	default:
+		return "night"
+	}
+}
+
+// buildAnalysis computes the quit and harm dashboard for an avoid habit.
+func buildAnalysis(h Habit, logs []HabitLog, slips []HabitSlip, stats HabitStats, today string) *HarmAnalysis {
+	if h.Kind != "avoid" {
+		return nil
+	}
+	a := &HarmAnalysis{}
+	start := effectiveStart(h, logs, slips, today)
+	ws := weekStart(today)
+	we := addDays(ws, 6)
+	from30 := addDays(today, -29)
+	prevFrom := addDays(today, -59)
+	prevTo := addDays(today, -30)
+
+	daily := make([]DailyHarm, 30)
+	dailyIdx := map[string]int{}
+	for i := range daily {
+		d := addDays(today, -(29 - i))
+		daily[i] = DailyHarm{Date: d}
+		dailyIdx[d] = i
+	}
+	buckets := []HarmBucket{
+		{Key: "morning", Label: "Morning · 5am–12pm"},
+		{Key: "afternoon", Label: "Afternoon · 12–5pm"},
+		{Key: "evening", Label: "Evening · 5–10pm"},
+		{Key: "night", Label: "Night · 10pm–5am"},
+	}
+	unknown := HarmBucket{Key: "unknown", Label: "No time noted"}
+	bucketIdx := map[string]int{}
+	for i := range buckets {
+		bucketIdx[buckets[i].Key] = i
+	}
+
+	type triggerAgg struct {
+		label   string
+		slips   int
+		minutes float64
+		harm    float64
+	}
+	triggers := map[string]*triggerAgg{}
+	dayAgg := map[string]*DailyHarm{}
+	sevSum, sevCount := 0, 0
+
+	for _, sl := range slips {
+		harm := slipHarm(h, sl)
+		a.TotalSlips++
+		a.TotalMinutes += sl.DurationMin
+		a.TotalHarm += harm
+		if sl.Date == today {
+			a.SlipsToday++
+			a.MinutesToday += sl.DurationMin
+			a.HarmToday += harm
+		}
+		if sl.Date >= ws && sl.Date <= we {
+			a.SlipsThisWeek++
+			a.MinutesThisWeek += sl.DurationMin
+			a.HarmThisWeek += harm
+		}
+		if sl.Date >= from30 && sl.Date <= today {
+			a.Slips30++
+			a.Minutes30 += sl.DurationMin
+			a.Harm30 += harm
+		}
+		if sl.Date >= prevFrom && sl.Date <= prevTo {
+			a.SlipsPrev30++
+			a.MinutesPrev30 += sl.DurationMin
+			a.HarmPrev30 += harm
+		}
+		if sl.Severity > 0 {
+			sevSum += sl.Severity
+			sevCount++
+		}
+		if i, ok := dailyIdx[sl.Date]; ok {
+			daily[i].Slips++
+			daily[i].Minutes += sl.DurationMin
+			daily[i].Harm += harm
+		}
+		day := dayAgg[sl.Date]
+		if day == nil {
+			day = &DailyHarm{Date: sl.Date}
+			dayAgg[sl.Date] = day
+		}
+		day.Slips++
+		day.Minutes += sl.DurationMin
+		day.Harm += harm
+
+		if key := timeBucketKey(sl.Time); key == "unknown" {
+			unknown.Slips++
+			unknown.Minutes += sl.DurationMin
+			unknown.Harm += harm
+		} else if i, ok := bucketIdx[key]; ok {
+			buckets[i].Slips++
+			buckets[i].Minutes += sl.DurationMin
+			buckets[i].Harm += harm
+		}
+
+		label := strings.TrimSpace(sl.Trigger)
+		key := strings.ToLower(label)
+		if key == "" {
+			key = "not noted"
+			label = "Not noted"
+		}
+		tg := triggers[key]
+		if tg == nil {
+			tg = &triggerAgg{label: label}
+			triggers[key] = tg
+		}
+		tg.slips++
+		tg.minutes += sl.DurationMin
+		tg.harm += harm
+	}
+
+	a.TotalHarm = round2(a.TotalHarm)
+	a.HarmToday = round2(a.HarmToday)
+	a.HarmThisWeek = round2(a.HarmThisWeek)
+	a.Harm30 = round2(a.Harm30)
+	a.HarmPrev30 = round2(a.HarmPrev30)
+	a.TotalMinutes = round1(a.TotalMinutes)
+	a.MinutesToday = round1(a.MinutesToday)
+	a.MinutesThisWeek = round1(a.MinutesThisWeek)
+	a.Minutes30 = round1(a.Minutes30)
+	a.MinutesPrev30 = round1(a.MinutesPrev30)
+
+	for i := range daily {
+		daily[i].Minutes = round1(daily[i].Minutes)
+		daily[i].Harm = round2(daily[i].Harm)
+	}
+	a.Daily = daily
+
+	for i := range buckets {
+		buckets[i].Minutes = round1(buckets[i].Minutes)
+		buckets[i].Harm = round2(buckets[i].Harm)
+		buckets[i].Share = roundPct(buckets[i].Slips, a.TotalSlips)
+	}
+	if unknown.Slips > 0 {
+		unknown.Minutes = round1(unknown.Minutes)
+		unknown.Harm = round2(unknown.Harm)
+		unknown.Share = roundPct(unknown.Slips, a.TotalSlips)
+		buckets = append(buckets, unknown)
+	}
+	a.TimeBuckets = buckets
+
+	trigList := make([]TriggerStat, 0, len(triggers))
+	for _, tg := range triggers {
+		trigList = append(trigList, TriggerStat{
+			Trigger: tg.label,
+			Slips:   tg.slips,
+			Minutes: round1(tg.minutes),
+			Harm:    round2(tg.harm),
+			Share:   pctOf(tg.harm, a.TotalHarm),
+		})
+	}
+	sort.Slice(trigList, func(i, j int) bool {
+		if trigList[i].Harm != trigList[j].Harm {
+			return trigList[i].Harm > trigList[j].Harm
+		}
+		if trigList[i].Slips != trigList[j].Slips {
+			return trigList[i].Slips > trigList[j].Slips
+		}
+		return trigList[i].Trigger < trigList[j].Trigger
+	})
+	a.TopTriggers = trigList
+
+	worstHarm, worstSlips, worstDate := 0.0, 0, ""
+	for _, day := range dayAgg {
+		if day.Harm > worstHarm ||
+			(day.Harm == worstHarm && day.Slips > worstSlips) ||
+			(day.Harm == worstHarm && day.Slips == worstSlips && day.Date > worstDate) {
+			worstHarm, worstSlips, worstDate = day.Harm, day.Slips, day.Date
+		}
+	}
+	if worstDate != "" {
+		a.WorstDay = worstDate
+		a.WorstDayHarm = round2(worstHarm)
+		a.WorstDaySlips = worstSlips
+	}
+
+	a.CleanDays = stats.CleanDays
+	a.SlipDays = stats.SlipDays
+	if start != "" {
+		st, err1 := time.Parse(dateLayout, start)
+		en, err2 := time.Parse(dateLayout, today)
+		if err1 == nil && err2 == nil {
+			a.ElapsedDays = int(en.Sub(st).Hours()/24) + 1
+		}
+	}
+	if a.ElapsedDays > 0 {
+		a.CleanRate = roundPct(a.CleanDays, a.ElapsedDays)
+		a.AvgSlipsPerWeek = round1(float64(a.TotalSlips) / (float64(a.ElapsedDays) / 7))
+	}
+	if a.TotalSlips > 0 {
+		a.AvgSlipMinutes = round1(a.TotalMinutes / float64(a.TotalSlips))
+	}
+	if sevCount > 0 {
+		a.AvgSeverity = round1(float64(sevSum) / float64(sevCount))
+	}
+
+	defs := []struct {
+		days  int
+		label string
+	}{
+		{1, "1 day"}, {3, "3 days"}, {7, "1 week"}, {14, "2 weeks"}, {30, "1 month"},
+		{60, "2 months"}, {90, "3 months"}, {180, "6 months"}, {365, "1 year"},
+	}
+	for _, d := range defs {
+		reached := stats.BestStreak >= d.days
+		prog := 0
+		if reached {
+			prog = 100
+		} else if stats.CurrentStreak > 0 {
+			prog = roundPct(stats.CurrentStreak, d.days)
+			if prog > 99 {
+				prog = 99
+			}
+		}
+		a.Milestones = append(a.Milestones, QuitMilestone{Days: d.days, Label: d.label, Reached: reached, Progress: prog})
+	}
+	return a
+}
+
+func weekDots(h Habit, logs []HabitLog, slips []HabitSlip, today string) []bool {
 	dots := make([]bool, 7)
 	idx := indexLogs(h, logs)
+	slipDates := map[string]bool{}
+	for _, sl := range slips {
+		slipDates[sl.Date] = true
+	}
 	ws := weekStart(today)
 	for i := 0; i < 7; i++ {
 		d := addDays(ws, i)
 		if h.Kind == "avoid" {
-			if l, ok := idx.byDate[d]; ok && l.Value >= 1 {
+			if l, ok := idx.byDate[d]; ok && l.Value >= 1 && !slipDates[d] {
 				dots[i] = true
 			}
 		} else if idx.success[d] {
@@ -753,12 +1387,20 @@ func (s *Service) TodayBoard(today string) (TodayBoard, error) {
 		if err != nil {
 			return TodayBoard{}, err
 		}
-		stats := computeStats(h, logs, today)
+		slips, err := s.listSlips(h.ID)
+		if err != nil {
+			return TodayBoard{}, err
+		}
+		urges, err := s.listUrges(h.ID)
+		if err != nil {
+			return TodayBoard{}, err
+		}
+		stats := computeStats(h, logs, slips, urges, today)
 		entry := TodayEntry{
 			Habit:    h,
 			Logged:   stats.TodayLogged,
 			Done:     stats.TodayDone,
-			WeekDots: weekDots(h, logs, today),
+			WeekDots: weekDots(h, logs, slips, today),
 			Stats:    stats,
 		}
 		if l, ok := logIndexByDate(logs, today); ok {
@@ -802,6 +1444,17 @@ func (s *Service) GetHabit(id int64, today string) (HabitDetail, error) {
 	if err != nil {
 		return HabitDetail{}, err
 	}
+	slips, err := s.listSlips(id)
+	if err != nil {
+		return HabitDetail{}, err
+	}
+	urges, err := s.listUrges(id)
+	if err != nil {
+		return HabitDetail{}, err
+	}
+	stats := computeStats(h, logs, slips, urges, today)
+	analysis := buildAnalysis(h, logs, slips, stats, today)
+	applySlipHarm(h, slips)
 	acts, err := s.db.ListActivity("habits", id, 20)
 	if err != nil {
 		return HabitDetail{}, err
@@ -811,8 +1464,11 @@ func (s *Service) GetHabit(id int64, today string) (HabitDetail, error) {
 	}
 	return HabitDetail{
 		Habit:      h,
-		Stats:      computeStats(h, logs, today),
+		Stats:      stats,
 		Logs:       logs,
+		Slips:      slips,
+		Urges:      urges,
+		Analysis:   analysis,
 		Activities: acts,
 	}, nil
 }
@@ -878,7 +1534,15 @@ func (s *Service) checkReminders() {
 		if err != nil {
 			continue
 		}
-		stats := computeStats(h, logs, today)
+		slips, err := s.listSlips(h.ID)
+		if err != nil {
+			continue
+		}
+		urges, err := s.listUrges(h.ID)
+		if err != nil {
+			continue
+		}
+		stats := computeStats(h, logs, slips, urges, today)
 		// Skip the reminder when the habit is already done or has a check-in today.
 		if stats.TodayDone || stats.TodayLogged || stats.WeekDone {
 			continue

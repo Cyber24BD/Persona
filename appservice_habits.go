@@ -96,6 +96,44 @@ func (s *HabitsService) DeleteHabitLog(habitID int64, date string) error {
 	return nil
 }
 
+// SaveHabitSlip creates or updates a slip on an avoid habit.
+func (s *HabitsService) SaveHabitSlip(in habits.SlipInput) (habits.HabitSlip, error) {
+	sl, err := s.rt.Habits.SaveSlip(in)
+	if err != nil {
+		return habits.HabitSlip{}, err
+	}
+	emitHabitChanged("slipped", sl.HabitID)
+	return sl, nil
+}
+
+// DeleteHabitSlip removes one slip.
+func (s *HabitsService) DeleteHabitSlip(id int64) error {
+	if err := s.rt.Habits.DeleteSlip(id); err != nil {
+		return err
+	}
+	emitHabitChanged("slip_removed", 0)
+	return nil
+}
+
+// SaveHabitUrge logs an urge that was resisted on an avoid habit.
+func (s *HabitsService) SaveHabitUrge(in habits.UrgeInput) (habits.HabitUrge, error) {
+	u, err := s.rt.Habits.SaveUrge(in)
+	if err != nil {
+		return habits.HabitUrge{}, err
+	}
+	emitHabitChanged("urge_resisted", u.HabitID)
+	return u, nil
+}
+
+// DeleteHabitUrge removes one resisted-urge entry.
+func (s *HabitsService) DeleteHabitUrge(id int64) error {
+	if err := s.rt.Habits.DeleteUrge(id); err != nil {
+		return err
+	}
+	emitHabitChanged("urge_removed", 0)
+	return nil
+}
+
 // GetTodayHabits returns the habit checklist for one date.
 func (s *HabitsService) GetTodayHabits(today string) (habits.TodayBoard, error) {
 	return s.rt.Habits.TodayBoard(today)

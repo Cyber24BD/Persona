@@ -36,6 +36,9 @@
   let reminderTime = $state(base.reminderTime || "08:00");
   let startDate = $state(base.startDate);
   let notes = $state(base.notes);
+  let quitReason = $state(base.quitReason ?? "");
+  let harmPerSlip = $state<number>(base.harmPerSlip || 1);
+  let harmPerMinute = $state<number>(base.harmPerMinute ?? 0);
   let busy = $state(false);
   let error = $state("");
 
@@ -47,6 +50,7 @@
       targetType = "check";
       targetValue = 1;
       unit = "";
+      if (!harmPerSlip) harmPerSlip = 1;
     }
   }
 
@@ -93,6 +97,9 @@
       reminderTime: reminderEnabled ? reminderTime : "",
       startDate: startDate || "",
       notes: notes.trim(),
+      quitReason: kind === "avoid" ? quitReason.trim() : "",
+      harmPerSlip: kind === "avoid" ? Number(harmPerSlip) || 0 : 0,
+      harmPerMinute: kind === "avoid" ? Number(harmPerMinute) || 0 : 0,
     };
     try {
       const saved = isEdit ? await HabitsService.UpdateHabit(payload) : await HabitsService.CreateHabit(payload);
@@ -165,9 +172,50 @@
         </div>
       </div>
     {:else}
-      <p class="rounded-lg border border-line bg-surface2/50 px-3 py-2 text-[12px] text-muted">
-        Avoid habits use a daily check: mark each day as "Stayed clean" or log a slip.
-      </p>
+      <div class="space-y-3 rounded-xl border border-bad/20 bg-badsoft/40 p-3.5">
+        <p class="text-[12px] leading-relaxed text-ink2">
+          Quit habits track clean days and let you log every slip with its time, duration, severity and trigger. Each slip adds to a harm score so you can see which times and triggers cost you the most.
+        </p>
+        <div>
+          <label class="label" for="habit-quit-reason">Why do you want to quit?</label>
+          <textarea
+            id="habit-quit-reason"
+            class="input min-h-[56px] resize-y !py-2"
+            placeholder="Your reasons — health, focus, relationships, self-respect…"
+            bind:value={quitReason}
+          ></textarea>
+          <p class="mt-1 text-[10.5px] text-muted">Shown on your quit dashboard when an urge hits.</p>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label class="label" for="habit-harm-slip">Harm points per slip</label>
+            <input
+              id="habit-harm-slip"
+              type="number"
+              class="input"
+              aria-label="Harm points per slip"
+              min="0"
+              step="0.5"
+              bind:value={harmPerSlip}
+            />
+          </div>
+          <div>
+            <label class="label" for="habit-harm-minute">Harm points per minute</label>
+            <input
+              id="habit-harm-minute"
+              type="number"
+              class="input"
+              aria-label="Harm points per minute"
+              min="0"
+              step="0.5"
+              bind:value={harmPerMinute}
+            />
+          </div>
+        </div>
+        <p class="text-[10.5px] leading-relaxed text-muted">
+          Harm score = times logged × per-slip points + minutes logged × per-minute points. For example, 5 per slip and 1 per minute makes a 2×, 30-minute slip cost 40 points.
+        </p>
+      </div>
     {/if}
 
     {#if kind === "build" && (targetType === "count" || targetType === "duration")}

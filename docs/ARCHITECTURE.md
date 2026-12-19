@@ -278,8 +278,10 @@ Habits module:
 
 | Table | Main columns |
 |---|---|
-| `habits` | id, name, icon, color, kind (`build`/`avoid`), target_type (`check`/`count`/`duration`/`weekly`), unit, target_value, times_per_week, reminder_time, start_date, notes, archived_at, created_at, updated_at |
+| `habits` | id, name, icon, color, kind (`build`/`avoid`), target_type (`check`/`count`/`duration`/`weekly`), unit, target_value, times_per_week, reminder_time, start_date, notes, quit_reason, harm_per_slip, harm_per_minute, archived_at, created_at, updated_at |
 | `habit_logs` | id, habit_id FK, date, value, note, mood, created_at, updated_at, UNIQUE(habit_id, date) |
+| `habit_slips` | id, habit_id FK, date, time, amount, duration_min, severity (1–5), trigger, mood_before, mood_after, note, created_at, updated_at |
+| `habit_urges` | id, habit_id FK, date, time, intensity (1–5), trigger, note, created_at |
 
 Skills module:
 
@@ -419,7 +421,7 @@ User message
 |---|---|---|---|
 | projects | `projects_list`, `projects_get` | `projects_create`, `projects_update`, `projects_move_card` | `projects_delete` |
 | todos | `todos_list`, `todos_get`, `todos_search` | `todos_create`, `todos_update`, `todos_complete`, `todos_move` | `todos_delete` |
-| habits | `habits_list`, `habits_get`, `habits_logs` | `habits_create`, `habits_update`, `habits_log` | `habits_delete`, `habits_delete_log` |
+| habits | `habits_list`, `habits_get` | `habits_create`, `habits_update`, `habits_log`, `habits_log_slip`, `habits_log_urge` | `habits_delete` |
 | skills | `skills_list`, `skills_get` | `skills_create`, `skills_update`, `skills_log_progress`, `skills_add_resource`, `skills_add_certificate`, `skills_add_goal` | `skills_delete` |
 | notes | `notes_list`, `notes_get`, `notes_search` | `notes_create`, `notes_update`, `notes_convert_idea` | `notes_delete` |
 | business | `business_list_clients`, `business_get_client`, `business_list_invoices`, `business_list_deals`, `business_money_summary`, `business_time_summary` | `business_create_client`, `business_update_client`, `business_create_deal`, `business_move_deal`, `business_create_invoice`, `business_record_payment`, `business_add_money_entry`, `business_log_time`, `business_create_product` | `business_delete_client`, `business_delete_deal`, `business_delete_invoice`, `business_delete_money_entry`, `business_delete_time_entry` |

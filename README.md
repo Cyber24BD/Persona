@@ -65,7 +65,7 @@ Persona is a **local-first AI personal manager for one person**. It runs as a na
 | **Today** | See tasks due today, overdue work, habits, schedule, active projects, and the latest report in one dashboard. |
 | **Projects & Kanban** | Organize projects with categories, tags, clients, collaborators, updates, rich article pages, boards, editable columns, drag-and-drop cards, and list views. |
 | **Todos** | Manage project tasks and standalone todos in Today, Upcoming, Inbox, All, and Completed views with priorities, repeats, reminders, and tags. |
-| **Habits** | Track check, count, duration, weekly, and avoid habits with streaks, heatmaps, notes, moods, and reminders. |
+| **Habits** | Track check, count, duration, weekly, and quit/avoid habits with streaks, heatmaps, notes, moods, and reminders. For quitting habits: log slips (time, count, duration, trigger, mood), resisted urges, clean-streak timer, and harm analysis by time of day and trigger. |
 | **Skills** | Log progress, set goals, collect resources, and attach certificates to the skills you are building. |
 | **Notes & Brainstorm** | Write Markdown notes in notebooks with live preview, autosave, FTS5 search, wiki links, backlinks, attachments, `.md` import/export, and idea boards. |
 | **Whiteboards** | Plan on an infinite canvas with templates, a flow builder with `+` child branches and YES/NO decisions, rich shapes, charts, embeds, and linked Persona cards. |

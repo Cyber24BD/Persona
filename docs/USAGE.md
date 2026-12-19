@@ -47,9 +47,13 @@ The first screen. It shows active projects, tasks due today and overdue tasks, t
 - Overdue tasks are highlighted. Completing a repeating task creates the next occurrence.
 
 ### Habits
-- Habit types: check, count (with unit and target), duration (minutes) and weekly frequency; build or avoid.
+- Habit types: check, count (with unit and target), duration (minutes) and weekly frequency; build or quit/avoid.
 - Check in from the Today checklist or the habit detail screen. Each check-in can have a note and a mood.
 - See the current streak, best streak, month heatmap and full history.
+- Quit / avoid habits (for example quitting porn or masturbation) track a clean streak with a live day/hour/minute/second timer, a "why you are quitting" note, and a harm score (points per slip + points per minute).
+- Log each slip with date, time, how many times, minutes spent, severity 1–5, trigger, mood before/after and a note. Several slips per day are allowed, and a day with slips cannot be marked clean until they are removed.
+- Log resisted urges (date, time, intensity, trigger, note) to see how many urges you beat.
+- Harm analysis shows total/today/30-day harm, average slip, 30-day daily harm chart, high-risk times of day (morning, afternoon, evening, night), triggers ranked by harm, heaviest day, time lost, clean-day rate and clean milestones.
 - Reminders show as an in-app notification at the set time while Persona is running.
 
 ### Skills

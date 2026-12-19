@@ -6,6 +6,8 @@
   import ConfirmDialog from "../components/ConfirmDialog.svelte";
   import HabitFormModal from "../components/HabitFormModal.svelte";
   import HabitNoteModal from "../components/HabitNoteModal.svelte";
+  import HabitSlipModal from "../components/HabitSlipModal.svelte";
+  import HabitUrgeModal from "../components/HabitUrgeModal.svelte";
   import HabitDetail from "./HabitDetail.svelte";
   import * as HabitsService from "../../../bindings/persona/habitsservice";
   import type { Habit, HabitDetail as HabitDetailData, TodayBoard, TodayEntry } from "../../../bindings/persona/internal/modules/habits/models";
@@ -25,6 +27,8 @@
     dayTargetValue,
     dayState,
     weekDayLabels,
+    formatDuration,
+    formatPoints,
   } from "../habits";
   import { todayISO, formatDay, formatISODate, addDays, parseISODate } from "../tasks";
   import {
@@ -48,6 +52,8 @@
     Trophy,
     Undo2,
     X,
+    ShieldAlert,
+    Waves,
   } from "lucide-svelte";
 
   let mode = $state<"today" | "manage">("today");
@@ -65,6 +71,8 @@
   let deleting = $state<Habit | null>(null);
   let deleteBusy = $state(false);
   let noteModal = $state<{ habit: Habit; date: string; value: number; note: string; mood: number } | null>(null);
+  let slipModal = $state<{ habit: Habit; date: string } | null>(null);
+  let urgeModal = $state<{ habit: Habit; date: string } | null>(null);
 
   const entries = $derived(board?.entries ?? []);
   const activeHabits = $derived(allHabits.filter((h) => !h.archivedAt));
@@ -164,7 +172,7 @@
     markBusy(h.id, true);
     try {
       if (h.kind === "avoid") {
-        const clean = e.logged && e.log.value >= 1;
+        const clean = e.logged && e.log.value >= 1 && !e.stats.todaySlipped;
         if (clean) {
           await HabitsService.DeleteHabitLog(h.id, today);
           toasts.success("Check-in removed");
@@ -196,24 +204,12 @@
     }
   }
 
-  async function markSlipped(e: TodayEntry) {
-    const h = e.habit;
-    if (busyIds[h.id]) return;
-    markBusy(h.id, true);
-    try {
-      if (e.stats.todaySlipped) {
-        await HabitsService.DeleteHabitLog(h.id, today);
-        toasts.success("Slip removed");
-      } else {
-        await HabitsService.SetHabitLog({ habitId: h.id, date: today, value: 0, note: "", mood: 0 });
-        toasts.info("Slip logged");
-      }
-      await load(true);
-    } catch (err) {
-      toasts.error(errorMessage(err));
-    } finally {
-      markBusy(h.id, false);
-    }
+  function openSlip(e: TodayEntry) {
+    slipModal = { habit: e.habit, date: today };
+  }
+
+  function openUrge(e: TodayEntry) {
+    urgeModal = { habit: e.habit, date: today };
   }
 
   async function increment(e: TodayEntry, delta: number) {
@@ -284,6 +280,10 @@
     for (const l of logs) {
       if (!start || l.date < start) start = l.date;
     }
+    const slipDates = h.kind === "avoid" ? new Set((detail?.slips ?? []).map((s) => s.date)) : undefined;
+    for (const date of slipDates ?? []) {
+      if (!start || date < start) start = date;
+    }
     if (!start && h.createdAt) {
       const d = new Date(h.createdAt);
       if (!isNaN(d.getTime())) start = formatISODate(d);
@@ -294,7 +294,7 @@
       const col: { date: string; state: string }[] = [];
       for (let i = 0; i < 7; i++) {
         const date = addDays(ws, -7 * w + i);
-        const state = date > today ? "future" : dayState(h, map.get(date), date, today, start);
+        const state = date > today ? "future" : dayState(h, map.get(date), date, today, start, slipDates);
         col.push({ date, state });
       }
       cols.push(col);
@@ -455,7 +455,7 @@
               {@const HIcon = habitIcon(h.icon)}
               {@const prog = habitProgress(e)}
               {@const slipped = h.kind === "avoid" && e.stats.todaySlipped}
-              {@const clean = h.kind === "avoid" && e.logged && e.log.value >= 1}
+              {@const clean = h.kind === "avoid" && e.logged && e.log.value >= 1 && !slipped}
               {@const weeklyToday = h.targetType === "weekly" && e.logged && e.log.value >= 1}
               {@const doneToday = h.kind === "avoid" ? clean : h.targetType === "weekly" ? weeklyToday : e.done}
               <article class="group relative border-b border-line/80 transition-colors last:border-b-0 hover:bg-surface2/25">
@@ -490,9 +490,15 @@
                           <ChevronRight size={14} class="shrink-0 text-muted/45 transition group-hover:translate-x-0.5 group-hover:text-accent" />
                         </span>
                         {#if slipped}<span class="chip-bad">Slipped today</span>{/if}
+                        {#if slipped && e.stats.slipsToday > 0}
+                          <span class="chip-bad num">{e.stats.slipsToday}× · {formatDuration(e.stats.slipMinutesToday)} · {formatPoints(e.stats.harmToday)} pts</span>
+                        {/if}
                       </span>
                       <span class="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] text-muted">
                         <span class="font-medium text-ink2">{habitTargetText(h)}</span>
+                        {#if h.kind === "avoid" && e.stats.totalSlips > 0}
+                          <span class="inline-flex items-center gap-1 text-bad/90" title="Total logged harm for this habit"><ShieldAlert size={11} /> {e.stats.totalSlips} slips · {formatPoints(e.stats.totalHarm)} harm pts</span>
+                        {/if}
                         {#if h.reminderTime}
                           <span class="inline-flex items-center gap-1"><Clock size={11} /> {h.reminderTime}</span>
                         {/if}
@@ -511,18 +517,30 @@
                         class="inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition active:scale-[0.98] disabled:opacity-50 {clean ? 'border-transparent text-white shadow-card' : 'border-line bg-surface text-ink2 hover:border-ok/50 hover:bg-oksoft/40 hover:text-ok'}"
                         style={clean ? `background:${h.color}` : ""}
                         aria-pressed={clean}
+                        title={slipped ? "Remove today's slips in the habit details before marking it clean" : clean ? "Undo stayed clean" : "Mark today as stayed clean"}
                         onclick={() => toggleCheck(e)}
-                        disabled={busyIds[h.id]}
+                        disabled={busyIds[h.id] || slipped}
                       >
                         <Check size={14} strokeWidth={2.5} /> Stayed clean
                       </button>
                       <button
                         type="button"
                         class="inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition active:scale-[0.98] disabled:opacity-50 {slipped ? 'border-bad/30 bg-badsoft text-bad hover:border-bad/50' : 'border-line bg-surface text-muted hover:border-bad/30 hover:bg-badsoft/50 hover:text-bad'}"
-                        onclick={() => markSlipped(e)}
+                        title="Log a slip with its time, duration, severity and trigger"
+                        onclick={() => openSlip(e)}
                         disabled={busyIds[h.id]}
                       >
-                        {#if slipped}<Undo2 size={13} /> Undo slip{:else}<X size={13} /> Log slip{/if}
+                        <ShieldAlert size={13} /> Log slip
+                      </button>
+                      <button
+                        type="button"
+                        class="btn-ghost !h-9 !w-9 !px-0"
+                        title="Log an urge you resisted"
+                        aria-label={`Log an urge you resisted for ${h.name}`}
+                        onclick={() => openUrge(e)}
+                        disabled={busyIds[h.id]}
+                      >
+                        <Waves size={15} />
                       </button>
                     {:else if h.targetType === "check"}
                       <button
@@ -695,8 +713,9 @@
               <div class="min-w-0 flex-1">
                 <h3 class="truncate text-[14.5px] font-semibold tracking-[-0.01em]">{h.name}</h3>
                 <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  <span class={h.kind === "avoid" ? "chip-bad" : "chip-ok"}>{h.kind === "avoid" ? "Avoid" : habitTypeLabel(h)}</span>
+                  <span class={h.kind === "avoid" ? "chip-bad" : "chip-ok"}>{h.kind === "avoid" ? "Quit" : habitTypeLabel(h)}</span>
                   {#if h.kind !== "avoid"}<span class="chip-neutral">{habitTargetText(h)}</span>{/if}
+                  {#if h.kind === "avoid" && d}<span class="chip-neutral num">{formatPoints(d.stats.totalHarm)} harm pts</span>{/if}
                   {#if h.reminderTime}<span class="chip-neutral"><Clock size={11} /> {h.reminderTime}</span>{/if}
                 </div>
               </div>
@@ -720,18 +739,33 @@
                 </div>
                 <div class="num mt-1.5 text-[18px] font-semibold leading-none {d && d.stats.currentStreak > 0 ? 'text-ok' : 'text-ink'}">{d?.stats.currentStreak ?? 0}</div>
               </div>
-              <div class="rounded-lg border border-line/70 bg-surface2/40 px-2.5 py-2">
-                <div class="flex items-center gap-1 text-[9.5px] font-semibold uppercase tracking-[0.09em] text-muted">
-                  <Trophy size={11} class="text-warn" /> Best
+              {#if h.kind === "avoid"}
+                <div class="rounded-lg border border-line/70 bg-surface2/40 px-2.5 py-2">
+                  <div class="flex items-center gap-1 text-[9.5px] font-semibold uppercase tracking-[0.09em] text-muted">
+                    <ShieldAlert size={11} class="text-bad" /> Harm
+                  </div>
+                  <div class="num mt-1.5 text-[18px] font-semibold leading-none text-bad">{formatPoints(d?.stats.totalHarm)}</div>
                 </div>
-                <div class="num mt-1.5 text-[18px] font-semibold leading-none text-ink">{d?.stats.bestStreak ?? 0}</div>
-              </div>
-              <div class="rounded-lg border border-line/70 bg-surface2/40 px-2.5 py-2">
-                <div class="flex items-center gap-1 text-[9.5px] font-semibold uppercase tracking-[0.09em] text-muted">
-                  <TrendingUp size={11} class="text-info" /> 30-day
+                <div class="rounded-lg border border-line/70 bg-surface2/40 px-2.5 py-2">
+                  <div class="flex items-center gap-1 text-[9.5px] font-semibold uppercase tracking-[0.09em] text-muted">
+                    <Waves size={11} class="text-warn" /> Slips
+                  </div>
+                  <div class="num mt-1.5 text-[18px] font-semibold leading-none text-ink">{d?.stats.totalSlips ?? 0}</div>
                 </div>
-                <div class="num mt-1.5 text-[18px] font-semibold leading-none text-ink">{d?.stats.rate30 ?? 0}%</div>
-              </div>
+              {:else}
+                <div class="rounded-lg border border-line/70 bg-surface2/40 px-2.5 py-2">
+                  <div class="flex items-center gap-1 text-[9.5px] font-semibold uppercase tracking-[0.09em] text-muted">
+                    <Trophy size={11} class="text-warn" /> Best
+                  </div>
+                  <div class="num mt-1.5 text-[18px] font-semibold leading-none text-ink">{d?.stats.bestStreak ?? 0}</div>
+                </div>
+                <div class="rounded-lg border border-line/70 bg-surface2/40 px-2.5 py-2">
+                  <div class="flex items-center gap-1 text-[9.5px] font-semibold uppercase tracking-[0.09em] text-muted">
+                    <TrendingUp size={11} class="text-info" /> 30-day
+                  </div>
+                  <div class="num mt-1.5 text-[18px] font-semibold leading-none text-ink">{d?.stats.rate30 ?? 0}%</div>
+                </div>
+              {/if}
             </div>
 
             <div class="mt-4 flex items-center justify-between gap-3 border-t border-line pt-3">
@@ -809,6 +843,22 @@
       note={noteModal.note}
       mood={noteModal.mood}
       onclose={() => (noteModal = null)}
+      onsaved={() => void load(true)}
+    />
+  {/if}
+  {#if slipModal}
+    <HabitSlipModal
+      habit={slipModal.habit}
+      date={slipModal.date}
+      onclose={() => (slipModal = null)}
+      onsaved={() => void load(true)}
+    />
+  {/if}
+  {#if urgeModal}
+    <HabitUrgeModal
+      habit={urgeModal.habit}
+      date={urgeModal.date}
+      onclose={() => (urgeModal = null)}
       onsaved={() => void load(true)}
     />
   {/if}

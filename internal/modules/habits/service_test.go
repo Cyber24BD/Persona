@@ -1,6 +1,7 @@
 package habits_test
 
 import (
+	"math"
 	"path/filepath"
 	"testing"
 	"time"
@@ -385,6 +386,224 @@ func TestWeeklyStreaksAndAvoid(t *testing.T) {
 	st = statsFor(t, svc, avoid.ID)
 	if st.TodaySlipped || !st.TodayDone || st.CurrentStreak != 6 || st.BestStreak != 6 || st.Rate30 != 100 {
 		t.Fatalf("avoid clean today: %+v", st)
+	}
+}
+
+func near(a, b float64) bool { return math.Abs(a-b) < 0.011 }
+
+func TestSlipsHarmAnalysisAndUrges(t *testing.T) {
+	svc := newEnv(t)
+
+	h, err := svc.CreateHabit(habits.HabitInput{
+		Name: "Quit porn", Kind: "avoid", StartDate: day(-9), QuitReason: "Clear head and more energy",
+		HarmPerSlip: 5, HarmPerMinute: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.HarmPerSlip != 5 || h.HarmPerMinute != 1 || h.QuitReason == "" {
+		t.Fatalf("quit settings not saved: %+v", h)
+	}
+
+	// Default harm weight for avoid habits when nothing is set.
+	def, err := svc.CreateHabit(habits.HabitInput{Name: "No sugar", Kind: "avoid"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if def.HarmPerSlip != 1 || def.HarmPerMinute != 0 {
+		t.Fatalf("default harm weights: %+v", def)
+	}
+	if _, err := svc.CreateHabit(habits.HabitInput{Name: "Bad", Kind: "avoid", HarmPerSlip: -1}); err == nil {
+		t.Fatal("expected negative harm weight to fail")
+	}
+
+	// Build habits ignore quit settings.
+	build, err := svc.CreateHabit(habits.HabitInput{Name: "Walk", QuitReason: "x", HarmPerSlip: 5, HarmPerMinute: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if build.HarmPerSlip != 0 || build.HarmPerMinute != 0 || build.QuitReason != "" {
+		t.Fatalf("build habit should drop quit settings: %+v", build)
+	}
+
+	logSlip := func(date, clock string, amount, minutes float64, sev int, trigger string) habits.HabitSlip {
+		t.Helper()
+		sl, err := svc.SaveSlip(habits.SlipInput{
+			HabitID: h.ID, Date: date, Time: clock, Amount: amount, DurationMin: minutes,
+			Severity: sev, Trigger: trigger, MoodBefore: 2, MoodAfter: 1, Note: "note",
+		})
+		if err != nil {
+			t.Fatalf("SaveSlip(%s %s): %v", date, clock, err)
+		}
+		return sl
+	}
+
+	s1 := logSlip(day(-6), "22:30", 1, 20, 4, "Late night") // harm 25
+	logSlip(day(-2), "07:15", 1, 10, 3, "Stress")           // harm 15
+	logSlip(day(-2), "21:45", 2, 40, 5, "stress")           // harm 50
+	s4 := logSlip(today(), "08:00", 1, 30, 2, "Boredom")    // harm 35
+	if !near(s1.Harm, 25) || !near(s4.Harm, 35) {
+		t.Fatalf("slip harm: s1=%v s4=%v", s1.Harm, s4.Harm)
+	}
+
+	// Guards: future date, bad values, build habits and unknown ids.
+	if _, err := svc.SaveSlip(habits.SlipInput{HabitID: h.ID, Date: day(1)}); err == nil {
+		t.Fatal("expected future slip to fail")
+	}
+	if _, err := svc.SaveSlip(habits.SlipInput{HabitID: h.ID, DurationMin: -1}); err == nil {
+		t.Fatal("expected negative duration to fail")
+	}
+	if _, err := svc.SaveSlip(habits.SlipInput{HabitID: h.ID, Severity: 6}); err == nil {
+		t.Fatal("expected bad severity to fail")
+	}
+	if _, err := svc.SaveSlip(habits.SlipInput{HabitID: h.ID, Time: "25:00"}); err == nil {
+		t.Fatal("expected bad time to fail")
+	}
+	if _, err := svc.SaveSlip(habits.SlipInput{HabitID: build.ID}); err == nil {
+		t.Fatal("expected slip on build habit to fail")
+	}
+	if err := svc.DeleteSlip(99999); err == nil {
+		t.Fatal("expected unknown slip delete to fail")
+	}
+
+	// A day with slips cannot be marked clean until slips are removed.
+	if _, err := svc.SetLog(habits.LogInput{HabitID: h.ID, Date: today(), Value: 1}); err == nil {
+		t.Fatal("expected clean check-in on slipped day to fail")
+	}
+
+	// Urges.
+	if _, err := svc.SaveUrge(habits.UrgeInput{HabitID: build.ID}); err == nil {
+		t.Fatal("expected urge on build habit to fail")
+	}
+	u1, err := svc.SaveUrge(habits.UrgeInput{HabitID: h.ID, Date: today(), Time: "09:00", Intensity: 4, Trigger: "Stress", Note: "walked instead"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u2, err := svc.SaveUrge(habits.UrgeInput{HabitID: h.ID, Date: day(-1), Time: "20:00", Intensity: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u1.Intensity != 4 || u2.Intensity != 3 {
+		t.Fatalf("urge save: %+v %+v", u1, u2)
+	}
+
+	detail, err := svc.GetHabit(h.ID, today())
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := detail.Stats
+	if st.TotalSlips != 4 || st.TotalSlipAmount != 5 || !near(st.TotalSlipMinutes, 100) || !near(st.TotalHarm, 125) {
+		t.Fatalf("slip totals: %+v", st)
+	}
+	if st.SlipsToday != 1 || !near(st.SlipMinutesToday, 30) || !near(st.HarmToday, 35) {
+		t.Fatalf("today slip totals: %+v", st)
+	}
+	if !st.TodaySlipped || st.TodayDone || st.TodayLogged {
+		t.Fatalf("today slip state: %+v", st)
+	}
+	if st.LastSlipDate != today() || st.LastSlipTime != "08:00" {
+		t.Fatalf("last slip: %s %s", st.LastSlipDate, st.LastSlipTime)
+	}
+	if st.CurrentStreak != 0 || st.BestStreak != 3 {
+		t.Fatalf("streaks: current=%d best=%d", st.CurrentStreak, st.BestStreak)
+	}
+	if st.CleanDays != 7 || st.SlipDays != 3 {
+		t.Fatalf("clean/slip days: %d/%d", st.CleanDays, st.SlipDays)
+	}
+	if st.UrgesTotal != 2 || st.UrgesToday != 1 {
+		t.Fatalf("urges: %+v", st)
+	}
+	if len(detail.Slips) != 4 || len(detail.Urges) != 2 {
+		t.Fatalf("detail rows: slips=%d urges=%d", len(detail.Slips), len(detail.Urges))
+	}
+	if detail.Slips[0].ID != s4.ID {
+		t.Fatalf("slips should be newest first: %+v", detail.Slips[0])
+	}
+
+	a := detail.Analysis
+	if a == nil {
+		t.Fatal("expected harm analysis for avoid habit")
+	}
+	if !near(a.TotalHarm, 125) || !near(a.HarmToday, 35) || !near(a.Harm30, 125) || a.Slips30 != 4 || a.SlipsPrev30 != 0 {
+		t.Fatalf("harm summary: %+v", a)
+	}
+	if a.ElapsedDays != 10 || a.CleanDays != 7 || a.SlipDays != 3 || a.CleanRate != 70 {
+		t.Fatalf("elapsed/clean: %+v", a)
+	}
+	if a.WorstDay != day(-2) || !near(a.WorstDayHarm, 65) || a.WorstDaySlips != 2 {
+		t.Fatalf("worst day: %s %v %d", a.WorstDay, a.WorstDayHarm, a.WorstDaySlips)
+	}
+	if !near(a.AvgSlipMinutes, 25) || !near(a.AvgSeverity, 3.5) || !near(a.AvgSlipsPerWeek, 2.8) {
+		t.Fatalf("averages: %+v", a)
+	}
+	if len(a.Daily) != 30 || !near(a.Daily[29].Harm, 35) || !near(a.Daily[27].Harm, 65) {
+		t.Fatalf("daily series: len=%d today=%v d-2=%v", len(a.Daily), a.Daily[29], a.Daily[27])
+	}
+	buckets := map[string]habits.HarmBucket{}
+	for _, b := range a.TimeBuckets {
+		buckets[b.Key] = b
+	}
+	if buckets["morning"].Slips != 2 || !near(buckets["morning"].Harm, 50) ||
+		buckets["evening"].Slips != 1 || !near(buckets["evening"].Harm, 50) ||
+		buckets["night"].Slips != 1 || !near(buckets["night"].Harm, 25) ||
+		buckets["afternoon"].Slips != 0 {
+		t.Fatalf("time buckets: %+v", a.TimeBuckets)
+	}
+	if _, hasUnknown := buckets["unknown"]; hasUnknown {
+		t.Fatal("no unknown bucket expected when every slip has a time")
+	}
+	if len(a.TopTriggers) != 3 || a.TopTriggers[0].Trigger != "stress" || a.TopTriggers[0].Slips != 2 || !near(a.TopTriggers[0].Harm, 65) {
+		t.Fatalf("top triggers: %+v", a.TopTriggers)
+	}
+	reached := map[int]bool{}
+	for _, m := range a.Milestones {
+		reached[m.Days] = m.Reached
+	}
+	if !reached[1] || !reached[3] || reached[7] || len(a.Milestones) != 9 {
+		t.Fatalf("milestones: %+v", a.Milestones)
+	}
+
+	// Update a slip: duration moves from 20 to 30 minutes, harm 25 -> 35.
+	upd, err := svc.SaveSlip(habits.SlipInput{ID: s1.ID, HabitID: h.ID, Date: day(-6), Time: "22:30", Amount: 1, DurationMin: 30, Severity: 4, Trigger: "Late night"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !near(upd.Harm, 35) || upd.CreatedAt == "" {
+		t.Fatalf("updated slip: %+v", upd)
+	}
+	if _, err := svc.SaveSlip(habits.SlipInput{ID: s1.ID, HabitID: def.ID}); err == nil {
+		t.Fatal("expected slip/habit mismatch to fail")
+	}
+
+	// Deleting today's slip lets today be marked clean again.
+	if err := svc.DeleteSlip(s4.ID); err != nil {
+		t.Fatal(err)
+	}
+	st = statsFor(t, svc, h.ID)
+	if st.TodaySlipped || st.TotalSlips != 3 || !near(st.TotalHarm, 100) {
+		t.Fatalf("after slip delete: %+v", st)
+	}
+	mustSet(t, svc, h.ID, today(), 1, "", 0)
+	st = statsFor(t, svc, h.ID)
+	if st.TodaySlipped || !st.TodayDone || st.CurrentStreak != 2 {
+		t.Fatalf("clean after removing slips: %+v", st)
+	}
+
+	// Build habits have no analysis.
+	bd, err := svc.GetHabit(build.ID, today())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bd.Analysis != nil {
+		t.Fatal("build habit should not have harm analysis")
+	}
+
+	// Deleting a habit removes slips and urges with it.
+	if err := svc.DeleteHabit(h.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.GetHabit(h.ID, today()); err == nil {
+		t.Fatal("expected deleted habit to be gone")
 	}
 }
 

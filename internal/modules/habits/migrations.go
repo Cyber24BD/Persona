@@ -43,4 +43,44 @@ CREATE TABLE IF NOT EXISTS habit_logs (
 CREATE INDEX IF NOT EXISTS idx_habit_logs_habit_date ON habit_logs(habit_id, date);
 `,
 	},
+	{
+		Version: 2,
+		Name:    "habits: quit plan, slips and resisted urges",
+		SQL: `
+ALTER TABLE habits ADD COLUMN quit_reason TEXT NOT NULL DEFAULT '';
+ALTER TABLE habits ADD COLUMN harm_per_slip REAL NOT NULL DEFAULT 1;
+ALTER TABLE habits ADD COLUMN harm_per_minute REAL NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS habit_slips (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	habit_id INTEGER NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
+	date TEXT NOT NULL,
+	time TEXT NOT NULL DEFAULT '',
+	amount REAL NOT NULL DEFAULT 1,
+	duration_min REAL NOT NULL DEFAULT 0,
+	severity INTEGER NOT NULL DEFAULT 3,
+	trigger TEXT NOT NULL DEFAULT '',
+	mood_before INTEGER NOT NULL DEFAULT 0,
+	mood_after INTEGER NOT NULL DEFAULT 0,
+	note TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_habit_slips_habit_date ON habit_slips(habit_id, date);
+
+CREATE TABLE IF NOT EXISTS habit_urges (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	habit_id INTEGER NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
+	date TEXT NOT NULL,
+	time TEXT NOT NULL DEFAULT '',
+	intensity INTEGER NOT NULL DEFAULT 3,
+	trigger TEXT NOT NULL DEFAULT '',
+	note TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_habit_urges_habit_date ON habit_urges(habit_id, date);
+`,
+	},
 }

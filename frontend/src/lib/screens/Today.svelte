@@ -4,13 +4,15 @@
   import StatCard from "../components/StatCard.svelte";
   import EmptyState from "../components/EmptyState.svelte";
   import TaskModal from "../components/TaskModal.svelte";
+  import HabitSlipModal from "../components/HabitSlipModal.svelte";
+  import HabitUrgeModal from "../components/HabitUrgeModal.svelte";
   import * as TodayService from "../../../bindings/persona/todayservice";
   import * as TodosService from "../../../bindings/persona/todosservice";
   import * as ProjectsService from "../../../bindings/persona/projectsservice";
   import * as HabitsService from "../../../bindings/persona/habitsservice";
   import type { TodayView } from "../../../bindings/persona/models";
   import type { Task, TaskInput } from "../../../bindings/persona/internal/modules/todos/models";
-  import type { TodayEntry } from "../../../bindings/persona/internal/modules/habits/models";
+  import type { Habit, TodayEntry } from "../../../bindings/persona/internal/modules/habits/models";
   import type { Project } from "../../../bindings/persona/internal/modules/projects/models";
   import { app } from "../stores/app.svelte";
   import { toneTiles } from "../nav";
@@ -19,7 +21,7 @@
   import { toasts } from "../toast.svelte";
   import { todayISO, addDays, dueInfo, dueChipClass, priorityMeta, emptyTaskInput, formatDay } from "../tasks";
   import { projectIcon, tint } from "../projectStyle";
-  import { habitIcon, habitTint, habitTargetText, habitValueText, habitProgress, habitStep, dayTargetValue } from "../habits";
+  import { habitIcon, habitTint, habitTargetText, habitValueText, habitProgress, habitStep, dayTargetValue, formatDuration, formatPoints } from "../habits";
   import { occurrenceColor, formatTimeShort } from "../schedule";
   import {
     FolderKanban,
@@ -40,6 +42,8 @@
     Plus,
     Minus,
     Sparkles,
+    ShieldAlert,
+    Waves,
   } from "lucide-svelte";
 
   interface FocusGroup {
@@ -72,6 +76,8 @@
   let allProjects = $state<Project[]>([]);
   let knownTags = $state<string[]>([]);
   let habitBusy = $state<number | null>(null);
+  let habitSlipModal = $state<{ habit: Habit } | null>(null);
+  let habitUrgeModal = $state<{ habit: Habit } | null>(null);
 
   const focusGroups = $derived.by<FocusGroup[]>(() => {
     const out: FocusGroup[] = [];
@@ -174,7 +180,7 @@
     const date = todayISO();
     try {
       if (h.kind === "avoid") {
-        const clean = e.logged && e.log.value >= 1;
+        const clean = e.logged && e.log.value >= 1 && !e.stats.todaySlipped;
         if (clean) await HabitsService.DeleteHabitLog(h.id, date);
         else await HabitsService.SetHabitLog({ habitId: h.id, date, value: 1, note: e.log?.note ?? "", mood: e.log?.mood ?? 0 });
       } else if (h.targetType === "weekly") {
@@ -193,20 +199,12 @@
     }
   }
 
-  async function markHabitSlipped(e: TodayEntry) {
-    const h = e.habit;
-    if (habitBusy != null) return;
-    habitBusy = h.id;
-    const date = todayISO();
-    try {
-      if (e.stats.todaySlipped) await HabitsService.DeleteHabitLog(h.id, date);
-      else await HabitsService.SetHabitLog({ habitId: h.id, date, value: 0, note: "", mood: 0 });
-      await load(true);
-    } catch (err) {
-      toasts.error(errorMessage(err));
-    } finally {
-      habitBusy = null;
-    }
+  function openHabitSlip(e: TodayEntry) {
+    habitSlipModal = { habit: e.habit };
+  }
+
+  function openHabitUrge(e: TodayEntry) {
+    habitUrgeModal = { habit: e.habit };
   }
 
   async function habitInc(e: TodayEntry, delta: number) {
@@ -398,7 +396,7 @@
             {@const h = e.habit}
             {@const HIcon = habitIcon(h.icon)}
             {@const slipped = h.kind === "avoid" && e.stats.todaySlipped}
-            {@const clean = h.kind === "avoid" && e.logged && e.log.value >= 1}
+            {@const clean = h.kind === "avoid" && e.logged && e.log.value >= 1 && !slipped}
             {@const weeklyToday = h.targetType === "weekly" && e.logged && e.log.value >= 1}
             <div class="flex items-center gap-2.5 border-b border-line px-4 py-2.5 last:border-b-0">
               <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style="background:{habitTint(h.color)};color:{h.color}">
@@ -413,7 +411,12 @@
                 </button>
                 <div class="mt-0.5 truncate text-[11px] text-muted">
                   {#if h.kind === "avoid"}
-                    {#if slipped}<span class="font-medium text-bad">Slipped</span>{:else if clean}Stayed clean{:else}{habitTargetText(h)}{/if}
+                    {#if slipped}
+                      <span class="font-medium text-bad">Slipped today</span>
+                      {#if e.stats.slipsToday > 0}<span class="num"> · {e.stats.slipsToday}× · {formatDuration(e.stats.slipMinutesToday)} · {formatPoints(e.stats.harmToday)} pts</span>{/if}
+                    {:else if clean}Stayed clean
+                    {:else if e.stats.totalSlips > 0}{formatPoints(e.stats.totalHarm)} harm pts · {e.stats.currentStreak} clean days
+                    {:else}{habitTargetText(h)}{/if}
                   {:else if h.targetType === "weekly"}
                     {e.stats.thisWeek} / {h.timesPerWeek} {h.timesPerWeek === 1 ? "time" : "times"} this week
                   {:else if h.targetType === "count" || h.targetType === "duration"}
@@ -429,18 +432,29 @@
                     class="flex h-8 w-8 items-center justify-center rounded-full border transition {clean ? 'border-transparent text-white' : 'border-linestrong text-transparent hover:border-ok hover:text-ok'}"
                     style={clean ? `background:${h.color}` : ""}
                     aria-label={clean ? `Undo stayed clean for ${h.name}` : `Mark ${h.name} stayed clean`}
+                    title={slipped ? "Remove today's slips first" : clean ? "Undo stayed clean" : "Mark stayed clean"}
                     aria-pressed={clean}
-                    disabled={habitBusy === h.id}
+                    disabled={habitBusy === h.id || slipped}
                     onclick={() => toggleHabit(e)}
                   >
                     <Check size={13} />
                   </button>
                   <button
                     class="btn-ghost !h-8 !px-2 !text-[11px] {slipped ? 'text-bad' : 'hover:!bg-badsoft hover:!text-bad'}"
+                    title="Log a slip with time, duration and trigger"
                     disabled={habitBusy === h.id}
-                    onclick={() => markHabitSlipped(e)}
+                    onclick={() => openHabitSlip(e)}
                   >
-                    {slipped ? "Undo" : "Slipped"}
+                    <ShieldAlert size={12} /> Slip
+                  </button>
+                  <button
+                    class="flex h-8 w-8 items-center justify-center rounded-full border border-linestrong text-muted transition hover:border-ok hover:text-ok"
+                    title="Log an urge you resisted"
+                    aria-label={`Log an urge you resisted for ${h.name}`}
+                    disabled={habitBusy === h.id}
+                    onclick={() => openHabitUrge(e)}
+                  >
+                    <Waves size={13} />
                   </button>
                 {:else if h.targetType === "check"}
                   <button
@@ -689,5 +703,21 @@
       void load(true);
       void loadLists();
     }}
+  />
+{/if}
+{#if habitSlipModal}
+  <HabitSlipModal
+    habit={habitSlipModal.habit}
+    date={today}
+    onclose={() => (habitSlipModal = null)}
+    onsaved={() => void load(true)}
+  />
+{/if}
+{#if habitUrgeModal}
+  <HabitUrgeModal
+    habit={habitUrgeModal.habit}
+    date={today}
+    onclose={() => (habitUrgeModal = null)}
+    onsaved={() => void load(true)}
   />
 {/if}

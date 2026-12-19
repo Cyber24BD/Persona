@@ -293,7 +293,7 @@ func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *not
 			_ = decodeArgs(raw, &in)
 			return h.ListHabits(in.IncludeArchived)
 		})
-	addRead(reg, "habits_get", "habits", "Get one habit with recent logs and stats.", s(map[string]string{"id": tInteger}, "id"),
+	addRead(reg, "habits_get", "habits", "Get one habit with stats, logs, slips, resisted urges and (for avoid habits) the harm analysis.", s(map[string]string{"id": tInteger}, "id"),
 		func(ctx context.Context, raw json.RawMessage) (any, error) {
 			id := idFrom(raw)
 			if id <= 0 {
@@ -308,16 +308,17 @@ func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *not
 		}
 		return d.Habit, nil
 	}
-	addCreate(reg, "habits_create", "habits", "Create a habit. targetType: check, count, duration or weekly. kind: build or avoid.",
-		s(map[string]string{"name": tString, "kind": tString, "targetType": tString, "unit": tString, "targetValue": tNumber, "timesPerWeek": tInteger, "reminderTime": tString, "startDate": tString, "notes": tString}, "name"),
+	addCreate(reg, "habits_create", "habits", "Create a habit. targetType: check, count, duration or weekly. kind: build or avoid. For avoid habits set quitReason, harmPerSlip (harm points per slip) and harmPerMinute (harm points per minute).",
+		s(map[string]string{"name": tString, "kind": tString, "targetType": tString, "unit": tString, "targetValue": tNumber, "timesPerWeek": tInteger, "reminderTime": tString, "startDate": tString, "notes": tString, "quitReason": tString, "harmPerSlip": tNumber, "harmPerMinute": tNumber}, "name"),
 		h.CreateHabit, undoDelete(h.DeleteHabit))
 	addUpdate(reg, "habits_update", "habits", "Update a habit. Send id plus only the fields to change.", s(map[string]string{
 		"id": tInteger, "name": tString, "kind": tString, "targetType": tString, "unit": tString, "targetValue": tNumber,
 		"timesPerWeek": tInteger, "reminderTime": tString, "startDate": tString, "notes": tString,
+		"quitReason": tString, "harmPerSlip": tNumber, "harmPerMinute": tNumber,
 	}, "id"), h.UpdateHabit, getHabit)
 	reg.MustRegister(ai.Tool{
 		Name: "habits_log", Module: "habits", Kind: ai.KindWrite,
-		Description: "Save a check-in for a habit on a date (YYYY-MM-DD, default today). value 1 = done for check habits.",
+		Description: "Save a check-in for a habit on a date (YYYY-MM-DD, default today). value 1 = done for check habits or stayed clean for avoid habits. For a slip on an avoid habit use habits_log_slip instead; a day with slips cannot be marked clean until they are removed.",
 		InputSchema: s(map[string]string{"habitId": tInteger, "date": tString, "value": tNumber, "note": tString, "mood": tInteger}, "habitId"),
 		Handler: func(ctx context.Context, raw json.RawMessage) (any, error) {
 			var in habits.LogInput
@@ -344,7 +345,65 @@ func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *not
 			return h.DeleteLog(in.HabitID, in.Date)
 		},
 	})
-	addDelete(reg, "habits_delete", "habits", "Delete a habit and its check-ins. Always asks approval.", s(map[string]string{"id": tInteger}, "id"),
+	reg.MustRegister(ai.Tool{
+		Name: "habits_log_slip", Module: "habits", Kind: ai.KindWrite,
+		Description: "Log a slip (relapse) on an avoid habit. date YYYY-MM-DD (default today), time HH:MM, amount (how many times), durationMin (minutes spent), severity 1-5, trigger, moodBefore/moodAfter 1-5, note. Several slips per day are allowed.",
+		InputSchema: s(map[string]string{"habitId": tInteger, "date": tString, "time": tString, "amount": tNumber, "durationMin": tNumber, "severity": tInteger, "trigger": tString, "moodBefore": tInteger, "moodAfter": tInteger, "note": tString}, "habitId"),
+		Handler: func(ctx context.Context, raw json.RawMessage) (any, error) {
+			var in habits.SlipInput
+			if err := decodeArgs(raw, &in); err != nil {
+				return nil, err
+			}
+			return h.SaveSlip(in)
+		},
+		Snapshot: func(ctx context.Context, raw json.RawMessage) (json.RawMessage, error) {
+			var in habits.SlipInput
+			if err := decodeArgs(raw, &in); err != nil {
+				return nil, err
+			}
+			return json.Marshal(in)
+		},
+		Undo: func(ctx context.Context, before, after json.RawMessage) error {
+			var saved habits.HabitSlip
+			if err := json.Unmarshal(after, &saved); err != nil {
+				return errors.New("cannot read the slip")
+			}
+			if saved.ID <= 0 {
+				return errors.New("slip was not saved")
+			}
+			return h.DeleteSlip(saved.ID)
+		},
+	})
+	reg.MustRegister(ai.Tool{
+		Name: "habits_log_urge", Module: "habits", Kind: ai.KindWrite,
+		Description: "Log an urge that was surfed or resisted on an avoid habit. date YYYY-MM-DD (default today), time HH:MM, intensity 1-5, trigger, note.",
+		InputSchema: s(map[string]string{"habitId": tInteger, "date": tString, "time": tString, "intensity": tInteger, "trigger": tString, "note": tString}, "habitId"),
+		Handler: func(ctx context.Context, raw json.RawMessage) (any, error) {
+			var in habits.UrgeInput
+			if err := decodeArgs(raw, &in); err != nil {
+				return nil, err
+			}
+			return h.SaveUrge(in)
+		},
+		Snapshot: func(ctx context.Context, raw json.RawMessage) (json.RawMessage, error) {
+			var in habits.UrgeInput
+			if err := decodeArgs(raw, &in); err != nil {
+				return nil, err
+			}
+			return json.Marshal(in)
+		},
+		Undo: func(ctx context.Context, before, after json.RawMessage) error {
+			var saved habits.HabitUrge
+			if err := json.Unmarshal(after, &saved); err != nil {
+				return errors.New("cannot read the urge")
+			}
+			if saved.ID <= 0 {
+				return errors.New("urge was not saved")
+			}
+			return h.DeleteUrge(saved.ID)
+		},
+	})
+	addDelete(reg, "habits_delete", "habits", "Delete a habit and its check-ins, slips and urge logs. Always asks approval.", s(map[string]string{"id": tInteger}, "id"),
 		h.DeleteHabit, getHabit, h.CreateHabit)
 
 	// --- Notes ---
