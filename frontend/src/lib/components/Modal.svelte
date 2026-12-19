@@ -6,6 +6,7 @@
 <script lang="ts">
   import { onMount, untrack, type Snippet } from "svelte";
   import { X } from "lucide-svelte";
+  import { registerBackHandler } from "../back.svelte";
 
   let {
     title,
@@ -31,7 +32,13 @@
 
   onMount(() => {
     modalStack.push(id);
+    const offBack = registerBackHandler(() => {
+      if (modalStack[modalStack.length - 1] !== id) return false;
+      closeFn();
+      return true;
+    });
     return () => {
+      offBack();
       modalStack = modalStack.filter((x) => x !== id);
     };
   });

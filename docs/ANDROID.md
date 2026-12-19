@@ -44,8 +44,14 @@ Android decisions:
    service (`WailsForegroundService`, type `dataSync`) keeps the process alive in the background.
    Turning sync/auto-sync off or clearing the Sync Key stops the service.
 8. **Mobile UI** — the shared Svelte UI adapts at narrow widths: slide-over navigation drawer,
-   bottom navigation, compact top bar, responsive paddings, wrapping actions/forms, and
-   scrollable full-width dialogs. Desktop layouts are unchanged at `>= 900px`.
+   bottom navigation, compact top bar, responsive paddings, wrapping actions/forms, single-pane
+   Notes navigation, stacked detail headers, a mobile whiteboard editor with a compact header and
+   overlay inspector, and scrollable full-width dialogs. Desktop layouts are unchanged at
+   `>= 900px`.
+9. **Android system back** — `MainActivity` routes hardware/gesture back through a shared
+   cancelable `persona:back` event handled by `frontend/src/lib/back.svelte.ts`. Open modals,
+   drawers, mobile Notes panes, whiteboard tools/inspector and detail views close first; at the
+   root the host falls back to WebView history and then exits. No Android-only UI fork is needed.
 
 ---
 
@@ -100,6 +106,7 @@ Persona/
 | AI provider/API keys | shared settings/secrets | yes | yes | yes | secure storage |
 | Notes/Skills/Business attachments | shared modules | yes | yes | yes | same sandbox attachments; synced attachments on demand |
 | Svelte UI/screens | `frontend/src/**` | desktop layout | desktop layout | responsive mobile layout | shared media queries + mobile nav |
+| System back navigation | `frontend/src/lib/back.svelte.ts` | n/a (Escape/UI close) | n/a (Escape/UI close) | closes overlays, editors and detail views before exiting | `MainActivity` `OnBackPressedCallback` dispatches `persona:back` |
 | Reminders | shared hooks + `persona:changed`/events | in-app toast | in-app toast | in-app toast; local notification when backgrounded | `platform_android.go` |
 
 ### Adding a feature safely
@@ -288,6 +295,18 @@ The shared Svelte UI uses `frontend/src/app.css` and `App.svelte` responsive bre
   navigation bar exposes Today, Todos, Schedule, Notes and a "More" drawer button. The header
   shows a compact search trigger, Ask AI button, and hides desktop-only status text. Content
   padding shrinks; page headers wrap actions; modals/drawers fit within the viewport and scroll.
+- Shared mobile breakpoint module `frontend/src/lib/viewport.svelte.ts` exposes reactive
+  `isMobileViewport()` (`matchMedia("(max-width: 899px)")`) for layout-specific behavior.
+- Notes uses single-pane library/list/editor navigation on mobile with back controls and the
+  same desktop 3-column layout at `>= 900px`.
+- Whiteboard editor uses `h-dvh`, a compact header, hides the minimap on mobile, opens the
+  inspector as a right overlay with a dimmed backdrop, constrains tool panels to the viewport,
+  and keeps tool panels mutually exclusive with the inspector.
+- Project/habit/skill detail headers stack vertically below 900px and return to side-by-side at
+  desktop widths; `PageHeader` action rows wrap within the viewport.
+- Android hardware/gesture back dispatches `persona:back`; shared handlers close nested modals,
+  navigation/drawers, mobile Notes panes, whiteboard label editing/selection/tool/inspector,
+  and project/habit/skill detail views before the host exits at the root.
 - `>= 900px`: the original 248 px sidebar and desktop top bar/layout are preserved.
 - Safe areas (`viewport-fit=cover`, `env(safe-area-inset-*)`) are respected for notches/gesture bars.
 - Backup & Data and Cloud Sync panels are verified at phone (390×844) and tablet/desktop widths.
@@ -323,12 +342,22 @@ The shared Svelte UI uses `frontend/src/app.css` and `App.svelte` responsive bre
   permission flow handled by Android without crashing.
 - Reminder notification and foreground-service hooks compile with the `android` build tag and
   are wired to shared app lifecycle/events.
-- Production fat APK built with `wails3 task android:package:fat` (`bin/persona.apk`, 19,094,222
-  bytes, package `com.persona.app`, versionName `0.1.0`, ABIs `arm64-v8a` and `x86_64`, signed
-  with the debug keystore until release signing env vars are configured). Verified with
-  `aapt2 dump badging` and `apksigner verify --verbose --print-certs`, installed over the
-  debug build with `adb install -r`, launched on `emulator-5554`, and checked for crashes in
-  logcat. SHA-256: `dec03eea9e7098b992ea020e11f2dea2cf1e4649d1fc12d6ad31018be6e13351`
+- Mobile phone-width QC swept Projects, Todos, Schedule, Whiteboards, Habits, Skills, Business,
+  AI, Updates, MCP, Analysis, Backup, Settings and Today; Notes single-pane library/list/editor
+  navigation and new-note persistence verified; whiteboard library/new-board/create/editor
+  overlay/tool-panel/label-edit flow verified; project, habit and skill detail headers wrap
+  cleanly; hardware back verified to close drawers, modals, Notes panes, whiteboard editor
+  (preserving its Database shape across force-stop/relaunch) and project detail, then exit from
+  the root.
+- SAF "Restore from file..." verified end-to-end with a backup zip placed in `Download/`:
+  DocumentsUI selected the file, the app read the manifest/checksum confirmation, restore made
+  a safety backup, replaced data and reloaded the UI without errors.
+- Production fat APK built with the `androidtool` fat release sequence (`android:package:fat`
+  equivalent) (`bin/persona.apk`, 19,098,186 bytes, package `com.persona.app`, versionName
+  `0.1.0`, ABIs `arm64-v8a` and `x86_64`, signed with the debug keystore until release signing
+  env vars are configured). Verified with `aapt2 dump badging` and `apksigner verify --verbose
+  --print-certs`, installed on `emulator-5554`, and checked for crashes in logcat. SHA-256:
+  `63b327846db84bb6a18a6ed61ae7e8c1b7e84dd6949574945a227f1c6ac37b4b`
   (artifact in gitignored `bin/`).
 
 ---

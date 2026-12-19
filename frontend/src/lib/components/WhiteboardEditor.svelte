@@ -18,6 +18,8 @@
   import { toasts } from "../toast.svelte";
   import { errorMessage } from "../format";
   import type { IconComponent } from "../nav";
+  import { isMobileViewport } from "../viewport.svelte";
+  import { registerBackHandler } from "../back.svelte";
   import {
     branchEdgeColor,
     flowPreset,
@@ -173,7 +175,9 @@
   let pointerWorld = $state({ x: 0, y: 0 });
   let drag = $state<DragState | null>(null);
   let spaceDown = $state(false);
-  let inspectorOpen = $state(true);
+  let inspectorOpen = $state(!isMobileViewport());
+  const mobile = $derived(isMobileViewport());
+  const toolPanels: Tool[] = ["shape", "flow", "chart", "embed"];
   let showTemplateGallery = $state(false);
   let picker = $state<PickerState | null>(null);
 
@@ -630,7 +634,28 @@
     } catch {
       // localStorage may be unavailable in tests or restricted contexts
     }
+    const offBack = registerBackHandler(() => {
+      if (editingNodeId != null) {
+        void finishEditing();
+        return true;
+      }
+      if (selectedNodeIds.length > 0 || selectedEdgeId != null) {
+        selectedNodeIds = [];
+        selectedEdgeId = null;
+        return true;
+      }
+      if (tool !== "select") {
+        setTool("select");
+        return true;
+      }
+      if (mobile && inspectorOpen) {
+        inspectorOpen = false;
+        return true;
+      }
+      return false;
+    });
     void loadBoard();
+    return offBack;
   });
 
   onDestroy(() => {
@@ -1677,6 +1702,15 @@
     tool = next;
     connectFrom = null;
     if (next !== "embed") interactiveEmbedId = null;
+    if (mobile && next !== "select" && next !== "hand" && toolPanels.includes(next)) {
+      inspectorOpen = false;
+    }
+  }
+
+  function toggleInspector() {
+    const next = !inspectorOpen;
+    if (next && mobile && toolPanels.includes(tool)) setTool("select");
+    inspectorOpen = next;
   }
 
   function moduleIcon(module: string): IconComponent {
@@ -1775,14 +1809,14 @@
 />
 
 {#if loading}
-  <div class="flex h-screen items-center justify-center bg-bg text-ink">
+  <div class="flex h-dvh items-center justify-center bg-bg text-ink">
     <div class="flex flex-col items-center gap-3 text-muted">
       <LoaderCircle size={26} class="animate-spin" />
       <span class="text-[13px]">Opening whiteboard…</span>
     </div>
   </div>
 {:else if loadError || !detail}
-  <div class="flex h-screen items-center justify-center bg-bg px-6 text-ink">
+  <div class="flex h-dvh items-center justify-center bg-bg px-6 text-ink">
     <div class="card max-w-md p-6 text-center">
       <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-badsoft text-bad">
         <TriangleAlert size={20} />
@@ -1796,15 +1830,15 @@
     </div>
   </div>
 {:else}
-  <div class="flex h-screen flex-col bg-bg text-ink">
-    <header class="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3">
-      <button class="btn-ghost !h-8 shrink-0" onclick={onclose} title="Back to whiteboards">
+  <div class="flex h-dvh flex-col bg-bg text-ink">
+    <header class="flex h-14 shrink-0 items-center gap-1.5 border-b border-line bg-surface px-2 sm:gap-2 sm:px-3">
+      <button class="btn-ghost !h-8 shrink-0 !px-2" onclick={onclose} title="Back to whiteboards" aria-label="Back to whiteboards">
         <ArrowLeft size={16} />
         <span class="hidden sm:inline">Boards</span>
       </button>
       <span class="h-5 w-px bg-line"></span>
       <input
-        class="min-w-0 max-w-[300px] flex-1 truncate rounded-md border border-transparent bg-transparent px-2 py-1 text-[14px] font-semibold text-ink outline-none transition hover:border-line focus:border-ink/40 focus:bg-surface2/50"
+        class="min-w-0 max-w-[300px] flex-1 truncate rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[14px] font-semibold text-ink outline-none transition hover:border-line focus:border-ink/40 focus:bg-surface2/50 sm:px-2"
         value={detail.title}
         oninput={(e) => onBoardTitleInput(e.currentTarget.value)}
         onblur={onBoardTitleBlur}
@@ -1823,7 +1857,7 @@
         {/if}
       </span>
 
-      <div class="ml-auto flex items-center gap-1.5">
+      <div class="ml-auto flex items-center gap-1 sm:gap-1.5">
         <button class="icon-btn !h-8 !w-8" title="Undo (Ctrl+Z)" aria-label="Undo" onclick={() => void undo()} disabled={past.length === 0 || saveInFlight > 0}>
           <Undo2 size={15} />
         </button>
@@ -1844,7 +1878,7 @@
         </button>
         <button
           class="icon-btn !h-8 !w-8 {inspectorOpen ? '!border-accent/40 !bg-accentsoft !text-accent' : ''}"
-          onclick={() => (inspectorOpen = !inspectorOpen)}
+          onclick={toggleInspector}
           title="Toggle inspector"
           aria-label="Toggle inspector"
         >
@@ -1853,7 +1887,7 @@
       </div>
     </header>
 
-    <div class="flex min-h-0 flex-1">
+    <div class="relative flex min-h-0 flex-1">
       <div class="relative min-w-0 flex-1 overflow-hidden">
         <div
           bind:this={canvasEl}
@@ -2389,7 +2423,7 @@
         </div>
 
         {#if tool === "shape"}
-          <div class="absolute left-[64px] top-4 z-20 w-[286px] rounded-xl border border-black/10 bg-white/95 p-3 text-[#334155] shadow-lg backdrop-blur">
+          <div class="absolute left-[64px] top-4 z-20 w-[286px] max-w-[calc(100vw-80px)] rounded-xl border border-black/10 bg-white/95 p-3 text-[#334155] shadow-lg backdrop-blur">
             <div class="mb-2 flex items-center justify-between gap-2">
               <div>
                 <div class="text-[12px] font-semibold text-[#1f2937]">Shape library</div>
@@ -2434,7 +2468,7 @@
             </div>
           </div>
         {:else if tool === "flow"}
-          <div class="absolute left-[64px] top-4 z-20 w-[316px] rounded-xl border border-black/10 bg-white/95 p-3 text-[#334155] shadow-lg backdrop-blur">
+          <div class="absolute left-[64px] top-4 z-20 w-[316px] max-w-[calc(100vw-80px)] rounded-xl border border-black/10 bg-white/95 p-3 text-[#334155] shadow-lg backdrop-blur">
             <div class="mb-2.5 flex items-start justify-between gap-2">
               <div>
                 <div class="flex items-center gap-1.5 text-[12px] font-semibold text-[#1f2937]">
@@ -2532,7 +2566,7 @@
             </div>
           </div>
         {:else if tool === "chart"}
-          <div class="absolute left-[64px] top-4 z-20 w-[236px] rounded-xl border border-black/10 bg-white/95 p-3 text-[#334155] shadow-lg backdrop-blur">
+          <div class="absolute left-[64px] top-4 z-20 w-[236px] max-w-[calc(100vw-80px)] rounded-xl border border-black/10 bg-white/95 p-3 text-[#334155] shadow-lg backdrop-blur">
             <div class="mb-2 flex items-center justify-between gap-2">
               <div>
                 <div class="text-[12px] font-semibold text-[#1f2937]">Chart type</div>
@@ -2560,7 +2594,7 @@
             </div>
           </div>
         {:else if tool === "embed"}
-          <div class="absolute left-[64px] top-4 z-20 w-[236px] rounded-xl border border-black/10 bg-white/95 p-3 text-[#334155] shadow-lg backdrop-blur">
+          <div class="absolute left-[64px] top-4 z-20 w-[236px] max-w-[calc(100vw-80px)] rounded-xl border border-black/10 bg-white/95 p-3 text-[#334155] shadow-lg backdrop-blur">
             <div class="mb-2 flex items-center justify-between gap-2">
               <div>
                 <div class="text-[12px] font-semibold text-[#1f2937]">Embed type</div>
@@ -2619,7 +2653,7 @@
 
         <!-- Minimap -->
         {#if mapBounds}
-          <div class="absolute bottom-4 right-4 z-20 overflow-hidden rounded-xl border border-black/10 bg-white/95 p-1.5 shadow-lg backdrop-blur">
+          <div class="absolute bottom-4 right-4 z-20 overflow-hidden rounded-xl border border-black/10 bg-white/95 p-1.5 shadow-lg backdrop-blur max-[899px]:hidden">
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
             <svg
               class="block h-[112px] w-[168px] cursor-pointer rounded-lg bg-[#f8f7f3]"
@@ -2671,8 +2705,15 @@
         {/if}
       </div>
 
+      {#if mobile && inspectorOpen}
+        <button
+          class="absolute inset-0 z-20 bg-black/25 max-[899px]:block"
+          aria-label="Close inspector"
+          onclick={() => (inspectorOpen = false)}
+        ></button>
+      {/if}
       {#if inspectorOpen}
-        <aside class="flex w-[304px] shrink-0 flex-col overflow-y-auto border-l border-line bg-surface">
+        <aside class="flex w-[304px] shrink-0 flex-col overflow-y-auto border-l border-line bg-surface max-[899px]:absolute max-[899px]:inset-y-0 max-[899px]:right-0 max-[899px]:z-30 max-[899px]:w-[min(304px,88vw)] max-[899px]:shadow-pop">
           <div class="flex h-12 shrink-0 items-center justify-between border-b border-line px-4">
             <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Inspector</div>
             <button

@@ -330,8 +330,8 @@
       </div>
     </section>
   {:else if habit && stats}
-    <div class="flex flex-wrap items-start justify-between gap-4">
-      <div class="flex min-w-0 flex-1 items-start gap-3">
+    <div class="flex flex-col gap-4 min-[900px]:flex-row min-[900px]:flex-wrap min-[900px]:items-start min-[900px]:justify-between">
+      <div class="flex min-w-0 items-start gap-3 min-[900px]:flex-1">
         <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl" style="background:{habitTint(habit.color)};color:{habit.color}">
           <Icon size={23} />
         </span>
@@ -349,7 +349,7 @@
           </div>
         </div>
       </div>
-      <div class="flex shrink-0 flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2 min-[900px]:shrink-0">
         <button class="btn-secondary !h-8 !px-2.5" title="Refresh" aria-label="Refresh" onclick={() => load(true)} disabled={refreshing}>
           <RefreshCw size={13} class={refreshing ? "animate-spin" : ""} />
         </button>

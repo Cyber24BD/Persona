@@ -12,7 +12,7 @@ Persona is a local-first app for one person on Windows, Linux, and Android. It k
 3. (Optional) Open **AI Chat → Providers** and add an OpenAI-compatible provider, or use the **KeyRoute preset** (`http://127.0.0.1:11435/v1`) when KeyRoute is running.
 4. (Optional) Open **Backup & Data** and choose a backup folder, for example a Google Drive, Dropbox or OneDrive folder. On Android, backups use the app-managed `backups/` folder ("Use app folder"); you can still restore any zip picked from device storage.
 
-On Android phones, use the bottom navigation (Today, Todos, Schedule, Notes) and the **More** button or top-left menu for every other screen; dialogs fit the screen and scroll. Cloud Sync, backups, AI/MCP settings and modules work the same as on desktop.
+On Android phones, use the bottom navigation (Today, Todos, Schedule, Notes) and the **More** button or top-left menu for every other screen; dialogs fit the screen and scroll. On Notes and Whiteboards, mobile views use a back control in the header; the Android hardware/gesture back button closes open dialogs, drawers, editors and detail views first, then exits from the main screen. Cloud Sync, backups, AI/MCP settings and modules work the same as on desktop.
 
 All screens except AI chat and ICS calendar sync work fully offline.
 

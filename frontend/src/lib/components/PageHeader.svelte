@@ -21,6 +21,6 @@
     {#if subtitle}<p class="page-sub max-w-2xl">{subtitle}</p>{/if}
   </div>
   {#if actions}
-    <div class="flex shrink-0 flex-wrap items-center gap-2">{@render actions()}</div>
+    <div class="flex min-w-0 max-w-full flex-wrap items-center gap-2">{@render actions()}</div>
   {/if}
 </header>

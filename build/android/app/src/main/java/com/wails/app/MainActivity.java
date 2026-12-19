@@ -34,6 +34,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
@@ -128,6 +129,33 @@ public class MainActivity extends AppCompatActivity {
 
         // Load the application
         loadApplication();
+
+        // Route system/hardware back through the shared UI first so open modals,
+        // drawers, editors and detail views close instead of exiting the app.
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                dispatchBackToUi();
+            }
+        });
+    }
+
+    private void dispatchBackToUi() {
+        if (webView == null) {
+            finish();
+            return;
+        }
+        String script = "(function(){var e=new Event('persona:back',{cancelable:true});"
+                + "return window.dispatchEvent(e)?'0':'1';})()";
+        webView.evaluateJavascript(script, value -> {
+            boolean handled = value != null && value.contains("1");
+            if (handled) return;
+            if (webView != null && webView.canGoBack()) {
+                webView.goBack();
+            } else {
+                finish();
+            }
+        });
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -946,15 +974,6 @@ public class MainActivity extends AppCompatActivity {
         }
         if (webView != null) {
             webView.destroy();
-        }
-    }
-
-    @Override
-    public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack();
-        } else {
-            super.onBackPressed();
         }
     }
 }

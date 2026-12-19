@@ -583,8 +583,8 @@
     <span class="mx-1.5">/</span>
     <span class="text-ink2">{project?.name ?? "Project"}</span>
   </nav>
-  <div class="flex flex-wrap items-start justify-between gap-4">
-    <div class="flex min-w-0 flex-1 items-start gap-3">
+  <div class="flex flex-col gap-4 min-[900px]:flex-row min-[900px]:flex-wrap min-[900px]:items-start min-[900px]:justify-between">
+    <div class="flex min-w-0 items-start gap-3 min-[900px]:flex-1">
       <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style="background:{tint(project?.color ?? '#4f46e5')};color:{project?.color ?? '#4f46e5'}">
         <Icon size={22} />
       </span>
@@ -628,7 +628,7 @@
         {/if}
       </div>
     </div>
-    <div class="flex shrink-0 flex-wrap items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2 min-[900px]:shrink-0">
       <button class="btn-secondary" onclick={() => load(true)} disabled={refreshing} title="Refresh">
         <RefreshCw size={14} class={refreshing ? "animate-spin" : ""} />
       </button>

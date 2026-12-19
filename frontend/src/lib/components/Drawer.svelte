@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { X } from "lucide-svelte";
+  import { registerBackHandler } from "../back.svelte";
 
   let {
     open = false,
@@ -23,6 +24,14 @@
   function onkeydown(e: KeyboardEvent) {
     if (e.key === "Escape" && open) onclose();
   }
+
+  $effect(() => {
+    if (!open) return;
+    return registerBackHandler(() => {
+      onclose();
+      return true;
+    });
+  });
 </script>
 
 <svelte:window {onkeydown} />

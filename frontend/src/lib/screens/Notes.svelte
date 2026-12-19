@@ -24,6 +24,8 @@
   import { toasts } from "../toast.svelte";
   import { errorMessage, formatDate } from "../format";
   import { toneTiles } from "../nav";
+  import { isMobileViewport } from "../viewport.svelte";
+  import { registerBackHandler } from "../back.svelte";
   import {
     displayTitle,
     emptyNoteFilter,
@@ -56,10 +58,15 @@
     RefreshCw,
     LoaderCircle,
     StickyNote,
+    ArrowLeft,
   } from "lucide-svelte";
 
   type View = "all" | "pinned" | "recent" | "brainstorm";
   type SaveState = "saved" | "dirty" | "saving" | "error";
+  type MobilePane = "library" | "list" | "editor";
+
+  const mobile = $derived(isMobileViewport());
+  let mobilePane = $state<MobilePane>("list");
 
   let notebooks = $state<Notebook[]>([]);
   let list = $state<Note[]>([]);
@@ -181,6 +188,18 @@
     if (detail && hasUnsaved()) void saveEditor();
   });
 
+  $effect(() => {
+    if (!mobile || mobilePane === "list") return;
+    return registerBackHandler(() => {
+      if (mobilePane === "library") {
+        mobilePane = "list";
+        return true;
+      }
+      void backToMobileList();
+      return true;
+    });
+  });
+
   // --- Lists & filters ---
 
   function buildFilter(): ReturnType<typeof emptyNoteFilter> {
@@ -245,6 +264,7 @@
       searchTimer = null;
     }
     openMenu = null;
+    if (mobile) mobilePane = "list";
     void leaveBoardView();
     void loadLists(true);
   }
@@ -259,6 +279,7 @@
       clearTimeout(searchTimer);
       searchTimer = null;
     }
+    if (mobile) mobilePane = "list";
     void leaveBoardView();
     void loadLists(true);
   }
@@ -273,6 +294,7 @@
       clearTimeout(searchTimer);
       searchTimer = null;
     }
+    if (mobile) mobilePane = "list";
     void leaveBoardView();
     void loadLists(true);
   }
@@ -363,6 +385,17 @@
     detail = null;
     selectedId = id;
     await loadDetail(id);
+  }
+
+  function chooseNote(id: number) {
+    if (mobile) mobilePane = "editor";
+    void selectNote(id);
+  }
+
+  async function backToMobileList() {
+    await flushAutosave();
+    if (boardMode) await leaveBoardView();
+    mobilePane = "list";
   }
 
   async function refreshDetailMeta(id = selectedId) {
@@ -551,6 +584,7 @@
       searchInput = "";
       void loadLists(true);
     }
+    if (mobile) mobilePane = "editor";
     await selectNote(id);
   }
 
@@ -573,6 +607,7 @@
         }),
       );
       await loadLists(true);
+      if (mobile) mobilePane = "editor";
       await selectNote(created.id);
       if (type === "note") {
         await tick();
@@ -598,6 +633,7 @@
         detail = null;
         selectedId = null;
         detailReq++;
+        if (mobile) mobilePane = "list";
       }
       await loadLists(true);
       if (deletingCurrent && list.length > 0) void selectNote(list[0].id);
@@ -756,7 +792,10 @@
       searchInput = "";
       await loadLists(true);
       const first = res.notes?.[0];
-      if (first) await selectNote(first.id);
+      if (first) {
+        if (mobile) mobilePane = "editor";
+        await selectNote(first.id);
+      }
     } catch (err) {
       toasts.error(errorMessage(err));
       await loadLists(true);
@@ -831,11 +870,23 @@
 <input bind:this={fileInputEl} type="file" accept=".md,.markdown,text/markdown" multiple class="hidden" onchange={handleImportChange} />
 <input bind:this={folderInputEl} type="file" accept=".md,.markdown,text/markdown" class="hidden" use:directoryInput onchange={handleImportChange} />
 
-<div class="grid h-[calc(100vh-200px)] min-h-[560px] gap-4 {boardMode ? 'grid-cols-[200px_minmax(0,1fr)]' : 'grid-cols-[200px_250px_minmax(0,1fr)]'}">
+<div
+  class={mobile
+    ? "flex min-h-0 flex-col gap-3"
+    : `grid h-[calc(100vh-200px)] min-h-[560px] gap-4 ${boardMode ? "grid-cols-[200px_minmax(0,1fr)]" : "grid-cols-[200px_250px_minmax(0,1fr)]"}`}
+>
   <!-- Left: library -->
-  <aside class="card flex min-h-0 flex-col overflow-hidden">
+  {#if !mobile || mobilePane === "library"}
+  <aside class="card flex min-h-0 flex-col overflow-hidden {mobile ? 'h-[calc(100dvh-260px)] min-h-[320px]' : ''}">
     <div class="flex items-center justify-between border-b border-line px-3 py-2.5">
-      <span class="eyebrow !text-[10px]">Library</span>
+      <div class="flex items-center gap-1.5">
+        {#if mobile}
+          <button class="btn-ghost !h-7 !w-7 !px-0" title="Back to notes" aria-label="Back to notes" onclick={() => (mobilePane = "list")}>
+            <ArrowLeft size={15} />
+          </button>
+        {/if}
+        <span class="eyebrow !text-[10px]">Library</span>
+      </div>
       <button class="btn-ghost !h-7 !w-7 !px-0" title="New notebook" aria-label="New notebook" onclick={() => (showNotebookModal = true)}>
         <Plus size={14} />
       </button>
@@ -922,25 +973,33 @@
       </div>
     </div>
   </aside>
+  {/if}
 
-  {#if !boardMode}
+  {#if !boardMode && (!mobile || mobilePane === "list")}
     <!-- Middle: note list -->
-    <div class="card flex min-h-0 flex-col overflow-hidden">
+    <div class="card flex min-h-0 flex-col overflow-hidden {mobile ? 'h-[calc(100dvh-260px)] min-h-[320px]' : ''}">
       <div class="border-b border-line p-2.5">
-        <div class="relative">
-          <Search size={14} class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
-          <input
-            class="input !py-2 !pl-8 !pr-8 !text-[12.5px]"
-            placeholder="Search notes…"
-            aria-label="Search notes"
-            value={searchInput}
-            oninput={onSearchInput}
-          />
-          {#if searchInput}
-            <button class="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-muted hover:bg-surface2 hover:text-ink" aria-label="Clear search" onclick={clearFilter}>
-              <X size={13} />
+        <div class="flex items-center gap-2">
+          {#if mobile}
+            <button class="btn-secondary !h-8 shrink-0 !px-2.5 !text-[11.5px]" onclick={() => (mobilePane = "library")}>
+              <NotebookIcon size={13} /> Library
             </button>
           {/if}
+          <div class="relative min-w-0 flex-1">
+            <Search size={14} class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
+            <input
+              class="input !py-2 !pl-8 !pr-8 !text-[12.5px]"
+              placeholder="Search notes…"
+              aria-label="Search notes"
+              value={searchInput}
+              oninput={onSearchInput}
+            />
+            {#if searchInput}
+              <button class="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-muted hover:bg-surface2 hover:text-ink" aria-label="Clear search" onclick={clearFilter}>
+                <X size={13} />
+              </button>
+            {/if}
+          </div>
         </div>
         {#if activeFilter}
           <div class="mt-2 flex items-center justify-between gap-2 rounded-md bg-surface2 px-2 py-1 text-[11px] text-muted">
@@ -975,7 +1034,7 @@
             {#each list as n (n.id)}
               <button
                 class="w-full rounded-lg border px-2.5 py-2 text-left transition {selectedId === n.id ? 'border-rose/30 bg-rosesoft' : 'border-transparent hover:bg-surface2'}"
-                onclick={() => void selectNote(n.id)}
+                onclick={() => chooseNote(n.id)}
               >
                 <div class="flex items-center gap-1.5">
                   {#if n.color}
@@ -1014,14 +1073,15 @@
   {/if}
 
   <!-- Right: editor or board -->
+  {#if !mobile || mobilePane === "editor"}
   {#if detailLoading && !detail}
-    <section class="card flex min-h-0 flex-col gap-3 p-5">
+    <section class="card flex min-h-0 flex-col gap-3 p-5 {mobile ? 'h-[calc(100dvh-260px)] min-h-[320px]' : ''}">
       <div class="h-8 w-2/3 animate-pulse rounded-lg bg-surface2/60"></div>
       <div class="h-4 w-1/3 animate-pulse rounded bg-surface2/50"></div>
       <div class="mt-2 min-h-0 flex-1 animate-pulse rounded-lg bg-surface2/40"></div>
     </section>
   {:else if detailError && !detail}
-    <section class="card flex min-h-0 flex-col items-center justify-center gap-3 p-6 text-center">
+    <section class="card flex min-h-0 flex-col items-center justify-center gap-3 p-6 text-center {mobile ? 'h-[calc(100dvh-260px)] min-h-[320px]' : ''}">
       <p class="text-[13px] text-bad">Could not load note: {detailError}</p>
       {#if selectedId != null}
         <button class="btn-secondary btn-sm" onclick={() => void selectNote(selectedId!)}>
@@ -1030,9 +1090,14 @@
       {/if}
     </section>
   {:else if detail}
-    <section class="card flex min-h-0 flex-col overflow-hidden">
+    <section class="card flex min-h-0 flex-col overflow-hidden {mobile ? 'h-[calc(100dvh-260px)] min-h-[320px]' : ''}">
       <!-- Title header -->
-      <div class="flex items-start gap-3 border-b border-line px-5 pb-3 pt-4">
+      <div class="flex items-start gap-2 border-b border-line px-4 pb-3 pt-3 min-[900px]:gap-3 min-[900px]:px-5 min-[900px]:pt-4">
+        {#if mobile}
+          <button class="btn-ghost !h-8 !w-8 shrink-0 !px-0" title="Back to notes" aria-label="Back to notes" onclick={() => void backToMobileList()}>
+            <ArrowLeft size={16} />
+          </button>
+        {/if}
         <div class="min-w-0 flex-1">
           <input
             bind:this={titleEl}
@@ -1267,7 +1332,7 @@
       </div>
     </section>
   {:else}
-    <section class="card flex min-h-0 items-center justify-center">
+    <section class="card flex min-h-0 items-center justify-center {mobile ? 'h-[calc(100dvh-260px)] min-h-[320px]' : ''}">
       <EmptyState
         icon={NotebookPen}
         title="No note open"
@@ -1286,6 +1351,7 @@
         {/snippet}
       </EmptyState>
     </section>
+  {/if}
   {/if}
 </div>
 

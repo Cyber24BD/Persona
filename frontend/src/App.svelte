@@ -41,6 +41,7 @@
   import { onReminder } from "./lib/api/events";
   import { toasts } from "./lib/toast.svelte";
   import { navGroups, screenById, type ScreenId } from "./lib/nav";
+  import { registerBackHandler } from "./lib/back.svelte";
 
   let netOnline = $state(true);
   let mobileNavOpen = $state(false);
@@ -116,6 +117,37 @@
     const offAnalysis = analysis.attachEvents();
     const offSync = cloudSync.attachEvents();
     void cloudSync.load();
+    const offBack = registerBackHandler(() => {
+      if (mobileNavOpen) {
+        mobileNavOpen = false;
+        return true;
+      }
+      if (app.paletteOpen) {
+        app.paletteOpen = false;
+        return true;
+      }
+      if (app.aiDrawerOpen) {
+        app.aiDrawerOpen = false;
+        return true;
+      }
+      if (app.whiteboardId != null) {
+        app.closeWhiteboard();
+        return true;
+      }
+      if (app.projectId != null) {
+        app.closeProject();
+        return true;
+      }
+      if (app.habitId != null) {
+        app.closeHabit();
+        return true;
+      }
+      if (app.skillId != null) {
+        app.closeSkill();
+        return true;
+      }
+      return false;
+    }, 0);
     return () => {
       window.removeEventListener("online", updateNet);
       window.removeEventListener("offline", updateNet);
@@ -124,6 +156,7 @@
       offMcp();
       offAnalysis();
       offSync();
+      offBack();
     };
   });
 </script>
