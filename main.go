@@ -25,16 +25,21 @@ func main() {
 	defer rt.Close()
 
 	// Start the local server before the window opens so the UI always sees
-	// a live service.
+	// a live service on desktop. Android disables the loopback server because
+	// another app on the device could reach it.
 	serverErr := make(chan error, 1)
-	go func() {
-		if err := rt.Server.Start(); err != nil {
-			log.Printf("server error: %v", err)
-			serverErr <- err
-		}
-	}()
+	if app.LocalServerSupported() {
+		go func() {
+			if err := rt.Server.Start(); err != nil {
+				log.Printf("server error: %v", err)
+				serverErr <- err
+			}
+		}()
+		log.Printf("Local endpoint: %s", rt.Server.BaseURL())
+	} else {
+		log.Printf("Local server: disabled on this platform")
+	}
 	log.Printf("Persona %s", app.Version)
-	log.Printf("Local endpoint: %s", rt.Server.BaseURL())
 	log.Printf("Data directory: %s", rt.Paths.DataDir)
 
 	rt.Todos.SetReminderHook(func(t todos.Task) {

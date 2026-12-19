@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -18,6 +19,9 @@ type Options struct {
 	Modules []string
 	// MCP handles the /mcp endpoint when set.
 	MCP http.Handler
+	// Disabled builds the server in a non-listening configuration. Start
+	// refuses to bind; used on platforms where a loopback endpoint is not safe.
+	Disabled bool
 }
 
 // Server is Persona's local HTTP endpoint (health now; MCP later).
@@ -38,7 +42,7 @@ func New(opts Options) *Server {
 	s := &Server{opts: opts}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.handleHealth)
-	if opts.MCP != nil {
+	if opts.MCP != nil && !opts.Disabled {
 		mux.Handle("/mcp", opts.MCP)
 	}
 	s.http = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
@@ -58,6 +62,9 @@ func (s *Server) BaseURL() string {
 
 // Start listens on the configured address and serves until Shutdown.
 func (s *Server) Start() error {
+	if s.opts.Disabled {
+		return errors.New("local server is disabled on this platform")
+	}
 	addr := fmt.Sprintf("%s:%d", s.opts.Host, s.opts.Port)
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {

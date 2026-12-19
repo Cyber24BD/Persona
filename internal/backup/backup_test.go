@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -719,5 +720,165 @@ func TestBackupExcludesSyncStateAndRestoreKeepsItLocal(t *testing.T) {
 	}
 	if err := f.st.DB().QueryRow(`SELECT COUNT(*) FROM sync_local`).Scan(&live); err != nil || live != 0 {
 		t.Fatalf("restored sync_local not empty: %d %v", live, err)
+	}
+}
+
+func TestRestoreArchiveLimits(t *testing.T) {
+	entry := func(name string, uncompressed, compressed uint64) *zip.File {
+		return &zip.File{FileHeader: zip.FileHeader{
+			Name:               name,
+			UncompressedSize64: uncompressed,
+			CompressedSize64:   compressed,
+		}}
+	}
+	symlink := entry("attachments/link", 4, 4)
+	symlink.SetMode(os.ModeSymlink | 0o777)
+
+	many := make([]*zip.File, maxRestoreEntries+1)
+	for i := range many {
+		many[i] = entry("attachments/f"+strconv.Itoa(i), 1, 1)
+	}
+	overflow := make([]*zip.File, 0, 5)
+	for i := 0; i < 5; i++ {
+		overflow = append(overflow, entry("attachments/chunk"+strconv.Itoa(i), maxRestoreEntryBytes, maxRestoreEntryBytes))
+	}
+
+	cases := []struct {
+		name    string
+		files   []*zip.File
+		wantErr string
+	}{
+		{name: "too many entries", files: many, wantErr: "too many files"},
+		{name: "oversized entry", files: []*zip.File{entry("attachments/huge.bin", maxRestoreEntryBytes+1, maxRestoreEntryBytes+1)}, wantErr: "too large"},
+		{name: "compression ratio", files: []*zip.File{entry("attachments/bomb.bin", restoreRatioThresholdBytes+1, 1024)}, wantErr: "compression ratio"},
+		{name: "total overflow", files: overflow, wantErr: "safe restore size limit"},
+		{name: "symlink", files: []*zip.File{symlink}, wantErr: "symlink"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := validateRestoreZipLimits(tc.files)
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("validateRestoreZipLimits() error = %v, want containing %q", err, tc.wantErr)
+			}
+		})
+	}
+
+	// Small, well-formed entries remain accepted.
+	if err := validateRestoreZipLimits([]*zip.File{
+		entry("manifest.json", 128, 100),
+		entry("attachments/note.txt", 1024, 512),
+	}); err != nil {
+		t.Fatalf("valid archive rejected: %v", err)
+	}
+
+	f := newFixture(t)
+	res, err := f.svc.CreateBackup(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := zipEntries(t, res.Path)
+
+	writeArchive := func(name string, extra func(*zip.Writer)) string {
+		t.Helper()
+		out := filepath.Join(t.TempDir(), name)
+		fw, err := os.Create(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		zw := zip.NewWriter(fw)
+		for k, v := range entries {
+			w, err := zw.Create(k)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.Write(v); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if extra != nil {
+			extra(zw)
+		}
+		if err := zw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if err := fw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+
+	bomb := writeArchive("bomb.zip", func(zw *zip.Writer) {
+		w, err := zw.Create("attachments/bomb.bin")
+		if err != nil {
+			t.Fatal(err)
+		}
+		chunk := make([]byte, 1<<20)
+		for i := 0; i < 9; i++ {
+			if _, err := w.Write(chunk); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+	if _, err := f.svc.ValidateBackup(bomb); err == nil || !strings.Contains(err.Error(), "compression ratio") {
+		t.Fatalf("expected compression ratio error, got %v", err)
+	}
+
+	linked := writeArchive("symlink.zip", func(zw *zip.Writer) {
+		hdr := &zip.FileHeader{Name: "attachments/link"}
+		hdr.SetMode(os.ModeSymlink | 0o777)
+		w, err := zw.CreateHeader(hdr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write([]byte("target")); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if _, err := f.svc.ValidateBackup(linked); err == nil || !strings.Contains(err.Error(), "symlink") {
+		t.Fatalf("expected symlink error, got %v", err)
+	}
+
+	crowded := writeArchive("too-many.zip", func(zw *zip.Writer) {
+		for i := 0; i < maxRestoreEntries; i++ {
+			if _, err := zw.Create("attachments/f" + strconv.Itoa(i)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+	if _, err := f.svc.ValidateBackup(crowded); err == nil || !strings.Contains(err.Error(), "too many files") {
+		t.Fatalf("expected too many files error, got %v", err)
+	}
+
+	// Bounded extraction aborts oversized entries and removes the partial file.
+	small := filepath.Join(t.TempDir(), "extract.zip")
+	fw, err := os.Create(small)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zw := zip.NewWriter(fw)
+	w, err := zw.Create("attachments/large.bin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write(make([]byte, 4096)); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := fw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	zr, err := zip.OpenReader(small)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer zr.Close()
+	dest := filepath.Join(t.TempDir(), "out", "large.bin")
+	if _, err := extractZipToFileLimited(zr.File[0], dest, 1024); err == nil || !strings.Contains(err.Error(), "too large") {
+		t.Fatalf("expected extraction limit error, got %v", err)
+	}
+	if _, err := os.Stat(dest); !os.IsNotExist(err) {
+		t.Fatalf("partial extraction file was not removed: %v", err)
 	}
 }

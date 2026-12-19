@@ -1217,7 +1217,7 @@
                 </a>
               {/if}
               {#if client.website}
-                <a class="flex items-center gap-2 text-ink2 transition hover:text-accent" href={websiteHref(client.website)} target="_blank" rel="noreferrer">
+                <a class="flex items-center gap-2 text-ink2 transition hover:text-accent" href={websiteHref(client.website)} target="_blank" rel="noopener noreferrer">
                   <Globe size={13} class="shrink-0 text-muted" />
                   <span class="truncate">{client.website}</span>
                   <ExternalLink size={11} class="shrink-0" />

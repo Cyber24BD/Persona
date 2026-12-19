@@ -75,7 +75,7 @@ External connections (all user-configured, all optional):
 
 - AI provider API (`/v1/models`, `/v1/chat/completions`) — direct or through KeyRoute at `127.0.0.1:11435/v1`.
 - Outside MCP servers (stdio child process or HTTP URL) — used by Persona's AI chat.
-- Outside MCP clients (Claude, Cursor, OpenCode, custom agents) — connect to Persona's MCP server at `127.0.0.1:11436/mcp`.
+- Outside MCP clients (Claude, Cursor, OpenCode, custom agents) - connect to Persona's desktop MCP server at `127.0.0.1:11436/mcp`.
 - ICS calendar URLs — read-only subscriptions.
 - Backup folder — may be inside a Google Drive / Dropbox synced folder.
 
@@ -380,7 +380,7 @@ User message
 
 ### 8.1 Persona as MCP server
 
-- Hosted by the same local HTTP server (`internal/server`) on `127.0.0.1:11436` (settings key `mcp_port`).
+- Hosted by the same local HTTP server (`internal/server`) on `127.0.0.1:11436` on desktop (settings key `mcp_port`). Android disables the local server through `LocalServerSupported() == false` and reports MCP unavailable.
 - Endpoint: `/mcp` using MCP Streamable HTTP transport (JSON-RPC 2.0 over POST, optional SSE stream for server messages).
 - Auth: `Authorization: Bearer <token>`. Token is 32 random bytes (base64url), stored in OS keychain (`local_tokens`), shown/copied/rotated in Settings → MCP. Missing/wrong token → 401. Requests are rate-limited lightly per token.
 - Server info: name `persona`, version = app version. Capabilities: `tools` (and `resources` later for read-only pages).
@@ -436,6 +436,7 @@ The exact list is finalized per module in M2–M11. Every tool has a one-line de
 ### 9.1 Local HTTP server (`internal/server`)
 
 - Listen: `127.0.0.1:<port>`, default `11436`. Port conflict: show clear error and allow changing port in Settings.
+- Android passes `Options.Disabled` so `Start()` refuses to bind and `/mcp` is not mounted; `ServerStatus.Available` is false and URL/token stay hidden. Desktop behavior is unchanged.
 - Routes v1: `GET /health` (no auth, `{status, version, name}`), `/mcp` (MCP Streamable HTTP, bearer auth), `GET /api/v1/...` REST for the future mobile/headless client (design now, implement later).
 - The desktop UI uses Wails bindings, not HTTP. HTTP is for outside tools and future clients.
 
@@ -522,6 +523,9 @@ type Target interface {
 2. Confirmation modal: "This replaces all current data." Offer a safety backup first (automatic `pre_restore` backup to the same folder).
 3. Stop scheduler jobs, close AI streams, close DB connections.
 4. Extract to a temp folder, replace `persona.db` (+ `-wal`/`-shm` removed) and `attachments/`, restore non-secret settings.
+   Archive validation refuses symlinks/non-regular entries and enforces limits: 10,000 entries,
+   2 GB per entry, 8 GB total, and compression ratio 200 above 8 MB. Extraction is
+   size-bounded and the database checksum is re-checked after extraction.
 5. Re-open DB, run migrations (if backup schema is older), restart modules/jobs.
 6. Emit `persona:changed` for all modules; UI reloads. Errors roll back from the safety backup.
 
@@ -564,14 +568,15 @@ The engine is Wails-free and shared by desktop and Android. See `docs/ANDROID.md
 
 ## 12. Security
 
-- Local server binds `127.0.0.1` only. Never `0.0.0.0`.
+- Local server binds `127.0.0.1` only. Never `0.0.0.0`. On Android it is disabled entirely (no listener, no `/mcp`).
 - AI keys and MCP tokens: OS keychain via `go-keyring` on desktop or Android Keystore-backed encrypted storage on Android through `internal/secrets`; fallback protected local file with a warning in UI.
-- API keys and tokens are never written to logs, backups, exports, or the database (only a `key_ref`).
+- API keys and tokens are never written to logs, backups, exports, or the database (only a `key_ref`). When the local server is unavailable, MCP status hides URL/token.
 - MCP server requires bearer token. Token can be rotated; old token stops working at once.
-- Markdown rendering is sanitized (DOMPurify) before insert.
-- File attachments: stored under `<data dir>/attachments/<module>/<generated-name>`; original name kept in DB. MIME sniffed; size limit setting (default 25 MB per file).
+- Markdown rendering is sanitized (DOMPurify) before insert. Video iframes are sandboxed with a referrer policy, PDF previews use sandboxed `data:` iframes with no referrer, and whiteboard embeds accept only public `https://` URLs without `allow-same-origin`.
+- File attachments: stored under `<data dir>/attachments/<module>/<generated-name>`; original name kept in DB. MIME sniffed; size limit setting (default 25 MB per file). Restore validates archive limits before and during extraction.
 - AI cannot run shell commands or read arbitrary files. MCP stdio servers run as local user processes chosen by the user; this is stated in the UI.
-- Wails assets: same CSP approach as KeyRoute (no remote scripts).
+- Frontend CSP (`frontend/index.html`): self scripts/styles, no remote scripts, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`; only self connections, with images/media restricted to self/data/blob and explicit remote media sources.
+- Android WebView: main-frame navigation is allowlisted to `https://wails.localhost`; external `http`/`https` links open in the validated system browser and other schemes are rejected. The Wails bridge uses an origin-scoped `WebMessageListener` + document-start shim (no `addJavascriptInterface`), with message size limits. Manifest permissions and logging are minimized and sanitized.
 
 ---
 
@@ -667,7 +672,7 @@ Android implies the Go `android` and `linux` build tags; desktop-Linux-only file
 |---|---|
 | Data folder | Windows `%APPDATA%\Persona`; Linux XDG data dir; Android `filesDir/Persona` (override with `PERSONA_DATA_DIR`) |
 | Database | `persona.db`, attachments in `attachments/`, logs in `logs/` |
-| MCP / local server | `127.0.0.1:11436`, path `/mcp` |
+| MCP / local server | Desktop only: `127.0.0.1:11436`, path `/mcp`; disabled on Android |
 | Dev Vite port | `9246` |
 | KeyRoute preset | `http://127.0.0.1:11435/v1`, model `auto` |
 | AI max tool steps | 8 per user message |

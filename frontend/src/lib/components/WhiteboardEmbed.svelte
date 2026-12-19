@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Node } from "../../../bindings/persona/internal/modules/whiteboards/models";
   import { ExternalLink, Globe, ImageOff, Image as ImageIcon, Lock, LockOpen } from "lucide-svelte";
+  import { parsePublicHttpsUrl } from "../safeUrl";
 
   let {
     node,
@@ -13,7 +14,7 @@
   } = $props();
 
   const url = $derived((node.body ?? "").trim());
-  const isHttp = $derived(/^https?:\/\//i.test(url));
+  const safeUrl = $derived(parsePublicHttpsUrl(url)?.href ?? "");
   const isIframe = $derived(node.shape === "iframe");
   let failedUrl = $state("");
   const failed = $derived(failedUrl !== "" && failedUrl === url);
@@ -33,19 +34,19 @@
       {isIframe ? "Paste a website URL in the inspector." : "Paste an image URL in the inspector."}
     </div>
   </div>
-{:else if !isHttp}
+{:else if !safeUrl}
   <div class="flex h-full w-full flex-col items-center justify-center gap-2 bg-[#fef2f2] px-5 text-center text-[#b4291f]">
     <ImageOff size={20} />
     <div class="text-[11.5px] font-semibold">Unsupported URL</div>
-    <div class="text-[10.5px] opacity-80">Use an http:// or https:// address.</div>
+    <div class="text-[10.5px] opacity-80">Use a public https:// address.</div>
   </div>
 {:else if isIframe}
   <div class="relative h-full w-full bg-white">
     <iframe
-      src={url}
+      src={safeUrl}
       title={node.title || "Embedded website"}
       class="h-full w-full border-0 {interactive ? 'pointer-events-auto' : 'pointer-events-none'}"
-      sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-presentation"
+      sandbox="allow-scripts allow-forms allow-popups allow-presentation"
       referrerpolicy="no-referrer"
       loading="lazy"
       allowfullscreen
@@ -77,9 +78,9 @@
         {/if}
         <a
           class="flex h-6 w-6 items-center justify-center rounded-md border border-black/10 bg-white/92 text-[#475569] shadow-sm backdrop-blur transition hover:text-[#1f2937]"
-          href={url}
+          href={safeUrl}
           target="_blank"
-          rel="noreferrer"
+          rel="noopener noreferrer"
           title="Open website in browser"
           aria-label="Open website in browser"
           onpointerdown={(e) => e.stopPropagation()}
@@ -104,9 +105,9 @@
         <div class="max-w-[260px] truncate text-[10.5px] opacity-75">{url}</div>
         <a
           class="mt-1 inline-flex items-center gap-1 rounded-md border border-black/10 bg-white px-2 py-1 text-[10.5px] font-semibold text-[#334155] shadow-sm hover:text-ink"
-          href={url}
+          href={safeUrl}
           target="_blank"
-          rel="noreferrer"
+          rel="noopener noreferrer"
           onpointerdown={(e) => e.stopPropagation()}
           onclick={(e) => e.stopPropagation()}
         >
@@ -115,7 +116,7 @@
       </div>
     {:else}
       <img
-        src={url}
+        src={safeUrl}
         alt={node.title || "Whiteboard image"}
         class="block h-full w-full object-contain"
         draggable="false"

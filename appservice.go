@@ -20,20 +20,21 @@ func NewAppService(rt *app.Runtime) *AppService {
 
 // Status is the Today screen and shell header payload.
 type Status struct {
-	AppName       string            `json:"appName"`
-	Version       string            `json:"version"`
-	Platform      string            `json:"platform"`
-	ServerURL     string            `json:"serverUrl"`
-	MCPServerURL  string            `json:"mcpServerUrl"`
-	Host          string            `json:"host"`
-	Port          int               `json:"port"`
-	ServerRunning bool              `json:"serverRunning"`
-	DataDir       string            `json:"dataDir"`
-	Database      string            `json:"database"`
-	Attachments   string            `json:"attachmentsDir"`
-	SchemaVersion int               `json:"schemaVersion"`
-	Modules       []string          `json:"modules"`
-	Settings      map[string]string `json:"settings"`
+	AppName         string            `json:"appName"`
+	Version         string            `json:"version"`
+	Platform        string            `json:"platform"`
+	ServerURL       string            `json:"serverUrl"`
+	MCPServerURL    string            `json:"mcpServerUrl"`
+	Host            string            `json:"host"`
+	Port            int               `json:"port"`
+	ServerRunning   bool              `json:"serverRunning"`
+	ServerSupported bool              `json:"serverSupported"`
+	DataDir         string            `json:"dataDir"`
+	Database        string            `json:"database"`
+	Attachments     string            `json:"attachmentsDir"`
+	SchemaVersion   int               `json:"schemaVersion"`
+	Modules         []string          `json:"modules"`
+	Settings        map[string]string `json:"settings"`
 }
 
 func (s *AppService) GetStatus() (Status, error) {
@@ -47,21 +48,30 @@ func (s *AppService) GetStatus() (Status, error) {
 	if mods == nil {
 		mods = []string{}
 	}
+	supported := app.LocalServerSupported()
+	serverURL, mcpServerURL := "", ""
+	running := false
+	if supported {
+		serverURL = rt.Server.BaseURL()
+		mcpServerURL = serverURL + "/mcp"
+		running = rt.Server.Running()
+	}
 	return Status{
-		AppName:       "Persona",
-		Version:       app.Version,
-		Platform:      runtime.GOOS,
-		ServerURL:     rt.Server.BaseURL(),
-		MCPServerURL:  rt.Server.BaseURL() + "/mcp",
-		Host:          rt.Server.Host(),
-		Port:          rt.Server.Port(),
-		ServerRunning: rt.Server.Running(),
-		DataDir:       rt.Paths.DataDir,
-		Database:      rt.Paths.Database,
-		Attachments:   rt.Paths.Attachments,
-		SchemaVersion: schema,
-		Modules:       mods,
-		Settings:      settings,
+		AppName:         "Persona",
+		Version:         app.Version,
+		Platform:        runtime.GOOS,
+		ServerURL:       serverURL,
+		MCPServerURL:    mcpServerURL,
+		Host:            rt.Server.Host(),
+		Port:            rt.Server.Port(),
+		ServerRunning:   running,
+		ServerSupported: supported,
+		DataDir:         rt.Paths.DataDir,
+		Database:        rt.Paths.Database,
+		Attachments:     rt.Paths.Attachments,
+		SchemaVersion:   schema,
+		Modules:         mods,
+		Settings:        settings,
 	}, nil
 }
 

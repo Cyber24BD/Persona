@@ -18,6 +18,17 @@ const maxManifestBytes = 1 << 20    // 1 MB
 const maxSettingsBytes = 1 << 20    // 1 MB
 const maxRestoreDBAttempt = 4 << 30 // 4 GB safety cap
 
+// Restore archive limits protect against zip bombs / decompression bombs and
+// runaway attachment counts. These are generous for real personal backups while
+// bounding memory and disk usage during validation/extraction.
+const (
+	maxRestoreEntries          = 10000
+	maxRestoreEntryBytes       = 2 << 30 // 2 GB per entry
+	maxRestoreTotalBytes       = 8 << 30 // 8 GB uncompressed across the archive
+	maxRestoreCompressionRatio = 200
+	restoreRatioThresholdBytes = 8 << 20 // ignore ratio for tiny entries
+)
+
 // ValidateBackup checks the zip structure, manifest, database checksum and
 // schema version. It does not change any data.
 func (s *Service) ValidateBackup(path string) (Manifest, error) {
@@ -35,13 +46,25 @@ func (s *Service) validateBackup(path string) (Manifest, error) {
 	}
 	defer zr.Close()
 
+	if err := validateRestoreZipLimits(zr.File); err != nil {
+		return Manifest{}, err
+	}
+
 	var manifest Manifest
 	foundManifest := false
 	foundDB := false
+	seen := make(map[string]bool, len(zr.File))
 	for _, f := range zr.File {
 		name := normalizeZipName(f.Name)
 		if name == "" || !safeZipPath(name) {
 			return Manifest{}, fmt.Errorf("backup contains an unsafe path: %q", f.Name)
+		}
+		if seen[name] {
+			return Manifest{}, fmt.Errorf("backup contains a duplicate entry: %q", f.Name)
+		}
+		seen[name] = true
+		if f.Mode()&os.ModeSymlink != 0 {
+			return Manifest{}, fmt.Errorf("backup contains an unsupported symlink: %q", f.Name)
 		}
 		switch {
 		case name == "manifest.json":
@@ -201,13 +224,45 @@ func (s *Service) RestoreBackup(ctx context.Context, path string) (RestoreResult
 	return result, nil
 }
 
+// validateRestoreZipLimits rejects archives that would expand beyond safe
+// limits before any entry is read or extracted.
+func validateRestoreZipLimits(files []*zip.File) error {
+	if len(files) > maxRestoreEntries {
+		return fmt.Errorf("backup contains too many files (%d, limit %d)", len(files), maxRestoreEntries)
+	}
+	var total uint64
+	for _, f := range files {
+		if f.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("backup contains an unsupported symlink: %q", f.Name)
+		}
+		uncompressed := f.UncompressedSize64
+		compressed := f.CompressedSize64
+		if uncompressed > maxRestoreEntryBytes {
+			return fmt.Errorf("backup entry %q is too large", f.Name)
+		}
+		if uncompressed > restoreRatioThresholdBytes && compressed > 0 &&
+			uncompressed/compressed > maxRestoreCompressionRatio {
+			return fmt.Errorf("backup entry %q has an unsafe compression ratio", f.Name)
+		}
+		if uncompressed > maxRestoreTotalBytes-total {
+			return errors.New("backup expands beyond the safe restore size limit")
+		}
+		total += uncompressed
+	}
+	return nil
+}
+
 func extractRestoreZip(path, destDB, destAttach string, manifest *Manifest) error {
 	zr, err := zip.OpenReader(path)
 	if err != nil {
 		return err
 	}
 	defer zr.Close()
+	if err := validateRestoreZipLimits(zr.File); err != nil {
+		return err
+	}
 	gotDB := false
+	var total int64
 	for _, f := range zr.File {
 		name := normalizeZipName(f.Name)
 		if !safeZipPath(name) {
@@ -215,6 +270,9 @@ func extractRestoreZip(path, destDB, destAttach string, manifest *Manifest) erro
 		}
 		switch {
 		case name == "persona.db":
+			if gotDB {
+				return errors.New("backup contains duplicate persona.db entries")
+			}
 			rc, err := f.Open()
 			if err != nil {
 				return err
@@ -224,12 +282,23 @@ func extractRestoreZip(path, destDB, destAttach string, manifest *Manifest) erro
 				_ = rc.Close()
 				return err
 			}
+			limit := int64(maxRestoreDBAttempt)
+			if remaining := int64(maxRestoreTotalBytes) - total; remaining < limit {
+				limit = remaining
+			}
 			h := sha256.New()
-			if _, err := io.Copy(io.MultiWriter(out, h), io.LimitReader(rc, maxRestoreDBAttempt)); err != nil {
+			written, err := io.Copy(io.MultiWriter(out, h), io.LimitReader(rc, limit+1))
+			if err != nil {
 				_ = rc.Close()
 				_ = out.Close()
 				return err
 			}
+			if written > limit {
+				_ = rc.Close()
+				_ = out.Close()
+				return errors.New("backup database is too large to restore")
+			}
+			total += written
 			_ = rc.Close()
 			if err := out.Close(); err != nil {
 				return err
@@ -255,9 +324,15 @@ func extractRestoreZip(path, destDB, destAttach string, manifest *Manifest) erro
 			if absDest != absBase && !strings.HasPrefix(absDest, absBase+string(filepath.Separator)) {
 				return fmt.Errorf("unsafe attachment path: %q", f.Name)
 			}
-			if err := extractZipToFile(f, dest); err != nil {
+			remaining := int64(maxRestoreTotalBytes) - total
+			if remaining < 0 {
+				return errors.New("backup expands beyond the safe restore size limit")
+			}
+			written, err := extractZipToFileLimited(f, dest, remaining)
+			if err != nil {
 				return err
 			}
+			total += written
 		}
 	}
 	if !gotDB {
@@ -267,23 +342,44 @@ func extractRestoreZip(path, destDB, destAttach string, manifest *Manifest) erro
 }
 
 func extractZipToFile(f *zip.File, dest string) error {
+	_, err := extractZipToFileLimited(f, dest, int64(maxRestoreEntryBytes))
+	return err
+}
+
+func extractZipToFileLimited(f *zip.File, dest string, limit int64) (int64, error) {
+	if limit < 0 || limit > int64(maxRestoreEntryBytes) {
+		if limit < 0 {
+			limit = 0
+		} else {
+			limit = int64(maxRestoreEntryBytes)
+		}
+	}
 	if err := os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
-		return err
+		return 0, err
 	}
 	rc, err := f.Open()
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer rc.Close()
 	out, err := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	if _, err := io.Copy(out, rc); err != nil {
+	written, err := io.Copy(out, io.LimitReader(rc, limit+1))
+	if err != nil {
 		_ = out.Close()
-		return err
+		return written, err
 	}
-	return out.Close()
+	if written > limit {
+		_ = out.Close()
+		_ = os.Remove(dest)
+		return written, fmt.Errorf("backup entry %q is too large", f.Name)
+	}
+	if err := out.Close(); err != nil {
+		return written, err
+	}
+	return written, nil
 }
 
 func readRestoreSettings(path string, out *map[string]string) error {

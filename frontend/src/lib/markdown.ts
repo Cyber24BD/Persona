@@ -160,7 +160,7 @@ function videoEmbedHtml(rawUrl: string, caption = ""): string {
   if (embed.kind === "video") {
     return `<figure class="media-embed video-embed"><video controls preload="metadata" src="${escapeHtml(embed.src)}"></video>${cap}</figure>`;
   }
-  return `<figure class="media-embed video-embed"><iframe src="${escapeHtml(embed.src)}" title="${escapeHtml(title)}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>${cap}</figure>`;
+  return `<figure class="media-embed video-embed"><iframe src="${escapeHtml(embed.src)}" title="${escapeHtml(title)}" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups" referrerpolicy="strict-origin-when-cross-origin" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>${cap}</figure>`;
 }
 
 const VIDEO_DIRECTIVE_RE = /^@\[(?:video|embed)\]\(\s*(<[^>\n]+>|[^\s)]+)(?:\s+["']([^"'\n]*)["'])?\s*\)\s*$/i;
@@ -251,7 +251,7 @@ export function renderMarkdown(md: string): string {
     FORBID_TAGS: ["style", "script", "object", "embed", "form", "button", "textarea", "select"],
     FORBID_ATTR: ["srcdoc"],
     ADD_TAGS: ["iframe", "video", "source"],
-    ADD_ATTR: ["allowfullscreen", "allow", "controls", "preload", "poster", "playsinline", "loading", "frameborder", "referrerpolicy"],
+    ADD_ATTR: ["sandbox", "allowfullscreen", "allow", "controls", "preload", "poster", "playsinline", "loading", "frameborder", "referrerpolicy"],
     ADD_DATA_URI_TAGS: ["img"],
   });
 }

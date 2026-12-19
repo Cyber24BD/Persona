@@ -19,6 +19,7 @@
   import { errorMessage } from "../format";
   import type { IconComponent } from "../nav";
   import { isMobileViewport } from "../viewport.svelte";
+  import { parsePublicHttpsUrl } from "../safeUrl";
   import { registerBackHandler } from "../back.svelte";
   import {
     branchEdgeColor,
@@ -2955,12 +2956,12 @@
                       </button>
                     {/each}
                   </div>
-                  {#if /^https?:\/\//i.test(n.body.trim())}
+                  {#if parsePublicHttpsUrl(n.body.trim())}
                     <a
                       class="btn-secondary btn-sm mt-2 inline-flex"
-                      href={n.body.trim()}
+                      href={parsePublicHttpsUrl(n.body.trim())?.href}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                     >
                       <ExternalLink size={13} /> Open URL
                     </a>

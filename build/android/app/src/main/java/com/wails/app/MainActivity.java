@@ -2,6 +2,7 @@ package com.wails.app;
 
 import android.annotation.SuppressLint;
 import android.content.BroadcastReceiver;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -15,13 +16,11 @@ import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
-import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.provider.MediaStore;
+import android.os.StatFs;
 import android.provider.OpenableColumns;
-import android.util.Base64;
 import android.util.Log;
 import android.view.View;
 import android.webkit.ConsoleMessage;
@@ -35,37 +34,75 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
-import androidx.core.content.FileProvider;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.webkit.JavaScriptReplyProxy;
+import androidx.webkit.ScriptHandler;
+import androidx.webkit.WebMessageCompat;
 import androidx.webkit.WebViewAssetLoader;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 
 import org.json.JSONObject;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * MainActivity hosts the WebView and manages the Wails application lifecycle.
  * It uses WebViewAssetLoader to serve assets from the Go library without
- * requiring a network server.
+ * requiring a network server. The JS/native bridge is exposed through
+ * WebViewCompat's WebMessageListener (scoped to the app origin) with a
+ * document-start shim, instead of addJavascriptInterface.
  */
 public class MainActivity extends AppCompatActivity {
     private static final String TAG = "WailsActivity";
     private static final boolean DEBUG = BuildConfig.DEBUG;
     private static final String WAILS_SCHEME = "https";
     private static final String WAILS_HOST = "wails.localhost";
+    private static final String WAILS_ORIGIN = "https://wails.localhost";
+    private static final String BRIDGE_OBJECT_NAME = "wailsNative";
     private static final int FILE_PICKER_REQUEST = 7001;
+    private static final int WEBVIEW_FILE_CHOOSER_REQUEST = 7004;
+
+    private static final int BRIDGE_CORE_THREADS = 2;
+    private static final int BRIDGE_MAX_THREADS = 4;
+    private static final int BRIDGE_QUEUE_CAPACITY = 256;
+    private static final int MAX_BRIDGE_ID_CHARS = 128;
+    private static final int MAX_LEGACY_PAYLOAD_CHARS = 1024 * 1024;
+    private static final int MAX_RUNTIME_PAYLOAD_CHARS = 64 * 1024 * 1024;
+    private static final int MAX_BRIDGE_ENVELOPE_CHARS =
+            MAX_RUNTIME_PAYLOAD_CHARS + MAX_LEGACY_PAYLOAD_CHARS;
+
+    private static final int MAX_WEBVIEW_PICK_COUNT = 32;
+    private static final int MAX_PICKER_URIS = 32;
+    private static final long MAX_PICKED_FILE_BYTES = 2L * 1024 * 1024 * 1024;
+    private static final long MIN_FREE_CACHE_BYTES = 16L * 1024 * 1024;
+    private static final long PICKER_CACHE_MAX_AGE_MS = 24L * 60 * 60 * 1000;
+    private static final int MAX_PICKED_FILE_NAME_CHARS = 120;
+
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private WebView webView;
     private WailsBridge bridge;
@@ -74,23 +111,19 @@ public class MainActivity extends AppCompatActivity {
     // network/screen broadcasts don't wake the app.
     private boolean systemReceiversRegistered = false;
     private WebViewAssetLoader assetLoader;
+    private ScriptHandler bridgeScriptHandler;
+    private ThreadPoolExecutor bridgeExecutor;
 
     // The Go-side dialog ID of the in-flight file picker (-1 when idle)
     private int pendingFilePickerCallbackID = -1;
-    private static final int PHOTO_CAPTURE_REQUEST = 7002;
-    private static final int VIDEO_CAPTURE_REQUEST = 7003;
-    private static final int CAMERA_PERMISSION_REQUEST = 7010;
 
     // In-flight callback for an HTML <input type="file"> chooser opened by the
     // WebView's WebChromeClient (null when idle).
-    private static final int WEBVIEW_FILE_CHOOSER_REQUEST = 7004;
     private ValueCallback<Uri[]> webViewFileChooserCallback;
-    private File pendingCaptureFile;
-    private boolean pendingCaptureIsVideo;
 
     // System-event sources (battery/power, screen lock, network). Registered in
-    // onCreate, torn down in onDestroy. Each forwards a "system:*" event to JS
-    // via the bridge.
+    // onStart, torn down in onStop. Each forwards a "system:*" event to JS via
+    // the bridge.
     private BroadcastReceiver batteryReceiver;
     private BroadcastReceiver screenReceiver;
     private BroadcastReceiver powerSaveReceiver;
@@ -120,9 +153,26 @@ public class MainActivity extends AppCompatActivity {
         });
         ViewCompat.requestApplyInsets(root);
 
+        bridgeExecutor = new ThreadPoolExecutor(
+                BRIDGE_CORE_THREADS,
+                BRIDGE_MAX_THREADS,
+                30L,
+                TimeUnit.SECONDS,
+                new ArrayBlockingQueue<>(BRIDGE_QUEUE_CAPACITY),
+                r -> {
+                    Thread t = new Thread(r, "wails-bridge");
+                    t.setDaemon(true);
+                    return t;
+                },
+                new ThreadPoolExecutor.AbortPolicy());
+
         // Initialize the native Go library
         bridge = new WailsBridge(this);
         bridge.initialize();
+
+        // Remove stale picker copies and legacy capture cache from previous runs.
+        cleanupStalePickerCache();
+        deleteRecursively(new File(getCacheDir(), "captures"));
 
         // Set up WebView
         setupWebView();
@@ -167,13 +217,21 @@ public class MainActivity extends AppCompatActivity {
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setDatabaseEnabled(true);
+        settings.setDatabaseEnabled(false);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        settings.setSupportMultipleWindows(false);
+        settings.setGeolocationEnabled(false);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            settings.setSafeBrowsingEnabled(true);
+        }
 
-        // Enable debugging in debug builds
+        // Enable debugging in debug builds only
         if (DEBUG) {
             WebView.setWebContentsDebuggingEnabled(true);
         }
@@ -184,86 +242,96 @@ public class MainActivity extends AppCompatActivity {
                 .addPathHandler("/", new WailsPathHandler(bridge))
                 .build();
 
-        // Set up WebView client to intercept requests
+        // Set up WebView client to intercept requests and constrain navigation
         webView.setWebViewClient(new WebViewClient() {
             @Nullable
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                // Handle wails.localhost requests
-                if (request.getUrl().getHost() != null &&
-                        request.getUrl().getHost().equals(WAILS_HOST)) {
+                if (request == null || request.getUrl() == null) {
+                    return super.shouldInterceptRequest(view, request);
+                }
+                Uri url = request.getUrl();
+                if (!isWailsRequestUri(url)) {
+                    return super.shouldInterceptRequest(view, request);
+                }
+                if (!isSameOriginRequest(request)) {
+                    return forbiddenResponse();
+                }
 
-                    // For wails API calls (runtime, capabilities, etc.) pass the
-                    // full URL including the query string, because
-                    // WebViewAssetLoader.PathHandler strips query params
-                    String path = request.getUrl().getPath();
-                    if (path != null && path.startsWith("/wails/")) {
-                        String fullPath = path;
-                        String query = request.getUrl().getQuery();
-                        if (query != null && !query.isEmpty()) {
-                            fullPath = path + "?" + query;
-                        }
-                        if (DEBUG) Log.d(TAG, "Wails API call: " + fullPath);
+                // For wails API calls (runtime, capabilities, etc.) pass the
+                // full URL including the query string, because
+                // WebViewAssetLoader.PathHandler strips query params.
+                String path = url.getPath();
+                if (path != null && path.startsWith("/wails/")) {
+                    String fullPath = path;
+                    String query = url.getQuery();
+                    if (query != null && !query.isEmpty()) {
+                        fullPath = path + "?" + query;
+                    }
+                    byte[] data = bridge.serveAsset(fullPath, request.getMethod(), "{}");
+                    if (data != null && data.length > 0) {
+                        InputStream inputStream = new ByteArrayInputStream(data);
+                        Map<String, String> headers = new HashMap<>();
+                        headers.put("Cache-Control", "no-store");
+                        headers.put("X-Content-Type-Options", "nosniff");
 
-                        byte[] data = bridge.serveAsset(fullPath, request.getMethod(), "{}");
-                        if (data != null && data.length > 0) {
-                            java.io.InputStream inputStream = new java.io.ByteArrayInputStream(data);
-                            java.util.Map<String, String> headers = new java.util.HashMap<>();
-                            headers.put("Access-Control-Allow-Origin", "*");
-                            headers.put("Cache-Control", "no-cache");
-                            headers.put("Content-Type", "application/json");
-
-                            // Detect error envelopes: if the body starts with
-                            // {"ok":false, return HTTP 500 so the fallback
-                            // transport's fetch() rejects the promise.
-                            int status = 200;
-                            String reason = "OK";
-                            if (data.length > 12) {
-                                String prefix = new String(data, 0, Math.min(data.length, 20),
-                                        java.nio.charset.StandardCharsets.UTF_8);
-                                if (prefix.contains("\"ok\":false")) {
-                                    status = 500;
-                                    reason = "Internal Error";
-                                }
+                        int status = 200;
+                        String reason = "OK";
+                        if (data.length > 12) {
+                            String prefix = new String(data, 0, Math.min(data.length, 32),
+                                    StandardCharsets.UTF_8);
+                            if (prefix.contains("\"ok\":false")) {
+                                status = 500;
+                                reason = "Internal Error";
                             }
-
-                            return new WebResourceResponse(
+                        }
+                        return new WebResourceResponse(
                                 "application/json",
                                 "UTF-8",
                                 status,
                                 reason,
                                 headers,
                                 inputStream
-                            );
-                        }
-                        // Return error response if data is null
-                        return new WebResourceResponse(
+                        );
+                    }
+                    return new WebResourceResponse(
                             "application/json",
                             "UTF-8",
                             500,
                             "Internal Error",
-                            new java.util.HashMap<>(),
-                            new java.io.ByteArrayInputStream("{}".getBytes())
-                        );
-                    }
-
-                    // Stream captured photos/videos from the cache with HTTP Range
-                    // support so <video> can seek/stream a clip of any length.
-                    if (path != null && path.startsWith("/__capture__/")) {
-                        return serveCaptureFile(path.substring("/__capture__/".length()), request);
-                    }
-
-                    // For regular assets, use the asset loader
-                    return assetLoader.shouldInterceptRequest(request.getUrl());
+                            noStoreHeaders(),
+                            new ByteArrayInputStream("{}".getBytes(StandardCharsets.UTF_8))
+                    );
                 }
 
-                return super.shouldInterceptRequest(view, request);
+                // For regular assets, use the asset loader
+                return assetLoader.shouldInterceptRequest(url);
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (request == null || request.getUrl() == null) {
+                    return true;
+                }
+                return handleNavigation(request.getUrl(), request.isForMainFrame());
+            }
+
+            @SuppressWarnings("deprecation")
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                if (url == null) {
+                    return true;
+                }
+                return handleNavigation(Uri.parse(url), true);
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                if (DEBUG) Log.d(TAG, "Page loaded: " + url);
+                if (url == null || !isWailsAppPageUri(Uri.parse(url))) {
+                    return;
+                }
+                if (DEBUG) Log.d(TAG, "Page loaded");
                 bridge.onPageFinished(url);
                 // Now that JS listeners are mounted, push a snapshot of the
                 // current battery / network / theme so the UI starts populated.
@@ -271,21 +339,15 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        // Add JavaScript interface for Go communication
-        webView.addJavascriptInterface(new WailsJSBridge(bridge, webView), "wails");
-
         // A WebChromeClient is required for HTML <input type="file"> elements to
         // work; without onShowFileChooser the WebView silently ignores clicks on
-        // file inputs. It also forwards JS console messages to logcat for
-        // debugging. Note: in-page permission prompts (geolocation, getUserMedia)
-        // require an onPermissionRequest override which is not provided here;
-        // those requests will be denied by the default implementation until a
-        // scoped permissions handler is added.
+        // file inputs.
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onConsoleMessage(ConsoleMessage msg) {
                 if (DEBUG) {
-                    Log.d(TAG, "[WebView] " + msg.messageLevel() + ": " + msg.message()
+                    // Never log message content: it may include user data or tokens.
+                    Log.d(TAG, "[WebView] " + msg.messageLevel()
                             + " (" + msg.sourceId() + ":" + msg.lineNumber() + ")");
                 }
                 return true;
@@ -301,10 +363,15 @@ public class MainActivity extends AppCompatActivity {
                 }
                 webViewFileChooserCallback = filePathCallback;
 
+                if (fileChooserParams == null) {
+                    webViewFileChooserCallback = null;
+                    filePathCallback.onReceiveValue(null);
+                    return false;
+                }
                 Intent intent = fileChooserParams.createIntent();
                 try {
                     startActivityForResult(intent, WEBVIEW_FILE_CHOOSER_REQUEST);
-                } catch (android.content.ActivityNotFoundException e) {
+                } catch (Exception e) {
                     webViewFileChooserCallback = null;
                     filePathCallback.onReceiveValue(null);
                     return false;
@@ -312,223 +379,408 @@ public class MainActivity extends AppCompatActivity {
                 return true;
             }
         });
+
+        installSecureBridge();
+    }
+
+    /**
+     * Install the JS bridge transit only when the WebView supports both
+     * WebMessageListener and document-start scripts. If either is unsupported
+     * the bridge stays unavailable; there is deliberately no addJavascriptInterface
+     * fallback.
+     */
+    private void installSecureBridge() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
+                || !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            Log.e(TAG, "Secure WebView bridge unsupported by this WebView; native bridge disabled");
+            return;
+        }
+        final Set<String> allowedOrigins = Collections.singleton(WAILS_ORIGIN);
+        try {
+            bridgeScriptHandler = WebViewCompat.addDocumentStartJavaScript(
+                    webView, buildBridgeShimScript(), allowedOrigins);
+            WebViewCompat.addWebMessageListener(
+                    webView,
+                    BRIDGE_OBJECT_NAME,
+                    allowedOrigins,
+                    new WebViewCompat.WebMessageListener() {
+                        @Override
+                        public void onPostMessage(WebView view,
+                                                  WebMessageCompat message,
+                                                  Uri sourceOrigin,
+                                                  boolean isMainFrame,
+                                                  JavaScriptReplyProxy replyProxy) {
+                            handleBridgeMessage(view, message, sourceOrigin, isMainFrame, replyProxy);
+                        }
+                    });
+        } catch (Exception e) {
+            bridgeScriptHandler = null;
+            Log.e(TAG, "Failed to install secure WebView bridge: " + e.getClass().getSimpleName());
+        }
+    }
+
+    private void handleBridgeMessage(WebView view,
+                                     WebMessageCompat message,
+                                     Uri sourceOrigin,
+                                     boolean isMainFrame,
+                                     JavaScriptReplyProxy replyProxy) {
+        if (view != webView || !isMainFrame || !isWailsOriginUri(sourceOrigin)) {
+            return;
+        }
+        if (message == null || message.getType() != WebMessageCompat.TYPE_STRING) {
+            return;
+        }
+        final String raw = message.getData();
+        if (raw == null || raw.isEmpty() || raw.length() > MAX_BRIDGE_ENVELOPE_CHARS) {
+            return;
+        }
+
+        String parsedType;
+        String parsedId = "";
+        String parsedPayload;
+        try {
+            JSONObject envelope = new JSONObject(raw);
+            parsedType = envelope.optString("type", "");
+            if ("runtime".equals(parsedType)) {
+                parsedId = envelope.optString("id", "");
+                parsedPayload = envelope.optString("payload", "");
+                if (parsedId.isEmpty() || parsedId.length() > MAX_BRIDGE_ID_CHARS) {
+                    return;
+                }
+                if (parsedPayload.length() > MAX_RUNTIME_PAYLOAD_CHARS) {
+                    postReply(replyProxy, parsedId, null, "request too large");
+                    return;
+                }
+            } else if ("message".equals(parsedType)) {
+                parsedPayload = envelope.optString("payload", "");
+                if (parsedPayload.isEmpty() || parsedPayload.length() > MAX_LEGACY_PAYLOAD_CHARS) {
+                    return;
+                }
+            } else {
+                return;
+            }
+        } catch (Exception e) {
+            if (DEBUG) Log.w(TAG, "Rejected malformed bridge message");
+            return;
+        }
+
+        final String type = parsedType;
+        final String id = parsedId;
+        final String payload = parsedPayload;
+        final JavaScriptReplyProxy reply = replyProxy;
+        if (bridgeExecutor == null || bridgeExecutor.isShutdown()) {
+            if ("runtime".equals(type)) {
+                postReply(reply, id, null, "native bridge unavailable");
+            }
+            return;
+        }
+        try {
+            bridgeExecutor.execute(() -> {
+                if ("runtime".equals(type)) {
+                    try {
+                        String response = bridge.handleRuntimeCall(payload);
+                        postReply(reply, id, response, null);
+                    } catch (Exception e) {
+                        postReply(reply, id, null, "native error");
+                    }
+                } else {
+                    try {
+                        bridge.handleMessage(payload);
+                    } catch (Exception ignored) {
+                    }
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            if ("runtime".equals(type)) {
+                postReply(reply, id, null, "native bridge busy");
+            }
+        }
+    }
+
+    private void postReply(@Nullable JavaScriptReplyProxy reply,
+                           @NonNull String id,
+                           @Nullable String response,
+                           @Nullable String error) {
+        if (reply == null) {
+            return;
+        }
+        try {
+            JSONObject msg = new JSONObject();
+            msg.put("type", "callback");
+            msg.put("id", id);
+            if (error != null) {
+                msg.put("response", JSONObject.NULL);
+                msg.put("error", error);
+            } else {
+                msg.put("response", response != null ? response : "{}");
+                msg.put("error", JSONObject.NULL);
+            }
+            final String serialized = msg.toString();
+            mainHandler.post(() -> {
+                try {
+                    reply.postMessage(serialized);
+                } catch (Exception ignored) {
+                }
+            });
+        } catch (Exception ignored) {
+        }
+    }
+
+    /**
+     * Document-start shim defining window.wails before application scripts run.
+     * It forwards messages through the origin-scoped window.wailsNative object
+     * injected by WebViewCompat.addWebMessageListener.
+     */
+    private static String buildBridgeShimScript() {
+        final String debug = BuildConfig.DEBUG ? "true" : "false";
+        return String.join("\n",
+                "(function () {",
+                "  'use strict';",
+                "  if (window.__personaWailsShimInstalled) { return; }",
+                "  window.__personaWailsShimInstalled = true;",
+                "  var DEBUG = " + debug + ";",
+                "  var attachedTo = null;",
+                "  var queued = [];",
+                "  function attachListener() {",
+                "    var nativeObj = window.wailsNative;",
+                "    if (!nativeObj) { return null; }",
+                "    if (attachedTo !== nativeObj) {",
+                "      try {",
+                "        nativeObj.onmessage = function (event) {",
+                "          var data = event && event.data;",
+                "          var msg;",
+                "          try { msg = typeof data === 'string' ? JSON.parse(data) : data; } catch (e) { return; }",
+                "          if (!msg || typeof msg !== 'object' || msg.type !== 'callback') { return; }",
+                "          var cb = window._wailsAndroidCallback;",
+                "          if (typeof cb !== 'function') { return; }",
+                "          var id = typeof msg.id === 'string' ? msg.id : '';",
+                "          var response = typeof msg.response === 'string' ? msg.response : null;",
+                "          var error = typeof msg.error === 'string' ? msg.error : null;",
+                "          try { cb(id, response, error); } catch (e) { if (DEBUG) { console.error('wails callback failed'); } }",
+                "        };",
+                "        attachedTo = nativeObj;",
+                "      } catch (e) { return null; }",
+                "    }",
+                "    if (queued.length > 0) {",
+                "      var pending = queued;",
+                "      queued = [];",
+                "      for (var i = 0; i < pending.length; i++) {",
+                "        try { nativeObj.postMessage(pending[i]); } catch (e) { }",
+                "      }",
+                "    }",
+                "    return nativeObj;",
+                "  }",
+                "  attachListener();",
+                "  if (document.readyState === 'loading') {",
+                "    document.addEventListener('DOMContentLoaded', attachListener, { once: true });",
+                "  }",
+                "  window.addEventListener('load', attachListener, { once: true });",
+                "  function post(payload) {",
+                "    var nativeObj = attachListener() || window.wailsNative;",
+                "    var text;",
+                "    try { text = JSON.stringify(payload); } catch (e) { return false; }",
+                "    if (!nativeObj || typeof nativeObj.postMessage !== 'function') {",
+                "      if (queued.length < 256) { queued.push(text); return true; }",
+                "      return false;",
+                "    }",
+                "    try { nativeObj.postMessage(text); return true; } catch (e) { return false; }",
+                "  }",
+                "  window.wails = {",
+                "    invoke: function (message) {",
+                "      var text = typeof message === 'string' ? message : JSON.stringify(message);",
+                "      post({ type: 'message', payload: String(text) });",
+                "      return '{}';",
+                "    },",
+                "    invokeAsync: function (callbackId, payload) {",
+                "      var id = String(callbackId);",
+                "      var text = typeof payload === 'string' ? payload : JSON.stringify(payload);",
+                "      var sent = post({ type: 'runtime', id: id, payload: String(text) });",
+                "      if (!sent) {",
+                "        setTimeout(function () {",
+                "          if (typeof window._wailsAndroidCallback === 'function') {",
+                "            window._wailsAndroidCallback(id, null, 'native bridge unavailable');",
+                "          }",
+                "        }, 0);",
+                "      }",
+                "    },",
+                "    log: function (level, message) {",
+                "      if (DEBUG && window.console && typeof window.console.log === 'function') {",
+                "        window.console.log('[wails]', message);",
+                "      }",
+                "    },",
+                "    platform: function () { return 'android'; },",
+                "    isDebug: function () { return DEBUG; }",
+                "  };",
+                "})();");
     }
 
     private void loadApplication() {
         String url = WAILS_SCHEME + "://" + WAILS_HOST + "/";
-        if (DEBUG) Log.d(TAG, "Loading URL: " + url);
+        if (DEBUG) Log.d(TAG, "Loading application");
         webView.loadUrl(url);
     }
 
+    private void handleExternalUrl(String rawUrl) {
+        if (!ExternalLinks.openHttpUrl(this, rawUrl)) {
+            if (DEBUG) Log.w(TAG, "Blocked or unopenable external URL");
+        }
+    }
+
     /**
-     * Launch the system camera to capture a photo (video=false) or a video
-     * (video=true). The capture is written to a FileProvider URI in the cache and
-     * the result is delivered to JS as a "common:capture" event.
+     * Main-frame navigations stay in the WebView only for the bundled app; other
+     * http(s) URLs are handed to the system browser and all other schemes are
+     * blocked. Subframes may load https embeds, sandboxed PDF data URLs, and
+     * about:blank; everything else is rejected.
      */
-    public void launchCameraCapture(boolean video) {
-        if (checkSelfPermission("android.permission.CAMERA") != PackageManager.PERMISSION_GRANTED) {
-            pendingCaptureIsVideo = video;
-            requestPermissions(new String[]{"android.permission.CAMERA"}, CAMERA_PERMISSION_REQUEST);
-            return;
+    private boolean handleNavigation(@Nullable Uri uri, boolean isMainFrame) {
+        if (uri == null) {
+            return true;
         }
-        try {
-            File dir = new File(getCacheDir(), "captures");
-            if (!dir.exists()) dir.mkdirs();
-            pendingCaptureFile = new File(dir, "capture_" + System.currentTimeMillis() + (video ? ".mp4" : ".jpg"));
-            pendingCaptureIsVideo = video;
-            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", pendingCaptureFile);
-            Intent intent = new Intent(video ? MediaStore.ACTION_VIDEO_CAPTURE : MediaStore.ACTION_IMAGE_CAPTURE);
-            intent.putExtra(MediaStore.EXTRA_OUTPUT, uri);
-            intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-            // Don't pre-check with resolveActivity(): Android 11+ package visibility
-            // hides other apps' intents unless declared in <queries>, so it can
-            // return null even when a camera app exists. Just launch and handle a miss.
-            startActivityForResult(intent, video ? VIDEO_CAPTURE_REQUEST : PHOTO_CAPTURE_REQUEST);
-        } catch (android.content.ActivityNotFoundException e) {
-            bridge.emitEvent("common:capture", "{\"error\":\"no camera app available\"}");
-        } catch (Exception e) {
-            Log.e(TAG, "launchCameraCapture failed", e);
-            bridge.emitEvent("common:capture", "{\"error\":\"capture failed\"}");
-        }
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == CAMERA_PERMISSION_REQUEST) {
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                launchCameraCapture(pendingCaptureIsVideo);
-            } else {
-                bridge.emitEvent("common:capture", "{\"error\":\"camera permission denied\"}");
-            }
-            return;
-        }
-        if (bridge != null) {
-            bridge.onRequestPermissionsResult(requestCode, grantResults);
-        }
-    }
-
-    private void handleCaptureResult(int resultCode, @Nullable Intent data) {
-        File file = pendingCaptureFile;
-        final boolean video = pendingCaptureIsVideo;
-        pendingCaptureFile = null;
-        if (resultCode != RESULT_OK) {
-            bridge.emitEvent("common:capture", "{\"cancelled\":true}");
-            return;
-        }
-        // Some camera apps (commonly for video) ignore EXTRA_OUTPUT and instead
-        // return a content URI in the result data; copy that into our cache.
-        if ((file == null || !file.exists() || file.length() == 0)
-                && data != null && data.getData() != null) {
-            String copied = copyUriToCache(data.getData());
-            if (copied != null) file = new File(copied);
-        }
-        final File f = file;
-        if (f == null || !f.exists() || f.length() == 0) {
-            bridge.emitEvent("common:capture", "{\"cancelled\":true}");
-            return;
-        }
-        new Thread(() -> {
-            try {
-                JSONObject o = new JSONObject();
-                o.put("type", video ? "video" : "photo");
-                o.put("path", f.getAbsolutePath());
-                o.put("size", f.length());
-                if (!video) {
-                    String thumb = makePhotoThumbnail(f);
-                    if (thumb != null) o.put("thumb", thumb);
+        String scheme = uri.getScheme();
+        scheme = scheme == null ? "" : scheme.toLowerCase(Locale.ROOT);
+        if (!isMainFrame) {
+            if ("https".equals(scheme)) {
+                String host = uri.getHost();
+                if (host == null || host.isEmpty()) {
+                    return true;
                 }
-                // Stream URL works for both: <video>/<img> load it from the cache
-                // via shouldInterceptRequest (Range-enabled), no size limit.
-                o.put("streamUrl", captureStreamUrl(f));
-                bridge.emitEvent("common:capture", o.toString());
-            } catch (Exception e) {
-                Log.e(TAG, "handleCaptureResult failed", e);
-                bridge.emitEvent("common:capture", "{\"error\":\"result processing failed\"}");
+                return WAILS_HOST.equalsIgnoreCase(host);
             }
-        }).start();
+            if ("about".equals(scheme)) {
+                return !"blank".equalsIgnoreCase(uri.getSchemeSpecificPart());
+            }
+            if ("data".equals(scheme)) {
+                String lower = uri.toString().toLowerCase(Locale.ROOT);
+                return !lower.startsWith("data:application/pdf");
+            }
+            return true;
+        }
+
+        if (isWailsAppPageUri(uri)) {
+            return false;
+        }
+        if (isWailsRequestUri(uri)) {
+            return true;
+        }
+        if ("http".equals(scheme) || "https".equals(scheme)) {
+            handleExternalUrl(uri.toString());
+            return true;
+        }
+        return true;
     }
 
-    /** Downscale a captured photo into a base64 JPEG data URL for display in the webview. */
+    private static boolean isWailsOriginUri(@Nullable Uri uri) {
+        if (uri == null) {
+            return false;
+        }
+        String scheme = uri.getScheme();
+        if (scheme == null || !WAILS_SCHEME.equalsIgnoreCase(scheme)) {
+            return false;
+        }
+        String host = uri.getHost();
+        if (host == null || !WAILS_HOST.equalsIgnoreCase(host)) {
+            return false;
+        }
+        int port = uri.getPort();
+        if (port != -1 && port != 443) {
+            return false;
+        }
+        if (uri.getUserInfo() != null) {
+            return false;
+        }
+        String path = uri.getPath();
+        return path == null || path.isEmpty() || "/".equals(path);
+    }
+
+    private static boolean isWailsRequestUri(@Nullable Uri uri) {
+        if (uri == null) {
+            return false;
+        }
+        String scheme = uri.getScheme();
+        if (scheme == null || !WAILS_SCHEME.equalsIgnoreCase(scheme)) {
+            return false;
+        }
+        String host = uri.getHost();
+        if (host == null || !WAILS_HOST.equalsIgnoreCase(host)) {
+            return false;
+        }
+        int port = uri.getPort();
+        if (port != -1 && port != 443) {
+            return false;
+        }
+        return uri.getUserInfo() == null;
+    }
+
+    private static boolean isWailsAppPageUri(@Nullable Uri uri) {
+        if (!isWailsRequestUri(uri)) {
+            return false;
+        }
+        String path = uri.getPath();
+        return path == null || path.isEmpty() || "/".equals(path) || "/index.html".equals(path);
+    }
+
+    private static boolean isWailsReferer(String referer) {
+        try {
+            Uri uri = Uri.parse(referer);
+            return isWailsRequestUri(uri);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static boolean isSameOriginRequest(WebResourceRequest request) {
+        if (!isWailsRequestUri(request.getUrl())) {
+            return false;
+        }
+        Map<String, String> headers = request.getRequestHeaders();
+        if (headers == null) {
+            return true;
+        }
+        String origin = headerIgnoreCase(headers, "Origin");
+        if (origin != null && !origin.isEmpty()) {
+            if (!isWailsOriginUri(Uri.parse(origin))) {
+                return false;
+            }
+        }
+        String site = headerIgnoreCase(headers, "Sec-Fetch-Site");
+        if (site != null && !site.isEmpty()) {
+            String s = site.toLowerCase(Locale.ROOT);
+            if (!"same-origin".equals(s) && !"none".equals(s)) {
+                return false;
+            }
+        }
+        String referer = headerIgnoreCase(headers, "Referer");
+        if (referer != null && !referer.isEmpty() && !isWailsReferer(referer)) {
+            return false;
+        }
+        return true;
+    }
+
     @Nullable
-    private String makePhotoThumbnail(File file) {
-        try {
-            BitmapFactory.Options bounds = new BitmapFactory.Options();
-            bounds.inJustDecodeBounds = true;
-            BitmapFactory.decodeFile(file.getAbsolutePath(), bounds);
-            int sample = 1;
-            while (Math.max(bounds.outWidth, bounds.outHeight) / sample > 640) sample *= 2;
-            BitmapFactory.Options opts = new BitmapFactory.Options();
-            opts.inSampleSize = sample;
-            Bitmap bmp = BitmapFactory.decodeFile(file.getAbsolutePath(), opts);
-            if (bmp == null) return null;
-            ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            bmp.compress(Bitmap.CompressFormat.JPEG, 70, baos);
-            bmp.recycle();
-            return "data:image/jpeg;base64," + Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    /**
-     * Build a same-origin URL the webview can stream a capture from. Served by
-     * serveCaptureFile (via shouldInterceptRequest); the path is relative to the
-     * cache dir so both camera files (captures/) and copied content URIs
-     * (wails-picker/) resolve.
-     */
-    private String captureStreamUrl(File file) {
-        String base = getCacheDir().getAbsolutePath() + File.separator;
-        String abs = file.getAbsolutePath();
-        String rel = abs.startsWith(base) ? abs.substring(base.length()) : file.getName();
-        return "/__capture__/" + Uri.encode(rel, "/");
-    }
-
-    /**
-     * Serve a captured file (under the app cache) to the webview with HTTP Range
-     * support, so &lt;video&gt; can stream and seek a clip of any length without
-     * inlining it as a data URL.
-     */
-    private WebResourceResponse serveCaptureFile(String relPath, WebResourceRequest request) {
-        try {
-            File cache = getCacheDir();
-            File file = new File(cache, Uri.decode(relPath));
-            // Path-traversal guard: only ever serve files under the cache dir.
-            if (!file.getCanonicalPath().startsWith(cache.getCanonicalPath() + File.separator)
-                    || !file.exists() || !file.isFile()) {
-                return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
-                        new java.util.HashMap<>(), new java.io.ByteArrayInputStream(new byte[0]));
+    private static String headerIgnoreCase(Map<String, String> headers, String name) {
+        for (Map.Entry<String, String> entry : headers.entrySet()) {
+            if (entry.getKey() != null && entry.getKey().equalsIgnoreCase(name)) {
+                return entry.getValue();
             }
-            String name = file.getName().toLowerCase();
-            String mime = name.endsWith(".mp4") ? "video/mp4"
-                    : name.endsWith(".mov") ? "video/quicktime"
-                    : name.endsWith(".jpg") || name.endsWith(".jpeg") ? "image/jpeg"
-                    : name.endsWith(".png") ? "image/png" : "application/octet-stream";
-            long length = file.length();
-            java.util.Map<String, String> reqHeaders = request.getRequestHeaders();
-            String range = reqHeaders != null ? reqHeaders.get("Range") : null;
-            if (range == null && reqHeaders != null) range = reqHeaders.get("range");
-
-            java.util.Map<String, String> headers = new java.util.HashMap<>();
-            headers.put("Accept-Ranges", "bytes");
-            headers.put("Cache-Control", "no-store");
-
-            if (range != null && range.startsWith("bytes=")) {
-                long start = 0, end = length - 1;
-                String spec = range.substring(6).trim();
-                int dash = spec.indexOf('-');
-                if (dash >= 0) {
-                    try {
-                        if (dash > 0) start = Long.parseLong(spec.substring(0, dash).trim());
-                        String e = spec.substring(dash + 1).trim();
-                        if (!e.isEmpty()) end = Long.parseLong(e);
-                    } catch (NumberFormatException ignored) { }
-                }
-                if (start < 0) start = 0;
-                if (end >= length) end = length - 1;
-                if (start > end) { start = 0; end = length - 1; }
-                long count = end - start + 1;
-                java.io.InputStream in = new java.io.FileInputStream(file);
-                long toSkip = start;
-                while (toSkip > 0) {
-                    long s = in.skip(toSkip);
-                    if (s <= 0) break;
-                    toSkip -= s;
-                }
-                headers.put("Content-Range", "bytes " + start + "-" + end + "/" + length);
-                headers.put("Content-Length", String.valueOf(count));
-                return new WebResourceResponse(mime, null, 206, "Partial Content",
-                        headers, new LimitedInputStream(in, count));
-            }
-            headers.put("Content-Length", String.valueOf(length));
-            return new WebResourceResponse(mime, null, 200, "OK", headers,
-                    new java.io.FileInputStream(file));
-        } catch (Exception e) {
-            Log.e(TAG, "serveCaptureFile failed", e);
-            return new WebResourceResponse("text/plain", "UTF-8", 500, "Error",
-                    new java.util.HashMap<>(), new java.io.ByteArrayInputStream(new byte[0]));
         }
+        return null;
     }
 
-    /** Wraps a stream to yield at most a fixed number of bytes (for Range responses). */
-    private static final class LimitedInputStream extends java.io.FilterInputStream {
-        private long remaining;
-        LimitedInputStream(java.io.InputStream in, long limit) {
-            super(in);
-            this.remaining = limit;
-        }
-        @Override public int read() throws java.io.IOException {
-            if (remaining <= 0) return -1;
-            int b = super.read();
-            if (b >= 0) remaining--;
-            return b;
-        }
-        @Override public int read(byte[] b, int off, int len) throws java.io.IOException {
-            if (remaining <= 0) return -1;
-            int n = super.read(b, off, (int) Math.min(len, remaining));
-            if (n > 0) remaining -= n;
-            return n;
-        }
+    private static Map<String, String> noStoreHeaders() {
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Cache-Control", "no-store");
+        headers.put("X-Content-Type-Options", "nosniff");
+        return headers;
+    }
+
+    private static WebResourceResponse forbiddenResponse() {
+        return new WebResourceResponse(
+                "text/plain",
+                "UTF-8",
+                403,
+                "Forbidden",
+                noStoreHeaders(),
+                new ByteArrayInputStream(new byte[0]));
     }
 
     /**
@@ -553,7 +805,6 @@ public class MainActivity extends AppCompatActivity {
         try {
             startActivityForResult(intent, FILE_PICKER_REQUEST);
         } catch (Exception e) {
-            Log.e(TAG, "Failed to launch file picker", e);
             pendingFilePickerCallbackID = -1;
             bridge.filePickerDone(callbackID);
         }
@@ -562,40 +813,31 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == PHOTO_CAPTURE_REQUEST || requestCode == VIDEO_CAPTURE_REQUEST) {
-            handleCaptureResult(resultCode, data);
-            return;
-        }
         if (requestCode == WEBVIEW_FILE_CHOOSER_REQUEST) {
             if (webViewFileChooserCallback == null) {
                 return;
             }
             Uri[] results = null;
             if (resultCode == RESULT_OK && data != null) {
-                if (data.getClipData() != null) {
-                    // Multiple selection (<input type="file" multiple>) is
-                    // returned as ClipData. FileChooserParams.parseResult only
-                    // reads getData(), so it would drop all but one (and return
-                    // null when getData() is empty) — read every item explicitly.
-                    int count = data.getClipData().getItemCount();
-                    java.util.List<Uri> validated = new java.util.ArrayList<>(count);
+                List<Uri> validated = new ArrayList<>();
+                ClipData clip = data.getClipData();
+                if (clip != null) {
+                    int count = Math.min(clip.getItemCount(), MAX_WEBVIEW_PICK_COUNT);
                     for (int i = 0; i < count; i++) {
-                        Uri uri = data.getClipData().getItemAt(i).getUri();
-                        if (isFileChooserUriSafe(uri)) validated.add(uri);
-                    }
-                    if (!validated.isEmpty()) {
-                        results = validated.toArray(new Uri[0]);
+                        Uri uri = clip.getItemAt(i).getUri();
+                        if (isFileChooserUriSafe(uri)) {
+                            validated.add(uri);
+                        }
                     }
                 } else if (data.getData() != null) {
                     Uri uri = data.getData();
                     if (isFileChooserUriSafe(uri)) {
-                        results = new Uri[]{ uri };
+                        validated.add(uri);
                     }
                 }
-            }
-            if (results == null) {
-                // Fallback for pickers that report the result differently.
-                results = FileChooserParams.parseResult(resultCode, data);
+                if (!validated.isEmpty()) {
+                    results = validated.toArray(new Uri[0]);
+                }
             }
             webViewFileChooserCallback.onReceiveValue(results);
             webViewFileChooserCallback = null;
@@ -612,93 +854,201 @@ public class MainActivity extends AppCompatActivity {
 
         final List<Uri> uris = new ArrayList<>();
         if (resultCode == RESULT_OK && data != null) {
-            if (data.getClipData() != null) {
-                for (int i = 0; i < data.getClipData().getItemCount(); i++) {
-                    uris.add(data.getClipData().getItemAt(i).getUri());
+            ClipData clip = data.getClipData();
+            if (clip != null) {
+                int count = Math.min(clip.getItemCount(), MAX_PICKER_URIS);
+                for (int i = 0; i < count; i++) {
+                    Uri uri = clip.getItemAt(i).getUri();
+                    if (isFileChooserUriSafe(uri)) {
+                        uris.add(uri);
+                    }
                 }
             } else if (data.getData() != null) {
-                uris.add(data.getData());
+                Uri uri = data.getData();
+                if (isFileChooserUriSafe(uri)) {
+                    uris.add(uri);
+                }
             }
         }
 
         // Copy the documents off the main thread, then notify Go
         new Thread(() -> {
-            for (Uri uri : uris) {
-                String path = copyUriToCache(uri);
-                if (path != null) {
-                    bridge.filePickerResult(callbackID, path);
+            try {
+                for (Uri uri : uris) {
+                    String path = copyUriToCache(uri);
+                    if (path != null) {
+                        bridge.filePickerResult(callbackID, path);
+                    }
                 }
+            } finally {
+                bridge.filePickerDone(callbackID);
             }
-            bridge.filePickerDone(callbackID);
-        }).start();
+        }, "wails-picker").start();
     }
 
     /**
-     * Validate that a file-chooser URI is safe to pass to the WebView.
-     * Rejects file:// URIs pointing at the app's own private data (a malicious
-     * third-party picker could return such URIs to exfiltrate sensitive files).
-     * Only content:// URIs (the standard document-picker output) are accepted.
+     * Validate that a file-chooser URI is safe to pass to the WebView or copy.
+     * Only content:// URIs are accepted; file:// and other schemes can point at
+     * app-private data and are rejected.
      */
-    private boolean isFileChooserUriSafe(Uri uri) {
-        if (uri == null) return false;
+    private boolean isFileChooserUriSafe(@Nullable Uri uri) {
+        if (uri == null) {
+            return false;
+        }
         String scheme = uri.getScheme();
-        // content:// URIs are the standard, safe output of document pickers.
-        if ("content".equals(scheme)) return true;
-        // Reject file:// URIs — they can point at app-private data.
-        // Also reject anything else (null scheme, unknown schemes).
-        if (DEBUG) Log.w(TAG, "Rejected unsafe file-chooser URI: " + uri);
+        if ("content".equals(scheme)) {
+            return uri.getAuthority() != null && !uri.getAuthority().isEmpty();
+        }
+        if (DEBUG) Log.w(TAG, "Rejected unsafe file-chooser URI scheme");
         return false;
     }
 
     /**
      * Copy a content URI into the app cache and return its filesystem path.
+     * Filenames are sanitized, copies are size-bounded and stale picker cache
+     * entries are pruned.
      */
     @Nullable
     private String copyUriToCache(Uri uri) {
+        if (!isFileChooserUriSafe(uri)) {
+            return null;
+        }
+        cleanupStalePickerCache();
+
         String name = "document";
-        try (Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
+        long declaredSize = -1;
+        try (Cursor cursor = getContentResolver().query(
+                uri,
+                new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE},
+                null, null, null)) {
             if (cursor != null && cursor.moveToFirst()) {
-                int idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
-                if (idx >= 0 && cursor.getString(idx) != null) {
-                    name = new File(cursor.getString(idx)).getName();
+                int nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (nameIdx >= 0 && !cursor.isNull(nameIdx)) {
+                    name = sanitizeFileName(cursor.getString(nameIdx));
+                }
+                int sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE);
+                if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) {
+                    declaredSize = cursor.getLong(sizeIdx);
                 }
             }
         } catch (Exception ignored) {
         }
 
+        if (declaredSize > MAX_PICKED_FILE_BYTES) {
+            return null;
+        }
+        File cacheDir = getCacheDir();
+        long maxBytes = MAX_PICKED_FILE_BYTES;
         try {
-            File dir = new File(getCacheDir(), "wails-picker/" + System.nanoTime());
-            if (!dir.mkdirs()) {
+            StatFs stat = new StatFs(cacheDir.getAbsolutePath());
+            long usable = stat.getAvailableBytes();
+            if (usable <= MIN_FREE_CACHE_BYTES) {
                 return null;
             }
-            File out = new File(dir, name);
-            try (InputStream in = getContentResolver().openInputStream(uri);
-                 OutputStream os = new FileOutputStream(out)) {
-                if (in == null) {
+            maxBytes = Math.min(maxBytes, usable - MIN_FREE_CACHE_BYTES);
+        } catch (Exception ignored) {
+        }
+        if (declaredSize >= 0 && declaredSize > maxBytes) {
+            return null;
+        }
+
+        File dir = new File(cacheDir, "wails-picker/" + System.nanoTime());
+        if (!dir.mkdirs()) {
+            return null;
+        }
+        File out = new File(dir, name);
+        try {
+            String cachePath = cacheDir.getCanonicalPath();
+            String outPath = out.getCanonicalPath();
+            if (!outPath.startsWith(cachePath + File.separator)) {
+                deleteRecursively(dir);
+                return null;
+            }
+        } catch (Exception e) {
+            deleteRecursively(dir);
+            return null;
+        }
+
+        try (InputStream in = getContentResolver().openInputStream(uri);
+             OutputStream os = new FileOutputStream(out)) {
+            if (in == null) {
+                deleteRecursively(dir);
+                return null;
+            }
+            byte[] buf = new byte[64 * 1024];
+            long total = 0;
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                total += n;
+                if (total > maxBytes) {
+                    deleteRecursively(dir);
                     return null;
                 }
-                byte[] buf = new byte[64 * 1024];
-                int n;
-                while ((n = in.read(buf)) > 0) {
-                    os.write(buf, 0, n);
-                }
+                os.write(buf, 0, n);
             }
             return out.getAbsolutePath();
         } catch (Exception e) {
-            Log.e(TAG, "Failed to copy picked document", e);
+            deleteRecursively(dir);
             return null;
         }
     }
 
-    /**
-     * Execute JavaScript in the WebView from the Go side
-     */
-    public void executeJavaScript(final String js) {
-        runOnUiThread(() -> {
-            if (webView != null) {
-                webView.evaluateJavascript(js, null);
+    private void cleanupStalePickerCache() {
+        try {
+            File root = new File(getCacheDir(), "wails-picker");
+            File[] entries = root.listFiles();
+            if (entries == null) {
+                return;
             }
-        });
+            long cutoff = System.currentTimeMillis() - PICKER_CACHE_MAX_AGE_MS;
+            for (File entry : entries) {
+                if (entry.lastModified() < cutoff) {
+                    deleteRecursively(entry);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static void deleteRecursively(@Nullable File file) {
+        if (file == null || !file.exists()) {
+            return;
+        }
+        File[] children = file.listFiles();
+        if (children != null) {
+            for (File child : children) {
+                deleteRecursively(child);
+            }
+        }
+        //noinspection ResultOfMethodCallIgnored
+        file.delete();
+    }
+
+    private static String sanitizeFileName(@Nullable String raw) {
+        if (raw == null) {
+            return "document";
+        }
+        String base = new File(raw).getName();
+        StringBuilder sb = new StringBuilder(Math.min(base.length(), MAX_PICKED_FILE_NAME_CHARS));
+        for (int i = 0; i < base.length() && sb.length() < MAX_PICKED_FILE_NAME_CHARS; i++) {
+            char c = base.charAt(i);
+            boolean safe = (c >= 'a' && c <= 'z')
+                    || (c >= 'A' && c <= 'Z')
+                    || (c >= '0' && c <= '9')
+                    || c == '.' || c == '-' || c == '_' || c == ' ' || c == '(' || c == ')';
+            sb.append(safe ? c : '_');
+        }
+        String cleaned = sb.toString().trim();
+        while (cleaned.startsWith(".")) {
+            cleaned = cleaned.substring(1);
+        }
+        while (cleaned.endsWith(".")) {
+            cleaned = cleaned.substring(0, cleaned.length() - 1);
+        }
+        if (cleaned.isEmpty() || "..".equals(cleaned)) {
+            return "document";
+        }
+        return cleaned;
     }
 
     // ---- System events ---------------------------------------------------
@@ -717,7 +1067,7 @@ public class MainActivity extends AppCompatActivity {
         };
         registerReceiver(batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
 
-        // Low-power (battery saver) mode toggles → re-emit battery with the flag.
+        // Low-power (battery saver) mode toggles -> re-emit battery with the flag.
         powerSaveReceiver = new BroadcastReceiver() {
             @Override public void onReceive(Context context, Intent intent) {
                 emitBattery(registerSticky(Intent.ACTION_BATTERY_CHANGED));
@@ -726,7 +1076,7 @@ public class MainActivity extends AppCompatActivity {
         registerReceiver(powerSaveReceiver,
                 new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED));
 
-        // Screen lock / unlock. SCREEN_OFF ≈ locked; USER_PRESENT = unlocked.
+        // Screen lock / unlock. SCREEN_OFF ~= locked; USER_PRESENT = unlocked.
         screenReceiver = new BroadcastReceiver() {
             @Override public void onReceive(Context context, Intent intent) {
                 String action = intent.getAction();
@@ -755,7 +1105,7 @@ public class MainActivity extends AppCompatActivity {
             try {
                 connectivityManager.registerDefaultNetworkCallback(networkCallback);
             } catch (Exception e) {
-                Log.e(TAG, "registerDefaultNetworkCallback failed", e);
+                Log.e(TAG, "registerDefaultNetworkCallback failed");
             }
         }
     }
@@ -834,7 +1184,7 @@ public class MainActivity extends AppCompatActivity {
             o.put("lowPowerMode", lowPower);
             if (bridge != null) bridge.emitSystemEvent("android:BatteryChanged", o.toString());
         } catch (Exception e) {
-            Log.e(TAG, "emitBattery failed", e);
+            Log.e(TAG, "emitBattery failed");
         }
     }
 
@@ -875,7 +1225,7 @@ public class MainActivity extends AppCompatActivity {
             }
             if (bridge != null) bridge.emitSystemEvent("android:NetworkChanged", o.toString());
         } catch (Exception e) {
-            Log.e(TAG, "emitNetwork failed", e);
+            Log.e(TAG, "emitNetwork failed");
         }
     }
 
@@ -968,12 +1318,45 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (webViewFileChooserCallback != null) {
+            try {
+                webViewFileChooserCallback.onReceiveValue(null);
+            } catch (Exception ignored) {
+            }
+            webViewFileChooserCallback = null;
+        }
+        if (pendingFilePickerCallbackID != -1) {
+            int id = pendingFilePickerCallbackID;
+            pendingFilePickerCallbackID = -1;
+            if (bridge != null) {
+                bridge.filePickerDone(id);
+            }
+        }
+        if (webView != null) {
+            try {
+                WebViewCompat.removeWebMessageListener(webView, BRIDGE_OBJECT_NAME);
+            } catch (Exception ignored) {
+            }
+        }
+        if (bridgeScriptHandler != null) {
+            try {
+                bridgeScriptHandler.remove();
+            } catch (Exception ignored) {
+            }
+            bridgeScriptHandler = null;
+        }
+        if (bridgeExecutor != null) {
+            bridgeExecutor.shutdownNow();
+            bridgeExecutor = null;
+        }
         unregisterSystemEventReceivers();
         if (bridge != null) {
             bridge.shutdown();
         }
         if (webView != null) {
             webView.destroy();
+            webView = null;
         }
+        mainHandler.removeCallbacksAndMessages(null);
     }
 }

@@ -1011,7 +1011,13 @@
               <img src={preview.dataUrl} alt={preview.fileName} class="max-h-[56vh] max-w-full rounded object-contain" />
             </div>
           {:else if preview.mime === "application/pdf" || preview.fileName.toLowerCase().endsWith(".pdf")}
-            <iframe title={preview.fileName} src={preview.dataUrl} class="h-[60vh] w-full rounded-lg border border-line bg-white"></iframe>
+            <iframe
+              title={preview.fileName}
+              src={preview.dataUrl}
+              sandbox=""
+              referrerpolicy="no-referrer"
+              class="h-[60vh] w-full rounded-lg border border-line bg-white"
+            ></iframe>
           {:else}
             <p class="rounded-lg border border-line bg-surface2/50 px-3 py-4 text-[12.5px] leading-relaxed text-muted">
               This file type cannot be previewed inside Persona. Use the download link below to open or save it.

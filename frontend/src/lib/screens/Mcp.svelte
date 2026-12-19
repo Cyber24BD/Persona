@@ -4,6 +4,7 @@
   import McpServerModal from "../components/McpServerModal.svelte";
   import * as MCPService from "../../../bindings/persona/mcpservice";
   import type { ClientServer, ClientTool } from "../../../bindings/persona/internal/mcp/models";
+  import { app } from "../stores/app.svelte";
   import { mcp, type McpTab } from "../stores/mcp.svelte";
   import { errorMessage } from "../format";
   import { toasts } from "../toast.svelte";
@@ -38,6 +39,10 @@
   let rotateOpen = $state(false);
   let rotating = $state(false);
 
+  const serverAvailable = $derived(
+    (app.status?.serverSupported ?? true) && (mcp.status?.available ?? true),
+  );
+
   // --- Client tab state ---
   let formOpen = $state(false);
   let editing = $state<ClientServer | null>(null);
@@ -60,7 +65,7 @@
 
   const settingsJson = $derived.by(() => {
     const st = mcp.status;
-    if (!st) return "";
+    if (!st || !st.available || !st.url || !st.token) return "";
     return JSON.stringify(
       {
         mcpServers: {
@@ -78,7 +83,7 @@
 
   const opencodeJson = $derived.by(() => {
     const st = mcp.status;
-    if (!st) return "";
+    if (!st || !st.available || !st.url || !st.token) return "";
     return JSON.stringify(
       {
         mcp: {
@@ -128,7 +133,7 @@
   }
 
   async function confirmRotate() {
-    if (rotating) return;
+    if (rotating || !serverAvailable) return;
     rotating = true;
     try {
       await MCPService.RotateToken();
@@ -273,6 +278,22 @@
 {/if}
 
 {#if mcp.tab === "server"}
+  {#if !serverAvailable}
+    <div class="card p-6">
+      <div class="flex items-start gap-3">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface2 text-muted">
+          <Server size={18} />
+        </div>
+        <div class="min-w-0">
+          <h3 class="text-[14px] font-semibold text-ink">Local MCP server unavailable</h3>
+          <p class="mt-1 text-xs leading-relaxed text-muted">
+            Persona does not open a loopback HTTP endpoint on this platform, so other apps on the device cannot connect to it.
+            You can still connect Persona to outside MCP servers from the Client tab and review calls in the Call log.
+          </p>
+        </div>
+      </div>
+    </div>
+  {:else}
   <div class="space-y-4">
     <div class="card p-4">
       <div class="flex flex-wrap items-start justify-between gap-3">
@@ -370,6 +391,7 @@
       </div>
     </div>
   </div>
+  {/if}
 {:else if mcp.tab === "client"}
   <div class="space-y-3">
     <div class="card flex flex-wrap items-center justify-between gap-3 p-4">
@@ -534,7 +556,7 @@
   </div>
 {/if}
 
-{#if rotateOpen}
+{#if rotateOpen && serverAvailable}
   <ConfirmDialog
     title="Rotate the MCP token?"
     message="The old token stops working at once. Any AI client that uses Persona must get the new token in its config."

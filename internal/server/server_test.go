@@ -78,3 +78,13 @@ func TestDefaultHostIsLocalhostOnly(t *testing.T) {
 		t.Fatalf("base URL = %q", s.BaseURL())
 	}
 }
+
+func TestDisabledServerRefusesToStart(t *testing.T) {
+	s := New(Options{Host: "127.0.0.1", Port: 0, Disabled: true})
+	if err := s.Start(); err == nil {
+		t.Fatal("disabled server should not start")
+	}
+	if s.Running() {
+		t.Fatal("disabled server reported running")
+	}
+}

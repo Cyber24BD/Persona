@@ -41,7 +41,7 @@ Persona is a **local-first AI personal manager for one person**. It runs as a na
     </td>
     <td width="33%" valign="top">
       <h3>🧩 One connected system</h3>
-      <p>Projects, todos, notes, habits, schedule, and business data share one modular backend and one local MCP server.</p>
+      <p>Projects, todos, notes, habits, schedule, and business data share one modular backend and one tool registry (with a local MCP server on desktop).</p>
     </td>
   </tr>
 </table>
@@ -72,7 +72,7 @@ Persona is a **local-first AI personal manager for one person**. It runs as a na
 | **Business** | Run clients, deals pipeline, products and services, invoices and payments, money entries, categories, and time tracking from one overview. |
 | **Schedule** | Plan with calendar books, categories, birthdays, repeating events, reminders, read-only ICS subscriptions, and Month/Week/Day/Agenda/Plan/Birthdays views. |
 | **AI Chat** | Chat with OpenAI-compatible providers (including a KeyRoute preset), stream replies, call tools across every module, approve writes, audit actions, and undo changes. |
-| **MCP & Tools** | Run a local MCP server at `127.0.0.1:11436/mcp` with bearer-token auth and read-only mode, and connect to external `stdio` or `http` MCP servers. |
+| **MCP & Tools** | On desktop, run a local MCP server at `127.0.0.1:11436/mcp` with bearer-token auth and read-only mode; on every platform connect to external `stdio` or `http` MCP servers. Android disables the local listener and shows it as unavailable. |
 | **Analysis & Updates** | Explore cross-module charts and daily/weekly reports with optional AI summaries and Markdown export. |
 | **Backup & Data** | Create one zip backup with a database snapshot, attachments, manifest, and non-secret settings. Schedule backups, restore with validation, export notes as Markdown, and optionally sync devices end-to-end encrypted through Supabase or Firebase with on-demand attachment download. |
 | **Settings** | Configure profile, timezone, week start, currency, theme, local server, data folder, keyboard shortcuts, and app info. |
@@ -113,7 +113,7 @@ flowchart LR
 - **SQLite** (`mattn/go-sqlite3`, CGO) with migrations owned per module and FTS5 under the `sqlite_fts5` build tag (enabled on desktop and Android).
 - **Svelte 5 + TypeScript + Vite 8 + Tailwind CSS v4** for one responsive UI: desktop sidebar, or mobile drawer + bottom navigation below 900 px.
 - **OS keychain** (`zalando/go-keyring`) on desktop and **Android Keystore-backed encrypted storage** on Android for AI keys, MCP tokens, Cloud Sync provider keys and Sync Key, with a `0600` fallback file when unavailable.
-- **Local HTTP server** bound only to `127.0.0.1:11436`.
+- **Local HTTP server** bound only to `127.0.0.1:11436` on desktop (disabled on Android; the shared MCP client and Cloud Sync still work).
 
 ## 🚀 Quick start
 

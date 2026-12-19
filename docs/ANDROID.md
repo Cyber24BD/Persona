@@ -52,6 +52,11 @@ Android decisions:
    cancelable `persona:back` event handled by `frontend/src/lib/back.svelte.ts`. Open modals,
    drawers, mobile Notes panes, whiteboard tools/inspector and detail views close first; at the
    root the host falls back to WebView history and then exits. No Android-only UI fork is needed.
+10. **Android security hardening** — no local HTTP/MCP listener (platform hook disables the
+    shared server and reports MCP unavailable), no `addJavascriptInterface` bridge (origin-scoped
+    `WebViewCompat.addWebMessageListener` + document-start shim), strict main-frame navigation
+    allowlist, validated external links in the system browser, shared CSP and sandboxed iframes,
+    minimal manifest permissions, bounded file-picker cache copies, and sanitized logging.
 
 ---
 
@@ -98,9 +103,10 @@ Persona/
 |---|---|---|---|---|---|
 | Modules/DB/migrations | `internal/modules/**`, `internal/store/**` | yes | yes | yes | same CGO SQLite + `sqlite_fts5` via NDK |
 | AI/MCP/analysis | `internal/ai`, `internal/mcp`, `internal/analysis` | yes | yes | yes | same |
-| Local HTTP/MCP server | `internal/server`, `main.go` | yes | yes | yes (127.0.0.1:11436) | same |
+| Local HTTP/MCP server | `internal/server`, `internal/mcp`, `main.go` | yes | yes | no (disabled; UI reports unavailable) | `internal/app/local_server_android.go` disables shared server; `/mcp` hidden; MCP status `Available=false`, URL/token hidden |
 | Cloud Sync (Supabase/Firebase) | `internal/backupsync/**`, `appservice_sync.go` | yes | yes | yes | same API/UX; `platform_android.go` foreground service keeps auto-sync alive |
-| Local backup/restore | `internal/backup/**`, `appservice_backup.go` | folder picker | folder picker | app sandbox `backups/`; SAF restore | `appservice_backup.go` platform branch + shared temp dir under `<dataDir>` |
+| Local backup/restore | `internal/backup/**`, `appservice_backup.go` | folder picker | folder picker | app sandbox `backups/`; SAF restore | `appservice_backup.go` platform branch + shared temp dir under `<dataDir>`; shared archive limits |
+| WebView security | `frontend/index.html`, shared iframe embeds | CSP + sandboxed embeds | CSP + sandboxed embeds | origin-scoped WebMessage bridge, navigation allowlist, CSP + sandboxed embeds | `MainActivity`, `ExternalLinks`, `WailsBridge` |
 | Secure secrets | `internal/secrets` | OS keychain | Secret Service | Android Keystore-backed storage | `internal/secrets/platform_android.go` |
 | Data directory | `internal/app/paths.go` | `%APPDATA%\Persona` | XDG data dir | `filesDir/Persona` | `internal/app/paths_android.go` |
 | AI provider/API keys | shared settings/secrets | yes | yes | yes | secure storage |
@@ -264,7 +270,12 @@ The launcher component is therefore `com.persona.app/com.wails.app.MainActivity`
   are created under `<dataDir>/persona-backup-*` / `<dataDir>/persona-restore-*` instead of
   the process temp directory, because Android does not make `/data/local/tmp` writable to apps.
 - "Restore from file..." uses the Wails Android open-file dialog (SAF), which copies the chosen
-  zip into app cache and returns a real path to the existing restore code.
+  zip into app cache (bounded size/count, stale files cleaned) and returns a real path to the
+  existing restore code.
+- Shared restore validation rejects zip bombs and unsafe archives: at most 10,000 entries,
+  2 GB per extracted entry, 8 GB total, and a compression ratio over 200 for entries above
+  8 MB; symlinks and non-regular entries are refused, extraction is size-bounded, and the
+  database checksum is re-checked after extraction.
 - Desktop retains the native folder picker unchanged.
 
 ### Reminders and events
@@ -273,8 +284,29 @@ The launcher component is therefore `com.persona.app/com.wails.app.MainActivity`
   through Wails events as on desktop.
 - On Android, `platform_android.go` also posts a local notification for fired reminders while
   the app is backgrounded (permission requested by Wails on Android 13+ when needed).
-- The local HTTP server still binds `127.0.0.1:11436` on Android, so `/health` and `/mcp`
-  remain available to local clients on the device.
+- The shared local HTTP/MCP server is disabled on Android (`LocalServerSupported() == false`):
+  `server.Options.Disabled` refuses to bind `127.0.0.1:11436`, `/mcp` is not mounted, and MCP
+  `ServerStatus.Available` is false so the UI hides URL/token and explains that local clients
+  cannot connect. Desktop behavior is unchanged.
+
+### WebView security and bridge
+
+- `MainActivity` serves the bundled frontend over `https://wails.localhost` via
+  `WebViewAssetLoader`. Main-frame navigation is allowed only for that app origin; other
+  `http`/`https` links are validated and opened in the system browser (`ExternalLinks`), and
+  all other schemes are blocked.
+- Wails calls use a document-start shim plus `WebViewCompat.addWebMessageListener`, scoped to
+  the app origin and main frame; there is no `addJavascriptInterface` JavaScript bridge.
+  Messages are length-capped, malformed/foreign-origin messages are dropped, and if the needed
+  WebKit features are unavailable the bridge stays unavailable rather than falling back.
+- `frontend/index.html` defines a restrictive Content Security Policy (self scripts, no remote
+  scripts, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`). Markdown video
+  iframes and PDF previews are sandboxed with no-referrer policies; whiteboard embeds only
+  accept public `https://` URLs and drop `allow-same-origin`, blocking loopback/private hosts.
+- Android permissions are limited to `INTERNET`, `ACCESS_NETWORK_STATE`, `VIBRATE`,
+  `POST_NOTIFICATIONS`, and the foreground-service permissions used by Cloud Sync. Camera,
+  location, biometric, file-provider and unused queries/bridge code were removed; logs avoid
+  tokens/URLs/payloads, and notification/service text is sanitized and length-bounded.
 
 ### Lifecycle
 
@@ -327,6 +359,9 @@ The shared Svelte UI uses `frontend/src/app.css` and `App.svelte` responsive bre
   `apkanalyzer`, unit tests/builds, and mocked-Wails headless browser QC at mobile viewport.
 - Verify Cloud Sync status/setup flow renders and works in mobile layout (mock provider API in QC,
   real sync behavior covered by existing `internal/backupsync` tests).
+- Record/review screenshots and inspect `adb logcat`: secure Wails bridge loads data and events, external
+  `https://` links open the browser, unsafe schemes are blocked, and MCP shows local server
+  unavailable with no `11436` listener.
 - Check no secrets or build artifacts are tracked.
 
 ### Verified in this environment (Android 15 / API 35 x86_64 emulator)
@@ -352,12 +387,19 @@ The shared Svelte UI uses `frontend/src/app.css` and `App.svelte` responsive bre
 - SAF "Restore from file..." verified end-to-end with a backup zip placed in `Download/`:
   DocumentsUI selected the file, the app read the manifest/checksum confirmation, restore made
   a safety backup, replaced data and reloaded the UI without errors.
-- Production fat APK built with the `androidtool` fat release sequence (`android:package:fat`
-  equivalent) (`bin/persona.apk`, 19,098,186 bytes, package `com.persona.app`, versionName
-  `0.1.0`, ABIs `arm64-v8a` and `x86_64`, signed with the debug keystore until release signing
-  env vars are configured). Verified with `aapt2 dump badging` and `apksigner verify --verbose
-  --print-certs`, installed on `emulator-5554`, and checked for crashes in logcat. SHA-256:
-  `63b327846db84bb6a18a6ed61ae7e8c1b7e84dd6949574945a227f1c6ac37b4b`
+- Security audit recheck on emulator: secure `WebMessageListener` bridge loaded data and handled
+  calls/events without `addJavascriptInterface`; MCP screen displayed "Local MCP server
+  unavailable" with no URL/token; navigating to `https://example.com` handed off to the system
+  browser while `mailto:` was blocked and the app stayed resumed; logcat contained no payloads
+  or tokens.
+- Production fat APK rebuilt after the security fixes with the `androidtool` fat release
+  sequence (`android:package:fat` equivalent) (`bin/persona.apk`, 18,965,995 bytes, package
+  `com.persona.app`, versionName `0.1.0`, ABIs `arm64-v8a` and `x86_64`, permissions limited to
+  `INTERNET`, `VIBRATE`, `ACCESS_NETWORK_STATE`, `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`,
+  `FOREGROUND_SERVICE_DATA_SYNC`, signed with the debug keystore until release signing env vars
+  are configured). Verified with `aapt2 dump badging` and `apksigner verify --verbose
+  --print-certs`, installed on `emulator-5554`, launched, and checked for crashes in logcat.
+  SHA-256: `7bd66ed7215115436342c0091a30cfba87238c9b4abef50540b83ed879d22afd`
   (artifact in gitignored `bin/`).
 
 ---

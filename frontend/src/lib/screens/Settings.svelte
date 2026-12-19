@@ -213,17 +213,27 @@
       <Server size={15} class="text-teal" />
       <h3 class="text-[13px] font-semibold text-ink">Local server</h3>
     </div>
-    <p class="mt-1 text-xs leading-relaxed text-muted">
-      Persona listens only on 127.0.0.1 for the MCP endpoint and health check. Start the app again after a port change.
-    </p>
-    <div class="mt-3 flex flex-wrap items-center gap-2">
-      <span class="chip-{serverRunning ? 'ok' : 'warn'}">{serverRunning ? "Listening" : "Not running"}</span>
-      <span class="font-mono text-[11.5px] text-ink2">{app.status?.serverUrl ?? "http://127.0.0.1:11436"}</span>
-      <button class="btn-ghost !h-7 !px-2 !text-[11px]" onclick={() => copy(app.status?.serverUrl ?? "", "server")}>
-        {#if copied === "server"}<Check size={12} class="text-ok" />{:else}<ClipboardCopy size={12} />{/if} Copy
-      </button>
-    </div>
-    <div class="mt-2 text-[11.5px] text-muted">MCP endpoint: <span class="font-mono text-ink2">{app.status?.mcpServerUrl ?? "http://127.0.0.1:11436/mcp"}</span></div>
+    {#if app.status && app.status.serverSupported === false}
+      <p class="mt-1 text-xs leading-relaxed text-muted">
+        The local loopback server is disabled on this platform so other apps on the device cannot reach Persona's MCP endpoint.
+      </p>
+      <div class="mt-3 flex flex-wrap items-center gap-2">
+        <span class="chip-neutral">Not available</span>
+        <span class="text-[11.5px] text-muted">Local server and MCP endpoint are disabled on Android.</span>
+      </div>
+    {:else}
+      <p class="mt-1 text-xs leading-relaxed text-muted">
+        Persona listens only on 127.0.0.1 for the MCP endpoint and health check. Start the app again after a port change.
+      </p>
+      <div class="mt-3 flex flex-wrap items-center gap-2">
+        <span class="chip-{serverRunning ? 'ok' : 'warn'}">{serverRunning ? "Listening" : "Not running"}</span>
+        <span class="font-mono text-[11.5px] text-ink2">{app.status?.serverUrl || "—"}</span>
+        <button class="btn-ghost !h-7 !px-2 !text-[11px]" onclick={() => copy(app.status?.serverUrl ?? "", "server")}>
+          {#if copied === "server"}<Check size={12} class="text-ok" />{:else}<ClipboardCopy size={12} />{/if} Copy
+        </button>
+      </div>
+      <div class="mt-2 text-[11.5px] text-muted">MCP endpoint: <span class="font-mono text-ink2">{app.status?.mcpServerUrl || "—"}</span></div>
+    {/if}
   </div>
 
   <!-- Data -->

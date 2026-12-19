@@ -507,3 +507,30 @@ func TestClientStdioServer(t *testing.T) {
 		t.Fatalf("stdio call: %v %v", out, err)
 	}
 }
+
+func TestLocalServerUnavailableHidesEndpointAndToken(t *testing.T) {
+	svc, _, _ := newTestService(t)
+	status, err := svc.Status()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !status.Available {
+		t.Fatal("desktop/default MCP status should be available")
+	}
+	svc.SetLocalServerAvailable(false)
+	status, err = svc.Status()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status.Available || status.Enabled || status.URL != "" || status.Token != "" {
+		t.Fatalf("unavailable status leaked endpoint/token: %+v", status)
+	}
+	svc.SetLocalServerAvailable(true)
+	status, err = svc.Status()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !status.Available || status.URL == "" || len(status.Token) != 64 {
+		t.Fatalf("re-enabled status should be available: %+v", status)
+	}
+}

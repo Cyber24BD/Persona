@@ -63,6 +63,8 @@ Android smoke test (emulator or device, see `docs/ANDROID.md` for prerequisites)
 - [ ] Quick add task, force-stop and relaunch: task persists in `files/Persona/persona.db`.
 - [ ] Backup & Data: "Use app folder" sets `files/Persona/backups`; Backup now creates a zip; Restore validates it, creates a `persona-safety-*.zip` and reloads.
 - [ ] Cloud Sync provider/Sync Key saves through Android Keystore-backed secure storage, status becomes ready; auto-sync starts/stops `WailsForegroundService` and notification permission denial does not crash.
+- [ ] MCP screen shows local server unavailable with no URL/token and no `11436` listener; client/call log still render.
+- [ ] An external `https://` link opens the system browser, non-`http(s)` schemes stay blocked, and embedded PDF/whiteboard previews remain sandboxed.
 - [ ] No crashes in `adb logcat` (`FATAL EXCEPTION`, `AndroidRuntime`) and no unredacted secrets in logs or backups.
 
 Check that no secrets are stored in the database, logs, `settings.json` or backup zips. API keys and the MCP token belong only in the OS keychain, Android Keystore-backed storage, or `secrets.fallback`.

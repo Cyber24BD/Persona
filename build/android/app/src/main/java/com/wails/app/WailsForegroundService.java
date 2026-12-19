@@ -24,14 +24,16 @@ public class WailsForegroundService extends android.app.Service {
     public static final String ACTION_START = "com.wails.app.FGS_START";
     private static final String CHANNEL_ID = "wails_foreground";
     private static final int NOTIFICATION_ID = 0x57A1; // "WAI"
+    private static final int MAX_TITLE_CHARS = 120;
+    private static final int MAX_TEXT_CHARS = 500;
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         String title = "Wails";
         String text = "Running in the background";
         if (intent != null) {
-            if (intent.getStringExtra("title") != null) title = intent.getStringExtra("title");
-            if (intent.getStringExtra("text") != null) text = intent.getStringExtra("text");
+            title = clampText(intent.getStringExtra("title"), MAX_TITLE_CHARS, title);
+            text = clampText(intent.getStringExtra("text"), MAX_TEXT_CHARS, text);
         }
 
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
@@ -80,5 +82,25 @@ public class WailsForegroundService extends android.app.Service {
     @Override
     public IBinder onBind(Intent intent) {
         return null;
+    }
+
+    /** Strip control characters, collapse newlines to spaces, trim and bound text. */
+    private static String clampText(String raw, int maxChars, String fallback) {
+        if (raw == null) {
+            return fallback;
+        }
+        StringBuilder sb = new StringBuilder(Math.min(raw.length(), maxChars));
+        for (int i = 0; i < raw.length() && sb.length() < maxChars; i++) {
+            char c = raw.charAt(i);
+            if (c == '\n' || c == '\r' || c == '\t') {
+                sb.append(' ');
+            } else if (c < 0x20 || c == 0x7f) {
+                continue;
+            } else {
+                sb.append(c);
+            }
+        }
+        String out = sb.toString().trim();
+        return out.isEmpty() ? fallback : out;
     }
 }

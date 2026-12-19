@@ -103,7 +103,7 @@ The base currency comes from Settings.
 API keys are stored in the OS keychain and never go to the database, logs or backups.
 
 ### MCP & Tools
-- **Server**: Persona exposes an MCP server at `http://127.0.0.1:11436/mcp`. Turn it on or off, turn on read-only mode, copy the bearer token, rotate the token and copy ready-made client config snippets. Tools are the same registry as AI chat.
+- **Server**: On Windows and Linux, Persona exposes an MCP server at `http://127.0.0.1:11436/mcp`. Turn it on or off, turn on read-only mode, copy the bearer token, rotate the token and copy ready-made client config snippets. Tools are the same registry as AI chat. On Android the local server is unavailable (no loopback listener); the Server tab explains this, while the client and call log continue to work.
 - **Client**: add outside MCP servers over `stdio` (command, arguments, environment, working folder) or `http` (URL, headers). Test the connection, discover tools and enable each tool. Enabled tools become available to Persona's AI chat as `mcp_<server>_<tool>`.
 - **Call log**: recent calls with tool, status, duration and source.
 
@@ -120,7 +120,7 @@ Pick a date range: last 7, 30 or 90 days, this month, this year, all time or cus
 - **Backup folder**: choose any folder. A synced Google Drive, Dropbox or OneDrive folder works for cloud copies. Save the path manually or pick it with the native folder picker.
 - **Backup now**: writes `persona-backup-YYYYMMDD-HHmmss.zip` to the folder. The zip contains `manifest.json`, `persona.db` (consistent snapshot), `attachments/` and non-secret `settings.json`.
 - **Schedule**: off, on app start (if the last backup is older than 24 hours), daily at a set time, or weekly on a set day and time. Retention keeps the newest N backups (default 10) and deletes only older `persona-backup-` files.
-- **Restore**: pick a backup from the list or choose a zip file. Persona checks the manifest, the database checksum and the schema version (a newer schema is refused), then shows exactly what will be replaced. After you confirm, Persona makes a safety backup (`persona-safety-YYYYMMDD-HHmmss.zip`) first, swaps the data, runs migrations and reloads the window.
+- **Restore**: pick a backup from the list or choose a zip file. Persona checks the manifest, the database checksum and the schema version (a newer schema is refused), rejects unsafe or oversized archives (symlinks, entry count/size or compression-ratio limits), then shows exactly what will be replaced. After you confirm, Persona makes a safety backup (`persona-safety-YYYYMMDD-HHmmss.zip`) first, swaps the data, runs migrations and reloads the window.
 - **Export notes**: writes all active notes to one zip of `.md` files in `<data folder>/exports/`.
 - **Cloud Sync** (optional): choose Supabase or Firebase, follow the copy-ready setup steps and SQL/rules shown in the panel, save the provider, then create a Sync Key on your first device (shown once) and enter the same key on your other devices. Turn on **Sync enabled** and **Auto-sync**, test the connection, or click **Sync now** at any time. Every row, setting and attachment is encrypted on-device with AES-256-GCM before upload; provider credentials and the Sync Key live in the OS keychain, never in the database, logs or backups.
 - **Attachments on this device**: attachment metadata syncs right away. Files that have not been downloaded yet appear as **ready to sync** placeholders in notes, skill certificates and money receipts; opening a preview downloads the file on demand when Cloud Sync is connected. You can also download one file or **Download all** from the Cloud Sync panel.
@@ -154,7 +154,7 @@ See [Cloud Sync](CLOUD_SYNC.md) for provider setup SQL/rules, security details a
 
 ## Troubleshooting
 
-- **Port 11436 is in use**: another program uses the port. Close it, or change `mcp_port` in the store (port must be 1024–65535) and start Persona again.
+- **Port 11436 is in use** (desktop): another program uses the port. Close it, or change `mcp_port` in the store (port must be 1024–65535) and start Persona again. Android does not open this port.
 - **AI provider errors**: check the base URL, API key and model. Provider errors appear in the chat and audit log. API keys never go to logs.
 - **Keychain errors**: Persona falls back to `<data folder>/secrets.fallback` (mode 0600). Keep this file private.
 - **Backup folder not set**: choose a folder in Backup & Data before you use Backup now or a schedule.

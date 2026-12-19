@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -20,19 +21,22 @@ import (
 )
 
 const (
-	tokenKey       = "mcp_token"
-	settingEnabled = "mcp_enabled"
+	tokenKey        = "mcp_token"
+	settingEnabled  = "mcp_enabled"
 	settingReadOnly = "mcp_readonly"
-	moduleName     = "mcp"
+	moduleName      = "mcp"
 )
 
 // ServerStatus describes the local MCP server.
 type ServerStatus struct {
-	Enabled  bool   `json:"enabled"`
-	ReadOnly bool   `json:"readOnly"`
-	URL      string `json:"url"`
-	Token    string `json:"token"`
-	Tools    int    `json:"tools"`
+	// Available is false when the platform does not allow the local loopback
+	// HTTP server (for example Android). When false, URL and Token are empty.
+	Available bool   `json:"available"`
+	Enabled   bool   `json:"enabled"`
+	ReadOnly  bool   `json:"readOnly"`
+	URL       string `json:"url"`
+	Token     string `json:"token"`
+	Tools     int    `json:"tools"`
 }
 
 // CallLog is one recent MCP call (server or client).
@@ -103,18 +107,27 @@ type Service struct {
 	mu      sync.Mutex
 	baseURL func() string
 	emit    func(name string, payload any)
+
+	serverAvailable atomic.Bool
 }
 
 // NewService builds the MCP service around the shared AI tool registry.
 func NewService(st *store.Store, sec *secrets.Store, aiSvc *ai.Service, version string) *Service {
-	return &Service{
+	svc := &Service{
 		db:      st,
 		secrets: sec,
 		ai:      aiSvc,
 		version: version,
 		baseURL: func() string { return "http://127.0.0.1:11436" },
 	}
+	svc.serverAvailable.Store(true)
+	return svc
 }
+
+// SetLocalServerAvailable records whether this platform can expose the local
+// loopback HTTP server. When false, Status reports the server unavailable and
+// does not mint or reveal a token.
+func (s *Service) SetLocalServerAvailable(v bool) { s.serverAvailable.Store(v) }
 
 // SetBaseURL wires the live local server address.
 func (s *Service) SetBaseURL(fn func() string) {
@@ -211,6 +224,13 @@ func (s *Service) RotateToken() (string, error) {
 
 // Status returns the server settings and current token.
 func (s *Service) Status() (ServerStatus, error) {
+	if !s.serverAvailable.Load() {
+		return ServerStatus{
+			Available: false,
+			Enabled:   false,
+			ReadOnly:  s.readonly(),
+		}, nil
+	}
 	tok, err := s.ensureToken()
 	if err != nil {
 		return ServerStatus{}, err
@@ -223,11 +243,12 @@ func (s *Service) Status() (ServerStatus, error) {
 		count++
 	}
 	return ServerStatus{
-		Enabled:  s.enabled(),
-		ReadOnly: s.readonly(),
-		URL:      s.ServerURL(),
-		Token:    tok,
-		Tools:    count,
+		Available: true,
+		Enabled:   s.enabled(),
+		ReadOnly:  s.readonly(),
+		URL:       s.ServerURL(),
+		Token:     tok,
+		Tools:     count,
 	}, nil
 }
 

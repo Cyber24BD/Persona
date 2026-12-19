@@ -7,7 +7,7 @@
   let { onnavigate }: { onnavigate?: () => void } = $props();
 
   const mcpLabel = $derived(
-    (app.status?.mcpServerUrl ?? "http://127.0.0.1:11436/mcp").replace("http://", ""),
+    (app.status?.mcpServerUrl ?? "").replace(/^https?:\/\//, "") || "Not available",
   );
 
   function go(id: (typeof navGroups)[number]["items"][number]["id"]) {
@@ -61,11 +61,25 @@
         <Zap size={11} class={app.status?.serverRunning ? "text-ok" : "text-muted"} />
         Local server
       </div>
-      <div class="mt-1 truncate font-mono text-[11px] text-ink2" title={app.status?.mcpServerUrl ?? ""}>{mcpLabel}</div>
-      <div class="mt-1.5 flex items-center gap-1.5 text-[11px] text-muted">
-        <span class="inline-block h-1.5 w-1.5 rounded-full {app.status?.serverRunning ? 'bg-ok' : 'bg-muted'}"></span>
-        {app.status?.serverRunning ? "Listening on 127.0.0.1" : "Connecting…"}
-      </div>
+      {#if app.status && app.status.serverSupported === false}
+        <div class="mt-1 text-[11px] text-ink2">Disabled on this platform</div>
+        <div class="mt-1.5 flex items-center gap-1.5 text-[11px] text-muted">
+          <span class="inline-block h-1.5 w-1.5 rounded-full bg-muted"></span>
+          No loopback endpoint
+        </div>
+      {:else}
+        <div class="mt-1 truncate font-mono text-[11px] text-ink2" title={app.status?.mcpServerUrl ?? ""}>{mcpLabel}</div>
+        <div class="mt-1.5 flex items-center gap-1.5 text-[11px] text-muted">
+          <span class="inline-block h-1.5 w-1.5 rounded-full {app.status?.serverRunning ? 'bg-ok' : 'bg-muted'}"></span>
+          {#if app.status?.serverRunning}
+            Listening on 127.0.0.1
+          {:else if app.status}
+            Not running
+          {:else}
+            Connecting…
+          {/if}
+        </div>
+      {/if}
     </div>
     <button class="btn-secondary w-full !justify-start" onclick={() => app.toggleTheme()}>
       {#if app.dark}

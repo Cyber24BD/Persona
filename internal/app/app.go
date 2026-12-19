@@ -162,12 +162,14 @@ func Start(cfg Config) (*Runtime, error) {
 	}
 
 	srv := server.New(server.Options{
-		Host:    "127.0.0.1",
-		Port:    port,
-		Version: Version,
-		Modules: registry.Names(),
-		MCP:     mcpSvc.Handler(),
+		Host:     "127.0.0.1",
+		Port:     port,
+		Version:  Version,
+		Modules:  registry.Names(),
+		MCP:      mcpSvc.Handler(),
+		Disabled: !LocalServerSupported(),
 	})
+	mcpSvc.SetLocalServerAvailable(LocalServerSupported())
 	mcpSvc.SetBaseURL(srv.BaseURL)
 
 	if err := registry.StartAll(context.Background()); err != nil {
