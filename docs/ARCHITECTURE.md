@@ -566,6 +566,27 @@ Optional multi-device sync reusing a generic encrypted row-replication model:
 
 The engine is Wails-free and shared by desktop and Android. See `docs/ANDROID.md` for Android's Keystore-backed secret storage and auto-sync foreground service.
 
+### 11.4 Selective clear data (`internal/app/clear.go`)
+
+**Settings → Danger zone → Clear all data** deletes only user-selected data groups.
+
+1. `clearSpecs()` defines 17 ordered categories: `projects`, `todos`, `habits`, `notes`,
+   `skills`, `schedule`, `business`, `whiteboards`, `ai_chats`, `ai_providers`, `mcp`,
+   `reports`, `tags`, `logs`, `attachments`, `secrets`, `settings`. Each spec lists its
+   tables, optional `LIKE` patterns (business tables use `business%`), attachment owner
+   folders and whether it clears settings, secrets or provider key references.
+2. `Runtime.ClearCategories()` counts rows per table plus attachment files, secret
+   entries and non-system settings, returning `ClearCategory{Key,Label,Description,Count}`.
+3. `Runtime.ClearData(keys)` validates keys, stops AI streams for AI categories, then in
+   one transaction deletes the selected tables, cascades orphan `tag_links`,
+   `activity_log`, `event_links` and attachment rows, and clears chosen secrets/settings.
+   After commit it removes attachment files from disk, clears secrets, resets provider
+   `key_ref` values when providers are kept but secrets cleared, and re-syncs MCP tools.
+4. `DataService` exposes `ClearCategories` / `ClearData` over Wails and emits
+   `emitChanged(module,"cleared")`, `ai:*`, `mcp:servers`, `mcp:calls` and
+   `analysis:reports` events so open screens refresh. Tests use
+   `secrets.NewFallback(path)` to avoid touching the real OS keychain.
+
 ---
 
 ## 12. Security

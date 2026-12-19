@@ -32,6 +32,7 @@
   import Updates from "./lib/screens/Updates.svelte";
   import Backup from "./lib/screens/Backup.svelte";
   import Settings from "./lib/screens/Settings.svelte";
+  import ClearData from "./lib/screens/ClearData.svelte";
   import AiDrawer from "./lib/components/AiDrawer.svelte";
   import { app } from "./lib/stores/app.svelte";
   import { ai } from "./lib/stores/ai.svelte";
@@ -144,6 +145,10 @@
       }
       if (app.skillId != null) {
         app.closeSkill();
+        return true;
+      }
+      if (app.screen === "cleardata") {
+        app.navigate("settings");
         return true;
       }
       return false;
@@ -293,6 +298,8 @@
           <Backup />
         {:else if app.screen === "settings"}
           <Settings />
+        {:else if app.screen === "cleardata"}
+          <ClearData />
         {:else}
           <ModulePlaceholder item={current} />
         {/if}

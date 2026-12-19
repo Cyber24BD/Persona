@@ -14,6 +14,7 @@ import {
   ChartColumn,
   CloudUpload,
   Settings as SettingsIcon,
+  Trash2,
 } from "lucide-svelte";
 
 export type ScreenId =
@@ -31,7 +32,8 @@ export type ScreenId =
   | "mcp"
   | "analysis"
   | "backup"
-  | "settings";
+  | "settings"
+  | "cleardata";
 
 export type Tone = "accent" | "info" | "ok" | "violet" | "warn" | "rose" | "teal" | "muted";
 
@@ -286,7 +288,25 @@ export const navGroups: NavGroup[] = [
   },
 ];
 
-export const allScreens: NavItem[] = navGroups.flatMap((g) => g.items);
+// Screens that are reachable from another screen but are not shown in the
+// sidebar, mobile drawer or bottom tabs.
+export const extraScreens: NavItem[] = [
+  {
+    id: "cleardata",
+    label: "Clear all data",
+    icon: Trash2,
+    section: "System",
+    eyebrow: "Settings",
+    title: "Clear all data",
+    subtitle: "Choose what to delete from this device. This cannot be undone.",
+    tone: "rose",
+    milestone: "M12",
+    ready: true,
+    coming: [],
+  },
+];
+
+export const allScreens: NavItem[] = [...navGroups.flatMap((g) => g.items), ...extraScreens];
 
 export function screenById(id: ScreenId): NavItem {
   return allScreens.find((s) => s.id === id) ?? allScreens[0];

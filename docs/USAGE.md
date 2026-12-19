@@ -138,6 +138,7 @@ See [Cloud Sync](CLOUD_SYNC.md) for provider setup SQL/rules, security details a
 - Data: data folder, database path, attachments folder and schema version.
 - Keyboard shortcuts table.
 - About: version and module list.
+- **Danger zone → Clear all data**: opens a dedicated page listing every data group (projects, tasks, habits, notes, skills, schedule, business, whiteboards, AI chats, providers, MCP servers, analysis reports, tags, activity logs, attachments, stored secrets and settings) with a live item count for each. Tick the groups you want to remove, click **Clear selected data** and confirm. Everything chosen is deleted in one transaction, including related links, attachment files and stored secrets; everything else is left untouched. A backup is offered first because the action cannot be undone.
 
 ## Backup and restore tips
 

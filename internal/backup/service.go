@@ -26,7 +26,7 @@ var moduleTables = map[string][]string{
 	"core":        {"settings", "tags", "tag_links", "attachments", "activity_log"},
 	"projects":    {"projects", "boards", "board_columns", "project_collaborators", "project_updates"},
 	"todos":       {"tasks", "task_checklist_items", "task_comments"},
-	"habits":      {"habits", "habit_logs"},
+	"habits":      {"habits", "habit_logs", "habit_slips", "habit_urges"},
 	"notes":       {"notebooks", "notes", "note_links", "brainstorm_cards"},
 	"skills":      {"skills", "skill_logs", "skill_goals", "skill_resources", "skill_certificates"},
 	"schedule":    {"calendar_books", "ics_subscriptions", "events", "event_links", "event_reminder_fires"},

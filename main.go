@@ -97,6 +97,7 @@ func main() {
 			application.NewService(NewAnalysisService(rt)),
 			application.NewService(NewBackupService(rt)),
 			application.NewService(NewSyncService(rt)),
+			application.NewService(NewDataService(rt)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

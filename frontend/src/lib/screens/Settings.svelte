@@ -21,6 +21,8 @@
     Server,
     Settings as SettingsIcon,
     Sun,
+    Trash2,
+    TriangleAlert,
     UserRound,
   } from "lucide-svelte";
 
@@ -292,6 +294,25 @@
           </span>
         </div>
       {/each}
+    </div>
+  </div>
+
+  <!-- Danger zone -->
+  <div class="card border-bad/30 p-4 lg:col-span-2">
+    <div class="flex items-center gap-1.5">
+      <TriangleAlert size={15} class="text-bad" />
+      <h3 class="text-[13px] font-semibold text-bad">Danger zone</h3>
+    </div>
+    <p class="mt-1 text-xs leading-relaxed text-muted">
+      Clear all data opens a separate page where you choose exactly which data to delete: projects, tasks, habits, notes, skills, schedule, business, whiteboards, AI chats, providers, MCP servers, reports, tags, logs, attachments, secrets or settings. Deleted data cannot be recovered.
+    </p>
+    <div class="mt-3 flex flex-wrap items-center gap-2">
+      <button class="btn !h-9 border border-bad/25 bg-badsoft !px-3 !text-xs !text-bad hover:border-bad/50" onclick={() => app.navigate("cleardata")}>
+        <Trash2 size={13} /> Clear all data <ArrowRight size={12} />
+      </button>
+      <button class="btn-secondary !h-8 !px-2.5 !text-[11px]" onclick={() => app.navigate("backup")}>
+        Back up first
+      </button>
     </div>
   </div>
 

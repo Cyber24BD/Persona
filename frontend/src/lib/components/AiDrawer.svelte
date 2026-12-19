@@ -60,6 +60,7 @@
     analysis: [{ label: "Trend check", prompt: "Look at my habits, tasks and business data and point out the most important trends." }],
     backup: [{ label: "Backup tips", prompt: "What should I know about backing up my Persona data?" }],
     settings: [{ label: "which model should I use?", prompt: "Help me pick a model and provider setup for this app." }],
+    cleardata: [{ label: "how do I back up first?", prompt: "Explain how to create a backup before clearing data, and what each data category contains." }],
   };
 
   const actions = $derived(

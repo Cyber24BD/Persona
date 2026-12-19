@@ -16,6 +16,7 @@ const serviceName = "persona"
 // Store reads and writes secrets by key.
 type Store struct {
 	fallbackPath string
+	fallbackOnly bool
 	mu           sync.Mutex
 }
 
@@ -23,6 +24,12 @@ type Store struct {
 // secure store cannot be reached.
 func New(fallbackPath string) *Store {
 	return &Store{fallbackPath: fallbackPath}
+}
+
+// NewFallback creates a store that only uses the local fallback file and never
+// touches the OS keychain or Android secure storage (useful for tests).
+func NewFallback(fallbackPath string) *Store {
+	return &Store{fallbackPath: fallbackPath, fallbackOnly: true}
 }
 
 func (s *Store) loadFallback() map[string]string {
@@ -53,8 +60,10 @@ func (s *Store) Get(key string) (string, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if v, found, err := secureGet(key); err == nil && found {
-		return v, nil
+	if !s.fallbackOnly {
+		if v, found, err := secureGet(key); err == nil && found {
+			return v, nil
+		}
 	}
 	if data := s.loadFallback(); data[key] != "" {
 		return data[key], nil
@@ -69,13 +78,15 @@ func (s *Store) Set(key, value string) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := secureSet(key, value); err == nil {
-		// Remove any old fallback copy so no stale secret stays on disk.
-		if data := s.loadFallback(); data[key] != "" {
-			delete(data, key)
-			_ = s.saveFallback(data)
+	if !s.fallbackOnly {
+		if err := secureSet(key, value); err == nil {
+			// Remove any old fallback copy so no stale secret stays on disk.
+			if data := s.loadFallback(); data[key] != "" {
+				delete(data, key)
+				_ = s.saveFallback(data)
+			}
+			return nil
 		}
-		return nil
 	}
 	data := s.loadFallback()
 	data[key] = value
@@ -89,7 +100,9 @@ func (s *Store) Delete(key string) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_ = secureDelete(key)
+	if !s.fallbackOnly {
+		_ = secureDelete(key)
+	}
 	data := s.loadFallback()
 	if _, ok := data[key]; ok {
 		delete(data, key)
