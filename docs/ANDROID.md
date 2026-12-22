@@ -105,6 +105,7 @@ Persona/
 | Quick Capture | `internal/capture/**`, `frontend/src/lib/components/QuickCapture.svelte` | yes | yes | yes | same parser/service/UI; ⚡ mobile top-bar button (no hardware shortcut dependency) |
 | Journal | `internal/modules/journal/**`, `frontend/src/lib/screens/Journal.svelte` | yes | yes | yes | same module/service/UI; responsive editor + calendar + entry grid; Today card |
 | App lock PIN | `internal/app/lock.go`, `internal/secrets/**`, `frontend/src/lib/components/LockScreen.svelte` | yes | yes | yes | same PBKDF2 hash + Secrets (`Secure*` on Android) + lock screen with mobile keypad and idle auto-lock |
+| Universal search | `internal/app/search.go`, `appservice.go`, `CommandPalette.svelte` | yes | yes | yes | same read-only service search; command palette works with touch/keyboard on mobile |
 | AI/MCP/analysis | `internal/ai`, `internal/mcp`, `internal/analysis` | yes | yes | yes | same |
 | Local HTTP/MCP server | `internal/server`, `internal/mcp`, `main.go` | yes | yes | no (disabled; UI reports unavailable) | `internal/app/local_server_android.go` disables shared server; `/mcp` hidden; MCP status `Available=false`, URL/token hidden |
 | Cloud Sync (Supabase/Firebase) | `internal/backupsync/**`, `appservice_sync.go` | yes | yes | yes | same API/UX; `platform_android.go` foreground service keeps auto-sync alive |

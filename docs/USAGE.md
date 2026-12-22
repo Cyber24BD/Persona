@@ -29,7 +29,7 @@ All screens except AI chat and ICS calendar sync work fully offline.
 | `Enter` | Run the selected command |
 | `Esc` | Close a modal, dialog, drawer or the command palette |
 
-The command palette lists every screen and action. Type to filter.
+The command palette lists every screen and action, and searches your workspace as you type (projects, todos, journal entries, notes, habits and clients) — pick a result to open a project, habit or module. Type to filter.
 
 ## Quick Capture
 
@@ -144,9 +144,10 @@ The base currency comes from Settings.
 - Events with date, time, all-day flag, location, description, repeat (daily, weekly, monthly with interval, weekdays, count or until), reminders and links to other records.
 - Views: Day, Week, Month and Agenda.
 - Add an ICS subscription URL to read events from Google Calendar, Outlook and similar tools. ICS events are read-only. Sync now or wait for the refresh interval.
+- Click **.ics** in the Schedule header to export all local events to `exports/persona-calendar-YYYYMMDD-HHmmss.ics` in your data folder (RFC 5545 with escaping/folding, descriptions, locations, categories, RRULE and VALARM reminders). `ScheduleService.ExportICS(bookID)` also exports one book when given a book id.
 
 ### AI Chat
-- **Providers**: add an OpenAI-compatible provider with name, base URL, API key and default model. Fetch models from `GET {base}/models`. Test the connection. Use the KeyRoute preset for `http://127.0.0.1:11435/v1`.
+- **Providers**: add an OpenAI-compatible provider with name, base URL, API key and default model. Quick presets in the Add provider dialog fill **Ollama** (`http://127.0.0.1:11434/v1`) and **LM Studio** (`http://127.0.0.1:1234/v1`) for local models with no API key, plus OpenAI, OpenRouter, Groq, DeepSeek, xAI and Together endpoints. Fetch models from `GET {base}/models`. Test the connection. Use the KeyRoute preset for `http://127.0.0.1:11435/v1`.
 - **Chat**: pick a model, send a message and watch the streamed answer. Stop a message or regenerate the last answer. Delete old sessions.
 - **Tools**: the AI can read and change data in every module through the shared tool registry.
   - Read tools run at once.

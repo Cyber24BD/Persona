@@ -86,6 +86,12 @@ func (s *AppService) GetSettings() (map[string]string, error) {
 	return settings, nil
 }
 
+// SearchAll searches projects, todos, journal entries, notes, habits and
+// clients for the command palette universal search.
+func (s *AppService) SearchAll(query string, limit int) ([]app.SearchHit, error) {
+	return s.runtime.SearchAll(query, limit)
+}
+
 func (s *AppService) SetSetting(key, value string) error {
 	if key == "" {
 		return errors.New("setting key is required")

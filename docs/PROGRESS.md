@@ -7,7 +7,7 @@ Last updated: 2026-12-23
 
 ## Current Status
 
-**Phase:** M17 Calendar `.ics` export + AI provider quick presets complete — RFC 5545 export with alarms/repeats and one-click Ollama/LM Studio/OpenAI-compatible presets; M16 App lock, M15 Journal, M14 Quick Capture and all earlier milestones complete
+**Phase:** M18 Universal workspace search complete — command palette now searches projects, todos, journal entries, notes, habits and clients live; M17 calendar `.ics` export + AI provider presets, M16 App lock, M15 Journal, M14 Quick Capture and all earlier milestones complete
 **Code written:** Yes (app shell, Projects + Kanban boards, Todos, Habits, Notes & Brainstorm, Skills, Schedule, Business, Whiteboards, AI workspace, MCP server + client, Analysis & Updates, Backup & Data, Cloud Sync, Settings, real Today data, Android native host + responsive mobile UI)
 
 ---
@@ -164,6 +164,11 @@ Last updated: 2026-12-23
 - [x] AI Provider modal quick presets: Ollama, LM Studio (local, no key), OpenAI, OpenRouter, Groq, DeepSeek, xAI, Together; fills name/base URL and keeps existing model mentions
 - [x] Docs updated; checks: schedule tests, `npm run check`, `npm run build`
 
+### M18 — Universal workspace search (command palette)
+- [x] `Runtime.SearchAll(query, limit)` in `internal/app/search.go` uses owning module services only (projects, todos, journal, notes, habits, business clients), per-module caps, overall limit 20/50, blank query returns empty, read-only; tests `internal/app/search_test.go`
+- [x] `AppService.SearchAll` Wails binding; command palette debounced live search (2+ chars) with spinner, stale-response guard, grouped workspace results with module icons/tones, opens project/habit detail or navigates to module; keeps screen jump + actions and keyboard navigation
+- [x] Docs updated; checks: app search test, full Go tests, `npm run check`, `npm run build`
+
 ---
 
 ## Later Roadmap
@@ -266,6 +271,7 @@ Last updated: 2026-12-23
 | 2026-12-19 | Security audit: local HTTP/MCP server is disabled on Android via `LocalServerSupported() == false` + `server.Options.Disabled`; `/mcp` is not mounted, MCP status reports `Available=false` and hides URL/token, and UI shows an unavailable state. Desktop keeps `127.0.0.1:11436` and existing MCP behavior. |
 | 2026-12-19 | Mobile pixel-perfect pass: shared UI touch targets at least 32 px, mobile-visible hover actions, wrapping toasts with on-screen Dismiss, wrapping whiteboard editor header with labeled inspector controls, Notes library rows/actions, habit mood chips, project tag suggestions, inline inputs, and explicit aria labels; canvas content still scales with whiteboard zoom |
 | 2026-12-19 | SQLite single-connection deadlock fix: business money/time and whiteboards services hydrate related labels only after closing the primary `rows`, preventing nested queries from blocking on `SetMaxOpenConns(1)`; regression tests added for both modules |
+| 2026-12-23 | M18: universal search lives in the app layer and only calls module services (never cross-module SQL); results are capped per module (5) and overall (limit 20 default, 50 max), blank queries return an empty list immediately; command palette runs it with a 180ms debounce for 2+ characters and ignores stale responses via a request sequence |
 | 2026-12-23 | M17: ICS export builds RFC 5545 lines with CRLF, escapes `\\ ; , newline`, folds at 75 octets without splitting UTF-8 runes, writes all-day dates from local day boundaries, emits UTC times for timed events, includes RRULE/VALARM; `bookID=0` exports all local events while a book id exports that calendar including subscribed feeds |
 | 2026-12-23 | M17: calendar exports go to `<dataDir>/exports/persona-*.ics` like notes exports (no platform path differences; works on Android sandbox); AI provider presets are UI-only fills of the OpenAI-compatible base URL so no backend credential handling changes |
 | 2026-12-23 | M16: App lock is a UI screen lock, not database encryption; PIN hashed with PBKDF2-HMAC-SHA256 + 16-byte random salt, stored only in `internal/secrets` (`app_lock`, JSON v1 with bound iterations) so backups and Cloud Sync never contain it; wrong attempts rate-limited in memory (5 attempts → 30s lockout), constant-time compare, weak PINs rejected |

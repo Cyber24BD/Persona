@@ -1,6 +1,23 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { Search, CornerDownLeft, Moon, Sun, ArrowRight, Zap, Lock } from "lucide-svelte";
+  import {
+    Search,
+    CornerDownLeft,
+    Moon,
+    Sun,
+    ArrowRight,
+    Zap,
+    Lock,
+    ListChecks,
+    FolderKanban,
+    NotebookPen,
+    BookOpen,
+    Flame,
+    Briefcase,
+    Loader2,
+  } from "lucide-svelte";
+  import * as AppService from "../../../bindings/persona/appservice";
+  import type { SearchHit } from "../../../bindings/persona/internal/app/models";
   import { app } from "../stores/app.svelte";
   import { lock } from "../stores/lock.svelte";
   import { allScreens, toneTiles, type IconComponent } from "../nav";
@@ -19,6 +36,34 @@
   let query = $state("");
   let selected = $state(0);
   let inputEl: HTMLInputElement | undefined = $state();
+  let searchHits = $state<SearchHit[]>([]);
+  let searchBusy = $state(false);
+  let searchSeq = 0;
+
+  const moduleMeta: Record<string, { label: string; icon: IconComponent; tone: string }> = {
+    projects: { label: "Projects", icon: FolderKanban, tone: toneTiles.accent },
+    todos: { label: "Todos", icon: ListChecks, tone: toneTiles.info },
+    journal: { label: "Journal", icon: BookOpen, tone: toneTiles.rose },
+    notes: { label: "Notes", icon: NotebookPen, tone: toneTiles.rose },
+    habits: { label: "Habits", icon: Flame, tone: toneTiles.ok },
+    business: { label: "Clients", icon: Briefcase, tone: toneTiles.warn },
+  };
+
+  function openHit(h: SearchHit) {
+    if (h.module === "projects") {
+      app.openProject(h.id);
+      return;
+    }
+    if (h.module === "habits") {
+      app.openHabit(h.id);
+      return;
+    }
+    if (h.module === "todos") app.navigate("todos");
+    else if (h.module === "journal") app.navigate("journal");
+    else if (h.module === "notes") app.navigate("notes");
+    else if (h.module === "business") app.navigate("business");
+    else app.navigate("today");
+  }
 
   const actions: PaletteItem[] = [
     {
@@ -69,13 +114,27 @@
     hint: s.ready ? "" : s.milestone,
   }));
 
+  const hitItems = $derived.by((): PaletteItem[] =>
+    searchHits.map((h) => {
+      const m = moduleMeta[h.module] ?? { label: "Workspace", icon: Search, tone: toneTiles.muted };
+      return {
+        id: `hit-${h.module}-${h.id}`,
+        label: h.title,
+        sub: h.subtitle || m.label,
+        group: m.label,
+        icon: m.icon,
+        tone: m.tone,
+        action: () => openHit(h),
+      };
+    }),
+  );
+
   const filtered = $derived.by(() => {
     const q = query.trim().toLowerCase();
-    const list = [...screenItems, ...actions];
-    if (!q) return list;
-    return list.filter(
-      (it) => it.label.toLowerCase().includes(q) || it.sub.toLowerCase().includes(q) || it.group.toLowerCase().includes(q),
-    );
+    if (!q) return [...screenItems, ...actions];
+    const match = (it: PaletteItem) =>
+      it.label.toLowerCase().includes(q) || it.sub.toLowerCase().includes(q) || it.group.toLowerCase().includes(q);
+    return [...hitItems, ...screenItems.filter(match), ...actions.filter(match)];
   });
 
   const groups = $derived.by(() => {
@@ -95,8 +154,37 @@
     if (app.paletteOpen) {
       query = "";
       selected = 0;
+      searchHits = [];
+      searchBusy = false;
       tick().then(() => inputEl?.focus());
     }
+  });
+
+  // Workspace search: debounce typing, ignore stale responses.
+  $effect(() => {
+    const open = app.paletteOpen;
+    const q = query.trim();
+    const seq = ++searchSeq;
+    if (!open || q.length < 2) {
+      searchHits = [];
+      searchBusy = false;
+      return;
+    }
+    searchBusy = true;
+    const handle = setTimeout(() => {
+      AppService.SearchAll(q, 12)
+        .then((res) => {
+          if (seq !== searchSeq) return;
+          searchHits = res ?? [];
+          searchBusy = false;
+        })
+        .catch(() => {
+          if (seq !== searchSeq) return;
+          searchHits = [];
+          searchBusy = false;
+        });
+    }, 160);
+    return () => clearTimeout(handle);
   });
 
   function onkeydown(e: KeyboardEvent) {
@@ -128,14 +216,18 @@
     <button class="absolute inset-0 h-full w-full cursor-default" tabindex="-1" aria-label="Close command palette" onclick={() => (app.paletteOpen = false)}></button>
     <div class="relative w-full max-w-[580px] overflow-hidden rounded-[12px] border border-line bg-surface shadow-pop" role="dialog" aria-modal="true" aria-label="Search and commands">
       <div class="flex items-center gap-2.5 border-b border-line px-4">
-        <Search size={16} class="shrink-0 text-muted" />
+        {#if searchBusy}
+          <Loader2 size={16} class="shrink-0 animate-spin text-accent" />
+        {:else}
+          <Search size={16} class="shrink-0 text-muted" />
+        {/if}
         <input
           bind:this={inputEl}
           bind:value={query}
           oninput={() => (selected = 0)}
           class="h-12 w-full bg-transparent text-sm text-ink outline-none placeholder:text-muted/70"
-          placeholder="Search screens, actions…"
-          aria-label="Search screens and actions"
+          placeholder="Search workspace, screens and actions…"
+          aria-label="Search workspace, screens and actions"
         />
         <span class="kbd">Esc</span>
       </div>
