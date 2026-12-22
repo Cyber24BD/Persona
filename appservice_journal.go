@@ -1,6 +1,10 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
+	"time"
+
 	"persona/internal/app"
 	"persona/internal/modules/journal"
 )
@@ -55,4 +59,29 @@ func (s *JournalService) DeleteEntry(id int64) error {
 // Summary returns journal streaks, averages and mood counts.
 func (s *JournalService) Summary(date string) (journal.Summary, error) {
 	return s.rt.Journal.Summary(date)
+}
+
+// JournalExportResult reports the Markdown journal export file written.
+type JournalExportResult struct {
+	Path     string `json:"path"`
+	FileName string `json:"fileName"`
+	Count    int    `json:"count"`
+}
+
+// ExportMarkdown writes all journal entries to a Markdown file in exports.
+func (s *JournalService) ExportMarkdown() (JournalExportResult, error) {
+	content, count, err := s.rt.Journal.ExportMarkdown()
+	if err != nil {
+		return JournalExportResult{}, err
+	}
+	dir := filepath.Join(s.rt.Paths.DataDir, "exports")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return JournalExportResult{}, err
+	}
+	fileName := "journal-" + time.Now().Format("20060102-150405") + ".md"
+	path := filepath.Join(dir, fileName)
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		return JournalExportResult{}, err
+	}
+	return JournalExportResult{Path: path, FileName: fileName, Count: count}, nil
 }

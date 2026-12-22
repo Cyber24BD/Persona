@@ -104,6 +104,7 @@ The first screen. It shows active projects, tasks due today and overdue tasks, t
 - **Entries** timeline shows recent entries with search, mood filtering, tags, word counts and delete. Unsaved edits auto-save when you switch days.
 - **Stats**: total entries, current and best streak (today still open does not break a streak), average mood, average energy, entries this month and mood distribution.
 - **Today** shows a Daily journal card with today's mood/energy or a prompt to write, and opens the Journal screen.
+- **Export .md** in the Journal header writes all entries (newest first, with mood/energy, tags, gratitude, highlights, challenges and reflections) to `exports/journal-YYYYMMDD-HHmmss.md`.
 - **AI/MCP** tools: `journal_list_entries`, `journal_get_entry`, `journal_get_by_date`, `journal_summary`, `journal_save_entry` (upsert by date) and `journal_delete_entry`, with undo for saves and deletes.
 - Journal entries are included in backups, Cloud Sync (encrypted rows), selective Clear data and tags.
 
@@ -126,6 +127,7 @@ Tabs inside one screen:
 - **Deals**: pipeline board by editable stages (won and lost stages are marked).
 - **Products**: products and services with price, unit and active flag.
 - **Invoices**: auto numbers (`INV-YYYY-NNNN`), line items, tax, discount, payments and computed status (draft, sent, partially paid, paid, overdue, void).
+- **Invoice export**: open an invoice and click **Export HTML** to write a self-contained, print-ready `exports/invoice-<number>.html` (escaped user fields, no scripts or remote resources, CSP restricted to inline styles, A4 print CSS). Open it in any browser and print to PDF.
 - **Money**: income and expense entries with categories and optional receipts.
 - **Time**: start/stop timer or manual entries with billable flags, hourly rate and invoiced state.
 

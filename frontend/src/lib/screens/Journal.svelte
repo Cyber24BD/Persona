@@ -37,6 +37,7 @@
     Check,
     RefreshCw,
     Sparkles,
+    Download,
   } from "lucide-svelte";
 
   let today = $state(todayISO());
@@ -69,6 +70,20 @@
   let filterMood = $state(0);
   let deleteTarget = $state<Entry | null>(null);
   let deleting = $state(false);
+  let exporting = $state(false);
+
+  async function exportMarkdown() {
+    if (exporting) return;
+    exporting = true;
+    try {
+      const res = await JournalService.ExportMarkdown();
+      toasts.success(`Exported ${res.count} journal entr${res.count === 1 ? "y" : "ies"} to exports/${res.fileName}`);
+    } catch (e) {
+      toasts.error(errorMessage(e));
+    } finally {
+      exporting = false;
+    }
+  }
 
   const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -403,6 +418,9 @@
   {#snippet actions()}
     <button class="btn-secondary" onclick={() => void refresh()} disabled={refreshing}>
       <RefreshCw size={15} class={refreshing ? "animate-spin" : ""} /> Refresh
+    </button>
+    <button class="btn-secondary" onclick={() => void exportMarkdown()} disabled={exporting} title="Export all journal entries as Markdown">
+      <Download size={15} /> {exporting ? "Exporting…" : "Export .md"}
     </button>
     <button class="btn-accent" onclick={goToday} disabled={selectedDate === today && !dirty}>
       <CalendarDays size={15} /> Today

@@ -1,6 +1,9 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
+
 	"persona/internal/app"
 	"persona/internal/modules/business"
 )
@@ -9,6 +12,12 @@ import (
 // tracking to the Wails frontend.
 type BusinessService struct {
 	rt *app.Runtime
+}
+
+// InvoiceExportResult reports the printable HTML invoice file written.
+type InvoiceExportResult struct {
+	Path     string `json:"path"`
+	FileName string `json:"fileName"`
 }
 
 func NewBusinessService(rt *app.Runtime) *BusinessService {
@@ -216,6 +225,23 @@ func (s *BusinessService) DeleteInvoice(id int64) error {
 	}
 	emitBusinessChanged("invoice_deleted", id)
 	return nil
+}
+
+// ExportInvoiceHTML writes a print-ready HTML invoice to the exports folder.
+func (s *BusinessService) ExportInvoiceHTML(id int64) (InvoiceExportResult, error) {
+	content, fileName, err := s.rt.Business.ExportInvoiceHTML(id)
+	if err != nil {
+		return InvoiceExportResult{}, err
+	}
+	dir := filepath.Join(s.rt.Paths.DataDir, "exports")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return InvoiceExportResult{}, err
+	}
+	path := filepath.Join(dir, fileName)
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		return InvoiceExportResult{}, err
+	}
+	return InvoiceExportResult{Path: path, FileName: fileName}, nil
 }
 
 func (s *BusinessService) RecordPayment(in business.PaymentInput) (business.Payment, error) {

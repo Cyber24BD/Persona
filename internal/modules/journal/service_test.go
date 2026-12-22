@@ -2,6 +2,7 @@ package journal_test
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"persona/internal/modules"
@@ -154,5 +155,32 @@ func TestSummaryAndDelete(t *testing.T) {
 	}
 	if sum.Total != 2 || sum.CurrentStreak != 1 || sum.BestStreak != 1 {
 		t.Fatalf("summary after delete = %+v", sum)
+	}
+}
+
+func TestExportMarkdown(t *testing.T) {
+	svc := newEnv(t)
+	if _, err := svc.SaveEntry(journal.EntryInput{
+		Date: "2026-12-23", Title: "Launch day", Mood: 5, Energy: 4,
+		Gratitude: "Great team", Highlights: "Shipped", Challenges: "Late start",
+		ReflectionMD: "**Remember** this calm feeling.", Tags: []string{"work"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	md, count, err := svc.ExportMarkdown()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 {
+		t.Fatalf("count = %d", count)
+	}
+	for _, want := range []string{
+		"# Persona Journal", "## 2026-12-23 — Launch day", "Mood: 5/5", "Energy: 4/5",
+		"#work", "### Gratitude", "Great team", "### Highlights", "Shipped",
+		"### Challenges", "Late start", "### Reflection", "**Remember** this calm feeling.",
+	} {
+		if !strings.Contains(md, want) {
+			t.Errorf("markdown export missing %q\n%s", want, md)
+		}
 	}
 }

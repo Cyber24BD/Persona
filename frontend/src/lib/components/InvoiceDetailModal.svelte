@@ -8,7 +8,7 @@
   import { formatDay, todayISO } from "../tasks";
   import { errorMessage } from "../format";
   import { toasts } from "../toast.svelte";
-  import { Pencil, Trash2, Plus, X } from "lucide-svelte";
+  import { Pencil, Trash2, Plus, X, Download } from "lucide-svelte";
 
   let {
     invoice,
@@ -35,6 +35,22 @@
   let error = $state("");
   let deletingPayment = $state<Payment | null>(null);
   let deleteBusy = $state(false);
+  let exporting = $state(false);
+
+  async function exportInvoiceHTML() {
+    if (exporting) return;
+    exporting = true;
+    error = "";
+    try {
+      const res = await BusinessService.ExportInvoiceHTML(invoice.id);
+      toasts.success(`Invoice saved to exports/${res.fileName} — open it in a browser and print to PDF`);
+    } catch (err) {
+      error = errorMessage(err);
+      toasts.error(error);
+    } finally {
+      exporting = false;
+    }
+  }
 
   // Keep the suggested payment amount in step with the balance after reloads.
   $effect(() => {
@@ -97,7 +113,10 @@
       <span class="{meta.chip}">{meta.label}</span>
       <span class="text-[12px] text-muted">Issued {formatDay(invoice.issueDate, true)}</span>
       <span class="text-[12px] text-muted">· Due {formatDay(invoice.dueDate, true)}</span>
-      <div class="ml-auto flex items-center gap-2">
+      <div class="ml-auto flex flex-wrap items-center gap-2">
+        <button class="btn-secondary btn-sm" onclick={() => void exportInvoiceHTML()} disabled={exporting} title="Write a print-ready HTML invoice to the exports folder">
+          <Download size={13} /> {exporting ? "Exporting…" : "Export HTML"}
+        </button>
         <button class="btn-secondary btn-sm" onclick={() => onedit(invoice)}>
           <Pencil size={13} /> Edit
         </button>
