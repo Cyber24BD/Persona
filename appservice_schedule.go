@@ -1,6 +1,9 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
+
 	"persona/internal/app"
 	"persona/internal/modules/schedule"
 )
@@ -9,6 +12,13 @@ import (
 // subscriptions to the Wails frontend.
 type ScheduleService struct {
 	rt *app.Runtime
+}
+
+// ICSExportResult reports the .ics file written to the exports folder.
+type ICSExportResult struct {
+	Path     string `json:"path"`
+	FileName string `json:"fileName"`
+	Count    int    `json:"count"`
 }
 
 func NewScheduleService(rt *app.Runtime) *ScheduleService {
@@ -116,6 +126,24 @@ func (s *ScheduleService) UpdateICSSubscription(in schedule.ICSSubscriptionUpdat
 	}
 	emitScheduleChanged("ics_updated", b.ID)
 	return b, nil
+}
+
+// ExportICS writes an .ics calendar to the exports folder. bookID 0 exports
+// all local events; a book id exports that calendar.
+func (s *ScheduleService) ExportICS(bookID int64) (ICSExportResult, error) {
+	exp, err := s.rt.Schedule.ExportICS(bookID)
+	if err != nil {
+		return ICSExportResult{}, err
+	}
+	dir := filepath.Join(s.rt.Paths.DataDir, "exports")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return ICSExportResult{}, err
+	}
+	path := filepath.Join(dir, exp.FileName)
+	if err := os.WriteFile(path, []byte(exp.Content), 0o644); err != nil {
+		return ICSExportResult{}, err
+	}
+	return ICSExportResult{Path: path, FileName: exp.FileName, Count: exp.Count}, nil
 }
 
 // SyncICSSubscription fetches a feed now and replaces its events.

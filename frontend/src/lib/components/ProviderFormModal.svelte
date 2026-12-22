@@ -30,6 +30,24 @@
   let error = $state("");
   let knownModels = $state<Model[]>([]);
 
+  const presets = [
+    { name: "Ollama", baseUrl: "http://127.0.0.1:11434/v1", model: "" },
+    { name: "LM Studio", baseUrl: "http://127.0.0.1:1234/v1", model: "" },
+    { name: "OpenAI", baseUrl: "https://api.openai.com/v1", model: "" },
+    { name: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", model: "" },
+    { name: "Groq", baseUrl: "https://api.groq.com/openai/v1", model: "" },
+    { name: "DeepSeek", baseUrl: "https://api.deepseek.com/v1", model: "" },
+    { name: "xAI", baseUrl: "https://api.x.ai/v1", model: "" },
+    { name: "Together", baseUrl: "https://api.together.xyz/v1", model: "" },
+  ];
+
+  function applyPreset(p: { name: string; baseUrl: string; model: string }) {
+    name = p.name;
+    baseUrl = p.baseUrl;
+    if (p.model) defaultModel = p.model;
+    error = "";
+  }
+
   onMount(async () => {
     if (!initial?.id) return;
     try {
@@ -81,6 +99,23 @@
   onclose={busy ? () => {} : onclose}
 >
   <form class="space-y-3.5" onsubmit={save}>
+    {#if !isEdit}
+      <div>
+        <span class="label">Quick presets</span>
+        <div class="flex flex-wrap gap-1.5">
+          {#each presets as p (p.name)}
+            <button
+              type="button"
+              class="rounded-full border border-line bg-surface px-2.5 py-1 text-[11.5px] font-medium text-ink2 transition hover:border-accent/50 hover:bg-accentsoft hover:text-accent"
+              onclick={() => applyPreset(p)}
+            >
+              {p.name}
+            </button>
+          {/each}
+        </div>
+        <p class="mt-1 text-[11px] text-muted">Ollama and LM Studio run locally with no API key. Other presets fill the endpoint; paste your key and fetch models after saving.</p>
+      </div>
+    {/if}
     <div>
       <label class="label" for="prov-name">Name</label>
       <input id="prov-name" class="input" bind:value={name} placeholder="OpenAI, KeyRoute, local…" autocomplete="off" />

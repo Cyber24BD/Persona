@@ -7,7 +7,7 @@ Last updated: 2026-12-23
 
 ## Current Status
 
-**Phase:** M16 App lock complete — optional salted-PIN screen lock with secure storage, rate-limited unlock, idle auto-lock, full-screen keypad lock screen, sidebar/top-bar/palette/`Ctrl+Shift+L` manual lock and Settings management; plus M15 Journal, M14 Quick Capture and all earlier milestones complete
+**Phase:** M17 Calendar `.ics` export + AI provider quick presets complete — RFC 5545 export with alarms/repeats and one-click Ollama/LM Studio/OpenAI-compatible presets; M16 App lock, M15 Journal, M14 Quick Capture and all earlier milestones complete
 **Code written:** Yes (app shell, Projects + Kanban boards, Todos, Habits, Notes & Brainstorm, Skills, Schedule, Business, Whiteboards, AI workspace, MCP server + client, Analysis & Updates, Backup & Data, Cloud Sync, Settings, real Today data, Android native host + responsive mobile UI)
 
 ---
@@ -158,6 +158,12 @@ Last updated: 2026-12-23
 - [x] Frontend: `lock.svelte.ts` store; full-screen `LockScreen.svelte` (PIN field, mobile numeric keypad, lockout countdown, profile greeting, auto-focus, secure-storage note); App gates shell behind lock state, blocks shortcuts while locked, idle auto-lock effect, `Ctrl+Shift+L`; sidebar Lock app button; command palette Lock Persona; Settings App lock card (enable, timeout selector, lock now, change PIN, remove PIN) + shortcut row; danger zone copy updated
 - [x] Docs updated; checks: `go test ./internal/app`, full Go tests plain + `sqlite_fts5`, `go vet`, `npm run check`, `npm run build`
 
+### M17 — Calendar export & AI provider presets
+- [x] `schedule.Service.ExportICS(bookID)`: RFC 5545 VCALENDAR for all local events or one calendar book; escaping, 75-octet folding, all-day DATE values, UTC timestamps, descriptions, locations, categories, RRULE and VALARM reminders; tests `export_test.go`
+- [x] Wails `ScheduleService.ExportICS(bookID)` writes `<dataDir>/exports/persona-*.ics` and returns path/file name/count; Schedule header `.ics` export button with toast feedback
+- [x] AI Provider modal quick presets: Ollama, LM Studio (local, no key), OpenAI, OpenRouter, Groq, DeepSeek, xAI, Together; fills name/base URL and keeps existing model mentions
+- [x] Docs updated; checks: schedule tests, `npm run check`, `npm run build`
+
 ---
 
 ## Later Roadmap
@@ -260,6 +266,8 @@ Last updated: 2026-12-23
 | 2026-12-19 | Security audit: local HTTP/MCP server is disabled on Android via `LocalServerSupported() == false` + `server.Options.Disabled`; `/mcp` is not mounted, MCP status reports `Available=false` and hides URL/token, and UI shows an unavailable state. Desktop keeps `127.0.0.1:11436` and existing MCP behavior. |
 | 2026-12-19 | Mobile pixel-perfect pass: shared UI touch targets at least 32 px, mobile-visible hover actions, wrapping toasts with on-screen Dismiss, wrapping whiteboard editor header with labeled inspector controls, Notes library rows/actions, habit mood chips, project tag suggestions, inline inputs, and explicit aria labels; canvas content still scales with whiteboard zoom |
 | 2026-12-19 | SQLite single-connection deadlock fix: business money/time and whiteboards services hydrate related labels only after closing the primary `rows`, preventing nested queries from blocking on `SetMaxOpenConns(1)`; regression tests added for both modules |
+| 2026-12-23 | M17: ICS export builds RFC 5545 lines with CRLF, escapes `\\ ; , newline`, folds at 75 octets without splitting UTF-8 runes, writes all-day dates from local day boundaries, emits UTC times for timed events, includes RRULE/VALARM; `bookID=0` exports all local events while a book id exports that calendar including subscribed feeds |
+| 2026-12-23 | M17: calendar exports go to `<dataDir>/exports/persona-*.ics` like notes exports (no platform path differences; works on Android sandbox); AI provider presets are UI-only fills of the OpenAI-compatible base URL so no backend credential handling changes |
 | 2026-12-23 | M16: App lock is a UI screen lock, not database encryption; PIN hashed with PBKDF2-HMAC-SHA256 + 16-byte random salt, stored only in `internal/secrets` (`app_lock`, JSON v1 with bound iterations) so backups and Cloud Sync never contain it; wrong attempts rate-limited in memory (5 attempts → 30s lockout), constant-time compare, weak PINs rejected |
 | 2026-12-23 | M16: lock state lives in Runtime (starts locked whenever the secret exists; unlock state resets on restart); frontend hides the entire shell until `lock.status` loads and while locked, so shortcuts/overlays cannot open behind the lock screen; idle auto-lock resets on pointer/key/wheel/touch, manual lock via `Ctrl+Shift+L`, sidebar, palette or Settings |
 | 2026-12-23 | M15: Journal is a full module with one entry per date (`entry_date` unique); `SaveEntry` with ID 0 upserts by date so quick daily saving never duplicates; mood and energy are 0 (unset) or 1–5; a completely empty entry is rejected; current streak counts back from today or yesterday when today is still open |

@@ -157,6 +157,13 @@ type Reminder struct {
 	Source        string `json:"source"`
 }
 
+// ICSExport is generated calendar data ready to be written as an .ics file.
+type ICSExport struct {
+	Content  string `json:"content"`
+	Count    int    `json:"count"`
+	FileName string `json:"fileName"`
+}
+
 // LinkDirectory resolves a human label for an event link. It is wired by the
 // app so the schedule module does not import other modules directly.
 type LinkDirectory interface {

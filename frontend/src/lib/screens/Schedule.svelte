@@ -72,6 +72,7 @@
     Cake,
     Layers,
     X,
+    Download,
   } from "lucide-svelte";
 
   const HOUR_H = 48;
@@ -98,6 +99,7 @@
   let categoryFilter = $state("");
   let now = $state(new Date());
   let busyBookId = $state<number | null>(null);
+  let exportingICS = $state(false);
 
   let managerOpen = $state(false);
   let showForm = $state(false);
@@ -507,6 +509,19 @@
     if (diff === -1) return "Yesterday";
     return `${Math.abs(diff)} days ago`;
   }
+
+  async function exportICS() {
+    if (exportingICS) return;
+    exportingICS = true;
+    try {
+      const res = await ScheduleService.ExportICS(0);
+      toasts.success(`Exported ${res.count} event${res.count === 1 ? "" : "s"} to ${res.fileName} in the exports folder`);
+    } catch (e) {
+      toasts.error(errorMessage(e));
+    } finally {
+      exportingICS = false;
+    }
+  }
 </script>
 
 <PageHeader
@@ -550,6 +565,9 @@
       </button>
       <button class="btn-secondary btn-sm" onclick={() => (managerOpen = true)}>
         <CalendarDays size={14} /> Calendars
+      </button>
+      <button class="btn-secondary btn-sm" onclick={() => void exportICS()} disabled={exportingICS} title="Export all local events as an .ics file in the exports folder">
+        <Download size={14} /> {exportingICS ? "Exporting…" : ".ics"}
       </button>
     </div>
   {/snippet}
