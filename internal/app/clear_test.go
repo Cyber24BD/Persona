@@ -51,7 +51,7 @@ func TestClearCategoriesListsAllGroups(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		"projects", "todos", "habits", "notes", "skills", "schedule", "business", "whiteboards",
+		"projects", "todos", "habits", "journal", "notes", "skills", "schedule", "business", "whiteboards",
 		"ai_chats", "ai_providers", "mcp", "reports", "tags", "logs", "attachments", "secrets", "settings",
 	} {
 		if _, ok := keys[want]; !ok {

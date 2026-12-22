@@ -7,7 +7,7 @@ Last updated: 2026-12-23
 
 ## Current Status
 
-**Phase:** M14 Quick Capture complete — Windows, Linux and Android share an on-device natural-language Quick Capture bar (`Ctrl+Shift+Space` / ⚡ button) that creates todos, events, habits and notes with live preview, plus an AI/MCP `capture_quick` tool; previous M12 packaging/QA and M13 Android work remains complete
+**Phase:** M15 Journal complete — a full daily journal module (mood, energy, gratitude, highlights, challenges, Markdown reflection, tags, month mood calendar, streaks, search/filter timeline, Today card, AI/MCP tools with undo, backup/Cloud Sync/clear-data support); Quick Capture (M14) and all earlier milestones remain complete
 **Code written:** Yes (app shell, Projects + Kanban boards, Todos, Habits, Notes & Brainstorm, Skills, Schedule, Business, Whiteboards, AI workspace, MCP server + client, Analysis & Updates, Backup & Data, Cloud Sync, Settings, real Today data, Android native host + responsive mobile UI)
 
 ---
@@ -143,6 +143,14 @@ Last updated: 2026-12-23
 - [x] Tests: parser table tests (todos, events, habits, notes, reminders, repeats, relative times) + service integration tests (create serialization + undo); frontend `svelte-check` + build; docs updated (README, USAGE, ARCHITECTURE, ANDROID parity, PROGRESS)
 - [x] Checks: `go test ./internal/capture ./internal/app`, `go test ./internal/...` (plain + `sqlite_fts5`), `go vet`, `npm run check`, `npm run build`
 
+### M15 — Journal (daily check-in module)
+- [x] `internal/modules/journal` (migration v1 `journal_entries`, unique per date): `SaveEntry` upsert by date, `ListEntries` range/search/tag/mood/limit, `GetEntry`, `GetEntryByDate`, `DeleteEntry`, `Summary` (current/best streak, averages, monthly progress, mood distribution, today-written)
+- [x] Tags via core `tag_links`, activity log, validation limits, single-connection-safe tag hydration, tests `internal/modules/journal/service_test.go`
+- [x] Wails `JournalService` + Runtime wiring + registry module + Today `journal` field; AI/MCP tools `journal_list_entries`, `journal_get_entry`, `journal_get_by_date`, `journal_summary`, `journal_save_entry` (undo restores/creates), `journal_delete_entry` (undo recreates)
+- [x] Backup manifest module/table counts, Cloud Sync spec (`journal_entries` natural key by date, `journal` polymorphic tags), selective Clear data category
+- [x] Frontend `Journal.svelte`: stats cards, editor with mood/energy pickers, gratitude/highlights/challenges, Markdown reflection + preview, tags, delete confirmation, auto-save on day switch, mood-colored month calendar, mood distribution, responsive entry grid with search/mood filter; `journal.ts` mood helpers; sidebar/nav entry; Today Daily journal card; AI drawer quick actions
+- [x] Docs updated (README, USAGE, ARCHITECTURE, ANDROID parity, PROGRESS); checks: journal service tests + app/backup/backupsync tests, `npm run check`, `npm run build`
+
 ---
 
 ## Later Roadmap
@@ -245,6 +253,9 @@ Last updated: 2026-12-23
 | 2026-12-19 | Security audit: local HTTP/MCP server is disabled on Android via `LocalServerSupported() == false` + `server.Options.Disabled`; `/mcp` is not mounted, MCP status reports `Available=false` and hides URL/token, and UI shows an unavailable state. Desktop keeps `127.0.0.1:11436` and existing MCP behavior. |
 | 2026-12-19 | Mobile pixel-perfect pass: shared UI touch targets at least 32 px, mobile-visible hover actions, wrapping toasts with on-screen Dismiss, wrapping whiteboard editor header with labeled inspector controls, Notes library rows/actions, habit mood chips, project tag suggestions, inline inputs, and explicit aria labels; canvas content still scales with whiteboard zoom |
 | 2026-12-19 | SQLite single-connection deadlock fix: business money/time and whiteboards services hydrate related labels only after closing the primary `rows`, preventing nested queries from blocking on `SetMaxOpenConns(1)`; regression tests added for both modules |
+| 2026-12-23 | M15: Journal is a full module with one entry per date (`entry_date` unique); `SaveEntry` with ID 0 upserts by date so quick daily saving never duplicates; mood and energy are 0 (unset) or 1–5; a completely empty entry is rejected; current streak counts back from today or yesterday when today is still open |
+| 2026-12-23 | M15: journal entries sync as `journal_entries` with natural key `journal|<date>` and tag links resolve `journal` to `journal_entries`; backup counts include the module; Clear data has a Journal category; single-connection stores hydrate tags after closing result rows |
+| 2026-12-23 | M15: Today's `TodayView` includes optional today's journal entry; frontend shows a Daily journal card; AI/MCP journal save/delete tools record snapshots so undo restores the previous entry or deletes a newly created one |
 | 2026-12-23 | M14: Quick Capture lives in `internal/capture` (no new tables); one deterministic parser builds a `Parsed` preview and `Service.Create` delegates to the todos/habits/notes/schedule services; book resolution picks the first visible local calendar, creating `Personal` only if none exists |
 | 2026-12-23 | M14: parser is regex-based and offline (RE2, no network); extraction order is kind prefix/probe → tags/priority → repeats/reminders/relative times → duration → dates/periods → clock times; events default to all-day or smart times (`lunch` 12:00, `dinner` 18:30), habit hints infer duration/weekly targets, and notes split title/body on the first newline |
 | 2026-12-23 | M14: `capture_quick` is a write tool (`module=capture`) with undo deleting the created record; `capture.Service` owns the changed hook so UI refreshes use the real module (`todos`/`schedule`/`habits`/`notes`) even when AI or MCP invokes capture |

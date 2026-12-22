@@ -9,6 +9,7 @@ import {
   GraduationCap,
   Briefcase,
   NotebookPen,
+  BookOpen,
   Sparkles,
   Plug,
   ChartColumn,
@@ -25,6 +26,7 @@ export type ScreenId =
   | "schedule"
   | "whiteboards"
   | "habits"
+  | "journal"
   | "skills"
   | "business"
   | "notes"
@@ -162,6 +164,19 @@ export const navGroups: NavGroup[] = [
         subtitle: "Daily check-ins, targets and streaks.",
         tone: "ok",
         milestone: "M3",
+        ready: true,
+        coming: [],
+      },
+      {
+        id: "journal",
+        label: "Journal",
+        icon: BookOpen,
+        section: "Grow",
+        eyebrow: "Grow",
+        title: "Journal",
+        subtitle: "Daily mood, energy, gratitude, highlights and reflection.",
+        tone: "rose",
+        milestone: "M15",
         ready: true,
         coming: [],
       },

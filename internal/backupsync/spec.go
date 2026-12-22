@@ -79,6 +79,7 @@ var tableOrder = []string{
 	"task_comments",
 	"habits",
 	"habit_logs",
+	"journal_entries",
 	"notebooks",
 	"notes",
 	"note_links",
@@ -119,6 +120,7 @@ var polymorphicModules = map[string]string{
 	"projects":         "projects",
 	"todos":            "tasks",
 	"habits":           "habits",
+	"journal":          "journal_entries",
 	"notes":            "notes",
 	"skills":           "skills",
 	"schedule":         "events",
@@ -323,6 +325,17 @@ func buildSpecs() []*Spec {
 					return "", err
 				}
 				return uid + "|" + date, nil
+			},
+		},
+		{
+			Name:   "journal_entries",
+			Module: "journal",
+			Natural: func(row map[string]any, _ uidResolver) (string, error) {
+				date := strings.TrimSpace(strVal(row["entry_date"]))
+				if date == "" {
+					return "", nil
+				}
+				return "journal|" + date, nil
 			},
 		},
 		{

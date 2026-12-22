@@ -5,6 +5,7 @@ import (
 
 	"persona/internal/app"
 	"persona/internal/modules/habits"
+	"persona/internal/modules/journal"
 	"persona/internal/modules/projects"
 	"persona/internal/modules/schedule"
 	"persona/internal/modules/todos"
@@ -35,6 +36,7 @@ type TodayView struct {
 	HabitsDone        int                        `json:"habitsDone"`
 	HabitsTotal       int                        `json:"habitsTotal"`
 	Events            []schedule.EventOccurrence `json:"events"`
+	Journal           *journal.Entry             `json:"journal"`
 	IncomeThisMonth   float64                    `json:"incomeThisMonth"`
 	ExpensesThisMonth float64                    `json:"expensesThisMonth"`
 	ProfitThisMonth   float64                    `json:"profitThisMonth"`
@@ -103,6 +105,10 @@ func (s *TodayService) GetToday(today string) (TodayView, error) {
 	if err != nil {
 		return TodayView{}, err
 	}
+	var journalEntry *journal.Entry
+	if entry, err := s.rt.Journal.GetEntryByDate(today); err == nil {
+		journalEntry = &entry
+	}
 	return TodayView{
 		Today:             today,
 		ActiveProjects:    byStatus["active"],
@@ -118,6 +124,7 @@ func (s *TodayService) GetToday(today string) (TodayView, error) {
 		HabitsDone:        habitBoard.DoneCount,
 		HabitsTotal:       habitBoard.Total,
 		Events:            events,
+		Journal:           journalEntry,
 		IncomeThisMonth:   overview.Revenue,
 		ExpensesThisMonth: overview.Expenses,
 		ProfitThisMonth:   overview.Profit,

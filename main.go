@@ -89,6 +89,7 @@ func main() {
 			application.NewService(NewProjectsService(rt)),
 			application.NewService(NewTodosService(rt)),
 			application.NewService(NewHabitsService(rt)),
+			application.NewService(NewJournalService(rt)),
 			application.NewService(NewNotesService(rt)),
 			application.NewService(NewSkillsService(rt)),
 			application.NewService(NewScheduleService(rt)),

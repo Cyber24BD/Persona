@@ -110,6 +110,7 @@ Persona/
 │  │  ├─ projects/               # projects, boards, columns, articles, updates, collaborators
 │  │  ├─ todos/                  # tasks (project cards + todos), checklists, tags, activity
 │  │  ├─ habits/
+│  │  ├─ journal/                # daily entries, mood/energy, gratitude, highlights, reflection, stats, tags
 │  │  ├─ skills/
 │  │  ├─ notes/                  # notebooks, notes, links, brainstorm cards, FTS, md import/export
 │  │  ├─ business/               # clients, deals, products, invoices, payments, money, time
@@ -284,6 +285,8 @@ Habits module:
 | `habit_slips` | id, habit_id FK, date, time, amount, duration_min, severity (1–5), trigger, mood_before, mood_after, note, created_at, updated_at |
 | `habit_urges` | id, habit_id FK, date, time, intensity (1–5), trigger, note, created_at |
 
+| `journal_entries` | id, entry_date UNIQUE, title, mood (0–5), energy (0–5), gratitude, highlights, challenges, reflection_md, created_at, updated_at |
+
 Skills module:
 
 | Table | Main columns |
@@ -428,6 +431,7 @@ User message
 | business | `business_list_clients`, `business_get_client`, `business_list_invoices`, `business_list_deals`, `business_money_summary`, `business_time_summary` | `business_create_client`, `business_update_client`, `business_create_deal`, `business_move_deal`, `business_create_invoice`, `business_record_payment`, `business_add_money_entry`, `business_log_time`, `business_create_product` | `business_delete_client`, `business_delete_deal`, `business_delete_invoice`, `business_delete_money_entry`, `business_delete_time_entry` |
 | schedule | `schedule_list_events`, `schedule_get_event`, `schedule_list_calendars` | `schedule_create_event`, `schedule_update_event`, `schedule_add_calendar`, `schedule_add_ics` | `schedule_delete_event`, `schedule_delete_calendar` |
 | capture | — | `capture_quick` (natural-language todo/event/habit/note creation with undo) | — |
+| journal | `journal_list_entries`, `journal_get_entry`, `journal_get_by_date`, `journal_summary` | `journal_save_entry` | `journal_delete_entry` |
 | analysis | `analysis_overview`, `analysis_trends`, `updates_list`, `updates_get` | `updates_generate` | `updates_delete` |
 | backup | `backup_list`, `backup_status` | `backup_now` | — |
 

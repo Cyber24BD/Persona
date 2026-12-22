@@ -13,6 +13,7 @@ import (
 	"persona/internal/capture"
 	"persona/internal/modules/business"
 	"persona/internal/modules/habits"
+	"persona/internal/modules/journal"
 	"persona/internal/modules/notes"
 	"persona/internal/modules/projects"
 	"persona/internal/modules/schedule"
@@ -200,7 +201,7 @@ func s(props map[string]string, required ...string) json.RawMessage {
 }
 
 // BuildTools registers every module operation for AI chat (and MCP later).
-func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *notes.Service, sk *skills.Service, sc *schedule.Service, b *business.Service, wb *whiteboards.Service, cap *capture.Service) *ai.Registry {
+func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *notes.Service, sk *skills.Service, sc *schedule.Service, b *business.Service, wb *whiteboards.Service, cap *capture.Service, j *journal.Service) *ai.Registry {
 	reg := ai.NewRegistry()
 	today := func() string { return time.Now().Format("2006-01-02") }
 
@@ -427,6 +428,141 @@ func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *not
 	})
 	addDelete(reg, "habits_delete", "habits", "Delete a habit and its check-ins, slips and urge logs. Always asks approval.", s(map[string]string{"id": tInteger}, "id"),
 		h.DeleteHabit, getHabit, h.CreateHabit)
+
+	// --- Journal ---
+	if j != nil {
+		addRead(reg, "journal_list_entries", "journal", "List daily journal entries newest first. Optional from/to (YYYY-MM-DD), search, tag, mood (1-5) and limit.", s(map[string]string{
+			"from": tString, "to": tString, "search": tString, "tag": tString, "mood": tInteger, "limit": tInteger,
+		}), func(ctx context.Context, raw json.RawMessage) (any, error) {
+			var f journal.EntryFilter
+			if err := decodeArgs(raw, &f); err != nil {
+				return nil, err
+			}
+			return j.ListEntries(f)
+		})
+		addRead(reg, "journal_get_entry", "journal", "Get one journal entry by id.", s(map[string]string{"id": tInteger}, "id"),
+			func(ctx context.Context, raw json.RawMessage) (any, error) {
+				id := idFrom(raw)
+				if id <= 0 {
+					return nil, errors.New("id is required")
+				}
+				return j.GetEntry(id)
+			})
+		addRead(reg, "journal_get_by_date", "journal", "Get the journal entry for a date (YYYY-MM-DD, default today).", s(map[string]string{"date": tString}),
+			func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in struct {
+					Date string `json:"date"`
+				}
+				if err := decodeArgs(raw, &in); err != nil {
+					return nil, err
+				}
+				if strings.TrimSpace(in.Date) == "" {
+					in.Date = today()
+				}
+				return j.GetEntryByDate(in.Date)
+			})
+		addRead(reg, "journal_summary", "journal", "Journal stats: total entries, current and best streaks, average mood and energy, entries written this month, mood counts and whether today is written.", s(map[string]string{"date": tString}),
+			func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in struct {
+					Date string `json:"date"`
+				}
+				if err := decodeArgs(raw, &in); err != nil {
+					return nil, err
+				}
+				if strings.TrimSpace(in.Date) == "" {
+					in.Date = today()
+				}
+				return j.Summary(in.Date)
+			})
+		reg.MustRegister(ai.Tool{
+			Name: "journal_save_entry", Module: "journal", Kind: ai.KindWrite,
+			Description: "Create or update a daily journal entry. date YYYY-MM-DD (default today; one entry per day), title, mood 1-5, energy 1-5, gratitude, highlights, challenges, reflectionMd (Markdown), tags. Saving without id updates the existing entry for that date.",
+			InputSchema: s(map[string]string{
+				"id": tInteger, "date": tString, "title": tString, "mood": tInteger, "energy": tInteger,
+				"gratitude": tString, "highlights": tString, "challenges": tString, "reflectionMd": tString, "tags": tTags,
+			}),
+			Handler: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in journal.EntryInput
+				if err := decodeArgs(raw, &in); err != nil {
+					return nil, err
+				}
+				return j.SaveEntry(in)
+			},
+			Snapshot: func(ctx context.Context, raw json.RawMessage) (json.RawMessage, error) {
+				var in journal.EntryInput
+				if err := decodeArgs(raw, &in); err != nil {
+					return nil, err
+				}
+				var existing journal.Entry
+				var err error
+				if in.ID > 0 {
+					existing, err = j.GetEntry(in.ID)
+				} else {
+					date := strings.TrimSpace(in.Date)
+					if date == "" {
+						date = today()
+					}
+					existing, err = j.GetEntryByDate(date)
+				}
+				if err != nil {
+					return nil, nil // no previous entry: undo will delete the created one
+				}
+				return json.Marshal(existing)
+			},
+			Undo: func(ctx context.Context, before, after json.RawMessage) error {
+				var saved journal.Entry
+				if err := json.Unmarshal(after, &saved); err != nil || saved.ID <= 0 {
+					return errors.New("cannot read the saved journal entry")
+				}
+				trimmed := strings.TrimSpace(string(before))
+				if trimmed == "" || trimmed == "null" {
+					return j.DeleteEntry(saved.ID)
+				}
+				var prev journal.EntryInput
+				if err := json.Unmarshal(before, &prev); err != nil {
+					return errors.New("cannot read the previous journal entry")
+				}
+				prev.ID = saved.ID
+				_, err := j.SaveEntry(prev)
+				return err
+			},
+		})
+		reg.MustRegister(ai.Tool{
+			Name: "journal_delete_entry", Module: "journal", Kind: ai.KindDelete,
+			Description: "Delete a journal entry. Always asks approval.",
+			InputSchema: s(map[string]string{"id": tInteger}, "id"),
+			Handler: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				id := idFrom(raw)
+				if id <= 0 {
+					return nil, errors.New("id is required")
+				}
+				if err := j.DeleteEntry(id); err != nil {
+					return nil, err
+				}
+				return map[string]any{"deleted": true, "id": id}, nil
+			},
+			Snapshot: func(ctx context.Context, raw json.RawMessage) (json.RawMessage, error) {
+				id := idFrom(raw)
+				if id <= 0 {
+					return nil, errors.New("id is required")
+				}
+				e, err := j.GetEntry(id)
+				if err != nil {
+					return nil, err
+				}
+				return json.Marshal(e)
+			},
+			Undo: func(ctx context.Context, before, after json.RawMessage) error {
+				var prev journal.EntryInput
+				if err := json.Unmarshal(before, &prev); err != nil {
+					return errors.New("cannot read the deleted journal entry")
+				}
+				prev.ID = 0
+				_, err := j.SaveEntry(prev)
+				return err
+			},
+		})
+	}
 
 	// --- Notes ---
 	addRead(reg, "notes_list", "notes", "List notes. view: all, pinned, brainstorm or archived.", s(map[string]string{"view": tString, "notebookId": tInteger}),

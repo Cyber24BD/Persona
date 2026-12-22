@@ -94,6 +94,15 @@ func clearSpecs() []clearSpec {
 			modules:     []string{"habits"},
 		},
 		{
+			key:         "journal",
+			label:       "Journal entries",
+			description: "Daily journal entries, reflections, moods, gratitudes and their tags.",
+			tables:      []string{"journal_entries"},
+			tagModules:  []string{"journal"},
+			activity:    []string{"journal"},
+			modules:     []string{"journal"},
+		},
+		{
 			key:         "notes",
 			label:       "Notes & notebooks",
 			description: "Notes, notebooks, links, brainstorm cards and their attachments.",

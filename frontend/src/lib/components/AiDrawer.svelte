@@ -36,6 +36,11 @@
       { label: "Check in on habits", prompt: "Show my habits for today and tell me which ones are still missing." },
       { label: "Streak review", prompt: "Summarize my habit streaks and weekly progress. What is slipping?" },
     ],
+    journal: [
+      { label: "Write today's journal", prompt: "Write a short daily journal entry for today based on my tasks, habits, schedule and mood: title, gratitude, highlights, challenges and a reflection. Show it to me before saving." },
+      { label: "Journal recap", prompt: "Summarize my journal entries from the last 7 days: mood trends, recurring themes and what lifted my energy." },
+      { label: "Reflect on my day", prompt: "Reflect on my day: look at what I finished, what slipped, and write two thoughtful journal prompts for tonight." },
+    ],
     skills: [
       { label: "Practice plan", prompt: "Look at my skills and practice logs. Suggest a 30-minute practice session for each active skill and offer to log it." },
       { label: "Skill progress", prompt: "Summarize my skill progress and which skill needs attention." },

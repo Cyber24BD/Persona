@@ -88,6 +88,15 @@ The first screen. It shows active projects, tasks due today and overdue tasks, t
 - Harm analysis shows total/today/30-day harm, average slip, 30-day daily harm chart, high-risk times of day (morning, afternoon, evening, night), triggers ranked by harm, heaviest day, time lost, clean-day rate and clean milestones.
 - Reminders show as an in-app notification at the set time while Persona is running.
 
+### Journal
+- One entry per day, saved for the date you pick (today by default). Pick **Mood** (1 Rough … 5 Great) and **Energy** (1–5), then add a title, gratitude, highlights, challenges, a Markdown reflection with preview, and tags.
+- The **month calendar** colors days by mood; click any past or today's day to read or edit it. Future days are locked.
+- **Entries** timeline shows recent entries with search, mood filtering, tags, word counts and delete. Unsaved edits auto-save when you switch days.
+- **Stats**: total entries, current and best streak (today still open does not break a streak), average mood, average energy, entries this month and mood distribution.
+- **Today** shows a Daily journal card with today's mood/energy or a prompt to write, and opens the Journal screen.
+- **AI/MCP** tools: `journal_list_entries`, `journal_get_entry`, `journal_get_by_date`, `journal_summary`, `journal_save_entry` (upsert by date) and `journal_delete_entry`, with undo for saves and deletes.
+- Journal entries are included in backups, Cloud Sync (encrypted rows), selective Clear data and tags.
+
 ### Skills
 - Track a skill with category, status, progress (0–100 %) and level.
 - Log practice sessions (minutes, progress change, note) to build a timeline and chart.

@@ -23,6 +23,7 @@
   import { projectIcon, tint } from "../projectStyle";
   import { habitIcon, habitTint, habitTargetText, habitValueText, habitProgress, habitStep, dayTargetValue, formatDuration, formatPoints } from "../habits";
   import { occurrenceColor, formatTimeShort } from "../schedule";
+  import { moodChipClass, moodEmoji, moodLabel } from "../journal";
   import {
     FolderKanban,
     ListChecks,
@@ -34,6 +35,7 @@
     HardDrive,
     ArrowUpRight,
     Zap,
+    BookOpen,
     Activity,
     CircleDot,
     CircleAlert,
@@ -104,7 +106,7 @@
     void loadLists();
     if (!app.status && !app.statusLoading) void app.loadStatus();
     const off = onChanged((e) => {
-      if (e.module === "todos" || e.module === "projects" || e.module === "habits" || e.module === "schedule") {
+      if (e.module === "todos" || e.module === "projects" || e.module === "habits" || e.module === "schedule" || e.module === "journal") {
         void load(true);
         void loadLists();
       }
@@ -620,6 +622,39 @@
       {/if}
     </section>
   </div>
+
+  <!-- Daily journal -->
+  <section class="card flex flex-wrap items-center justify-between gap-4 p-5">
+    <div class="flex min-w-0 items-start gap-3">
+      <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rosesoft text-rose"><BookOpen size={18} /></span>
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-sm font-semibold tracking-[-0.01em]">Daily journal</h2>
+          {#if view?.journal}
+            {#if view.journal.mood > 0}
+              <span class="chip {moodChipClass(view.journal.mood)}">{moodEmoji(view.journal.mood)} {moodLabel(view.journal.mood)}</span>
+            {/if}
+            {#if view.journal.energy > 0}<span class="chip chip-teal"><Zap size={10} /> {view.journal.energy}/5 energy</span>{/if}
+          {:else}
+            <span class="chip-neutral">Not written yet</span>
+          {/if}
+        </div>
+        {#if view?.journal}
+          <p class="mt-1 line-clamp-2 text-[12px] leading-relaxed text-muted">
+            {view.journal.title || "Today's entry"}{#if view.journal.excerpt} · {view.journal.excerpt}{/if}
+          </p>
+        {:else}
+          <p class="mt-1 text-[12px] leading-relaxed text-muted">
+            How did today feel? Take a minute to capture your mood, gratitude and one highlight.
+          </p>
+        {/if}
+      </div>
+    </div>
+    <button class="btn-secondary btn-sm shrink-0" onclick={() => app.navigate("journal")}>
+      {#if view?.journal}Open entry{:else}Write today's entry{/if}
+      <ArrowUpRight size={13} />
+    </button>
+  </section>
 
   <!-- Next steps -->
   <section class="card p-5">
