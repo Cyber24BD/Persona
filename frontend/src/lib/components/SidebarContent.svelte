@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { Sun, Moon, Zap } from "lucide-svelte";
+  import { Sun, Moon, Zap, Lock } from "lucide-svelte";
   import Logo from "./Logo.svelte";
   import { app } from "../stores/app.svelte";
+  import { lock } from "../stores/lock.svelte";
   import { navGroups } from "../nav";
 
   let { onnavigate }: { onnavigate?: () => void } = $props();
@@ -81,6 +82,11 @@
         </div>
       {/if}
     </div>
+    {#if lock.status?.enabled && !lock.status?.locked}
+      <button class="btn-secondary w-full !justify-start" onclick={() => void lock.lock()} title="Lock Persona now (Ctrl+Shift+L)">
+        <Lock size={16} class="text-muted" /> Lock app
+      </button>
+    {/if}
     <button class="btn-secondary w-full !justify-start" onclick={() => app.toggleTheme()}>
       {#if app.dark}
         <Sun size={16} class="text-muted" /> Light mode

@@ -24,6 +24,7 @@ All screens except AI chat and ICS calendar sync work fully offline.
 | `Ctrl+K` | Open the command palette (jump to a screen or toggle the theme) |
 | `/` | Open the command palette when you are not typing in a field |
 | `Ctrl+J` | Open or close the quick AI drawer on any screen |
+| `Ctrl+Shift+L` | Lock Persona now (when app lock is enabled) |
 | `↑` / `↓` | Move through command palette results |
 | `Enter` | Run the selected command |
 | `Esc` | Close a modal, dialog, drawer or the command palette |
@@ -60,6 +61,15 @@ Syntax cheat sheet:
 - **Tags**: `#tag` (for todos, events and habits).
 - **Reminders**: `remind me 15m before`, `reminder 1h before`.
 - `Shift+Enter` adds a new line (useful for notes); `Enter` captures; `Esc` closes. Recent captures are kept locally and can be clicked to reuse.
+
+## App lock (PIN)
+
+- Open **Settings → App lock**, choose a 4–12 digit PIN (avoid `1234`, repeated digits or sequences like `12345`), and enable it. The PIN is hashed with PBKDF2-HMAC-SHA256 and a random salt, then stored in the OS keychain (desktop) or Android Keystore-backed secure storage — never in SQLite, backups, logs or Cloud Sync.
+- When app lock is on, Persona starts locked and shows a full-screen lock screen with numeric keypad on mobile. `Enter` unlocks; five wrong attempts trigger a 30-second lockout. Unlock state resets on restart.
+- **Auto-lock** (Settings): Manual only, 1, 5, 15, 30 or 60 minutes of inactivity. Any pointer, key, wheel or touch activity resets the timer. Locking hides the app UI immediately.
+- **Lock now**: `Ctrl+Shift+L`, the **Lock app** button in the sidebar, command palette → **Lock Persona**, or the **Settings → App lock** button.
+- **Change PIN** requires the current PIN; **Remove app lock** also requires the current PIN.
+- **Forgot PIN**: there is no recovery code. The lock only protects the UI; data is not encrypted by the PIN. If you truly cannot unlock, remove the `app_lock` secret from your OS keychain/secure storage (or clear the fallback `secrets.fallback` entry `app_lock` on disk) — this removes the lock but does not touch data. Clearing **Settings → Danger zone → Clear all data → API keys, tokens, sync key & app lock** also removes it. Keep a backup of your data either way.
 
 ## Screens
 

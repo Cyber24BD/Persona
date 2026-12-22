@@ -17,6 +17,7 @@
   import ToastHost from "./lib/components/ToastHost.svelte";
   import CommandPalette from "./lib/components/CommandPalette.svelte";
   import QuickCapture from "./lib/components/QuickCapture.svelte";
+  import LockScreen from "./lib/components/LockScreen.svelte";
   import ModulePlaceholder from "./lib/components/ModulePlaceholder.svelte";
   import Today from "./lib/screens/Today.svelte";
   import Projects from "./lib/screens/Projects.svelte";
@@ -37,6 +38,7 @@
   import ClearData from "./lib/screens/ClearData.svelte";
   import AiDrawer from "./lib/components/AiDrawer.svelte";
   import { app } from "./lib/stores/app.svelte";
+  import { lock } from "./lib/stores/lock.svelte";
   import { ai } from "./lib/stores/ai.svelte";
   import { mcp } from "./lib/stores/mcp.svelte";
   import { analysis } from "./lib/stores/analysis.svelte";
@@ -73,6 +75,7 @@
   });
 
   function onkeydown(e: KeyboardEvent) {
+    if (lock.status?.enabled && lock.status?.locked) return;
     if (e.key === "Escape" && mobileNavOpen) {
       mobileNavOpen = false;
       return;
@@ -88,6 +91,10 @@
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.code === "Space" || e.key === " ")) {
       e.preventDefault();
       app.openQuickCapture();
+    }
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "l") {
+      e.preventDefault();
+      if (lock.status?.enabled && !lock.status?.locked) void lock.lock();
     }
     if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !app.paletteOpen) {
       const el = e.target as HTMLElement | null;
@@ -108,6 +115,7 @@
       stored = null;
     }
     app.applyTheme(stored === "dark");
+    void lock.init();
     void app.loadStatus();
 
     const updateNet = () => (netOnline = navigator.onLine);
@@ -174,9 +182,42 @@
       offBack();
     };
   });
+
+  // Idle auto-lock: reset on user activity, then lock after the configured
+  // number of minutes. Manual-only (0) never arms a timer.
+  $effect(() => {
+    const st = lock.status;
+    if (!st?.enabled || st.locked || !st.autoLockMinutes || st.autoLockMinutes <= 0) return;
+    const ms = st.autoLockMinutes * 60_000;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const arm = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        void lock.lock();
+      }, ms);
+    };
+    const events: (keyof WindowEventMap)[] = ["pointerdown", "keydown", "wheel", "touchstart"];
+    for (const ev of events) window.addEventListener(ev, arm, { passive: true });
+    const onVis = () => {
+      if (!document.hidden) arm();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    arm();
+    return () => {
+      if (timer) clearTimeout(timer);
+      for (const ev of events) window.removeEventListener(ev, arm);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  });
 </script>
 
 <svelte:window {onkeydown} />
+
+{#if lock.loading}
+  <div class="flex h-dvh items-center justify-center bg-bg text-[12px] text-muted">Unlocking Persona…</div>
+{:else if lock.status?.locked}
+  <LockScreen />
+{:else}
 
 <div class="flex h-dvh min-h-0 bg-bg text-ink">
   <!-- Desktop sidebar (>= 900px) -->
@@ -364,3 +405,5 @@
 <QuickCapture />
 <AiDrawer />
 <ToastHost />
+
+{/if}

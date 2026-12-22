@@ -77,13 +77,14 @@ Persona is a **local-first AI personal manager for one person**. It runs as a na
 | **MCP & Tools** | On desktop, run a local MCP server at `127.0.0.1:11436/mcp` with bearer-token auth and read-only mode; on every platform connect to external `stdio` or `http` MCP servers. Android disables the local listener and shows it as unavailable. |
 | **Analysis & Updates** | Explore cross-module charts and daily/weekly reports with optional AI summaries and Markdown export. |
 | **Backup & Data** | Create one zip backup with a database snapshot, attachments, manifest, and non-secret settings. Schedule backups, restore with validation, export notes as Markdown, and optionally sync devices end-to-end encrypted through Supabase or Firebase with on-demand attachment download. |
-| **Settings** | Configure profile, timezone, week start, currency, theme, local server, data folder, keyboard shortcuts, and app info. |
+| **Settings** | Configure profile, timezone, week start, currency, theme, local server, optional PIN app lock with auto-lock, data folder, keyboard shortcuts, and app info. |
 
 <details>
 <summary><strong>Recent highlights</strong></summary>
 
 - **Quick Capture** (`Ctrl+Shift+Space`): one sentence becomes a task, event, habit or note, with a live preview of the parsed date, time, repeat, priority, tags and reminder — no AI provider needed.
 - **Journal**: a daily check-in with mood, energy, gratitude, highlights, challenges and Markdown reflection, a mood-colored month calendar, streaks and averages, search/filter timeline, and a Today prompt.
+- **App lock**: optional salted-PIN screen lock stored in OS keychain / Android Keystore secure storage, with lock screen keypad, failed-attempt lockout, manual lock (`Ctrl+Shift+L`), and idle auto-lock (1–60 minutes).
 - **Projects** now include categories, tags, clients, collaborators, project updates, and a rich article editor with image uploads, image URLs, and video embeds.
 - **Schedule** now includes event categories, a dedicated Birthday category and yearly birthdays, upcoming birthday lists, category filters, and category-grouped planning views.
 - **Habits** uses a calmer daily check-in layout with clearer progress and multi-habit management.

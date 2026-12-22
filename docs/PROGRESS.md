@@ -7,7 +7,7 @@ Last updated: 2026-12-23
 
 ## Current Status
 
-**Phase:** M15 Journal complete — a full daily journal module (mood, energy, gratitude, highlights, challenges, Markdown reflection, tags, month mood calendar, streaks, search/filter timeline, Today card, AI/MCP tools with undo, backup/Cloud Sync/clear-data support); Quick Capture (M14) and all earlier milestones remain complete
+**Phase:** M16 App lock complete — optional salted-PIN screen lock with secure storage, rate-limited unlock, idle auto-lock, full-screen keypad lock screen, sidebar/top-bar/palette/`Ctrl+Shift+L` manual lock and Settings management; plus M15 Journal, M14 Quick Capture and all earlier milestones complete
 **Code written:** Yes (app shell, Projects + Kanban boards, Todos, Habits, Notes & Brainstorm, Skills, Schedule, Business, Whiteboards, AI workspace, MCP server + client, Analysis & Updates, Backup & Data, Cloud Sync, Settings, real Today data, Android native host + responsive mobile UI)
 
 ---
@@ -151,6 +151,13 @@ Last updated: 2026-12-23
 - [x] Frontend `Journal.svelte`: stats cards, editor with mood/energy pickers, gratitude/highlights/challenges, Markdown reflection + preview, tags, delete confirmation, auto-save on day switch, mood-colored month calendar, mood distribution, responsive entry grid with search/mood filter; `journal.ts` mood helpers; sidebar/nav entry; Today Daily journal card; AI drawer quick actions
 - [x] Docs updated (README, USAGE, ARCHITECTURE, ANDROID parity, PROGRESS); checks: journal service tests + app/backup/backupsync tests, `npm run check`, `npm run build`
 
+### M16 — App lock (PIN security)
+- [x] `internal/app/lock.go`: PBKDF2-HMAC-SHA256 (100k iterations) salted PIN hash stored in `internal/secrets` under `app_lock` (OS keychain / Android Keystore / fallback), constant-time comparison, weak-PIN rejection, 4–12 digits, 5-attempt 30s lockout, lock/unlock state, timeout settings (0/1/5/15/30/60)
+- [x] `SecurityService` Wails adapter (`Status`, `Unlock`, `Lock`, `SetPin`, `ClearPin`, `SetTimeout`) registered in `main.go`; Runtime lock state + atomic fields; app lock secret cleared by Clear data secrets category and excluded from backups/Cloud Sync
+- [x] `internal/app/lock_test.go`: enable/PIN-hash check/wrong PIN/lockout/expiry/unlock, weak PIN rejection, change PIN old-vs-new, clear PIN requires current, timeout validation
+- [x] Frontend: `lock.svelte.ts` store; full-screen `LockScreen.svelte` (PIN field, mobile numeric keypad, lockout countdown, profile greeting, auto-focus, secure-storage note); App gates shell behind lock state, blocks shortcuts while locked, idle auto-lock effect, `Ctrl+Shift+L`; sidebar Lock app button; command palette Lock Persona; Settings App lock card (enable, timeout selector, lock now, change PIN, remove PIN) + shortcut row; danger zone copy updated
+- [x] Docs updated; checks: `go test ./internal/app`, full Go tests plain + `sqlite_fts5`, `go vet`, `npm run check`, `npm run build`
+
 ---
 
 ## Later Roadmap
@@ -253,6 +260,8 @@ Last updated: 2026-12-23
 | 2026-12-19 | Security audit: local HTTP/MCP server is disabled on Android via `LocalServerSupported() == false` + `server.Options.Disabled`; `/mcp` is not mounted, MCP status reports `Available=false` and hides URL/token, and UI shows an unavailable state. Desktop keeps `127.0.0.1:11436` and existing MCP behavior. |
 | 2026-12-19 | Mobile pixel-perfect pass: shared UI touch targets at least 32 px, mobile-visible hover actions, wrapping toasts with on-screen Dismiss, wrapping whiteboard editor header with labeled inspector controls, Notes library rows/actions, habit mood chips, project tag suggestions, inline inputs, and explicit aria labels; canvas content still scales with whiteboard zoom |
 | 2026-12-19 | SQLite single-connection deadlock fix: business money/time and whiteboards services hydrate related labels only after closing the primary `rows`, preventing nested queries from blocking on `SetMaxOpenConns(1)`; regression tests added for both modules |
+| 2026-12-23 | M16: App lock is a UI screen lock, not database encryption; PIN hashed with PBKDF2-HMAC-SHA256 + 16-byte random salt, stored only in `internal/secrets` (`app_lock`, JSON v1 with bound iterations) so backups and Cloud Sync never contain it; wrong attempts rate-limited in memory (5 attempts → 30s lockout), constant-time compare, weak PINs rejected |
+| 2026-12-23 | M16: lock state lives in Runtime (starts locked whenever the secret exists; unlock state resets on restart); frontend hides the entire shell until `lock.status` loads and while locked, so shortcuts/overlays cannot open behind the lock screen; idle auto-lock resets on pointer/key/wheel/touch, manual lock via `Ctrl+Shift+L`, sidebar, palette or Settings |
 | 2026-12-23 | M15: Journal is a full module with one entry per date (`entry_date` unique); `SaveEntry` with ID 0 upserts by date so quick daily saving never duplicates; mood and energy are 0 (unset) or 1–5; a completely empty entry is rejected; current streak counts back from today or yesterday when today is still open |
 | 2026-12-23 | M15: journal entries sync as `journal_entries` with natural key `journal|<date>` and tag links resolve `journal` to `journal_entries`; backup counts include the module; Clear data has a Journal category; single-connection stores hydrate tags after closing result rows |
 | 2026-12-23 | M15: Today's `TodayView` includes optional today's journal entry; frontend shows a Daily journal card; AI/MCP journal save/delete tools record snapshots so undo restores the previous entry or deletes a newly created one |

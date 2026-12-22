@@ -86,6 +86,7 @@ func main() {
 		Description: "AI Personal Management Software",
 		Services: []application.Service{
 			application.NewService(NewAppService(rt)),
+			application.NewService(NewSecurityService(rt)),
 			application.NewService(NewProjectsService(rt)),
 			application.NewService(NewTodosService(rt)),
 			application.NewService(NewHabitsService(rt)),

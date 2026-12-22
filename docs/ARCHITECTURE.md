@@ -450,7 +450,7 @@ The exact list is finalized per module in M2–M11. Every tool has a one-line de
 
 ### 9.2 Wails services
 
-One Wails service per module plus core services. Each lives in `internal/appservice/` and is re-exported from root `appservice_*.go` files (KeyRoute pattern). Names: `TodayService`, `ProjectsService`, `TodosService`, `HabitsService`, `SkillsService`, `NotesService`, `BusinessService`, `ScheduleService`, `CaptureService`, `AIService`, `MCPService`, `AnalysisService`, `BackupService`, `SyncService`, `SettingsService`, `SystemService`.
+One Wails service per module plus core services. Each lives in `internal/appservice/` and is re-exported from root `appservice_*.go` files (KeyRoute pattern). Names: `TodayService`, `ProjectsService`, `TodosService`, `HabitsService`, `JournalService`, `SkillsService`, `NotesService`, `BusinessService`, `ScheduleService`, `CaptureService`, `AIService`, `MCPService`, `AnalysisService`, `BackupService`, `SyncService`, `SecurityService`, `SettingsService`, `SystemService`.
 
 Rules:
 
@@ -604,6 +604,8 @@ The engine is Wails-free and shared by desktop and Android. See `docs/ANDROID.md
 - Markdown rendering is sanitized (DOMPurify) before insert. Video iframes are sandboxed with a referrer policy, PDF previews use sandboxed `data:` iframes with no referrer, and whiteboard embeds accept only public `https://` URLs without `allow-same-origin`.
 - File attachments: stored under `<data dir>/attachments/<module>/<generated-name>`; original name kept in DB. MIME sniffed; size limit setting (default 25 MB per file). Restore validates archive limits before and during extraction.
 - AI cannot run shell commands or read arbitrary files. MCP stdio servers run as local user processes chosen by the user; this is stated in the UI.
+- Optional app lock PIN: PBKDF2-HMAC-SHA256 (100,000 iterations) with a random 16-byte salt stored in `internal/secrets` (never in SQLite, backups, logs or Cloud Sync), constant-time verification, 5-attempt/30s lockout, locked shell on startup/restart and idle auto-lock. The PIN protects the UI, not database encryption; there is no recovery code.
+- Clear data → secrets includes `app_lock` (along with API keys, MCP token, Sync key and sync provider keys) so a full secrets wipe also removes app lock.
 - Frontend CSP (`frontend/index.html`): self scripts/styles, no remote scripts, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`; only self connections, with images/media restricted to self/data/blob and explicit remote media sources.
 - Android WebView: main-frame navigation is allowlisted to `https://wails.localhost`; external `http`/`https` links open in the validated system browser and other schemes are rejected. The Wails bridge uses an origin-scoped `WebMessageListener` + document-start shim (no `addJavascriptInterface`), with message size limits. Manifest permissions and logging are minimized and sanitized.
 

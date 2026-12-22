@@ -3,6 +3,7 @@
   import PageHeader from "../components/PageHeader.svelte";
   import * as AppService from "../../../bindings/persona/appservice";
   import { app } from "../stores/app.svelte";
+  import { lock } from "../stores/lock.svelte";
   import { errorMessage } from "../format";
   import { toasts } from "../toast.svelte";
   import {
@@ -20,6 +21,8 @@
     Save,
     Server,
     Settings as SettingsIcon,
+    ShieldCheck,
+    Lock as LockIcon,
     Sun,
     Trash2,
     TriangleAlert,
@@ -34,12 +37,19 @@
   let saving = $state(false);
   let error = $state("");
   let copied = $state("");
+  let pinBusy = $state(false);
+  let pinError = $state("");
+  let pinNew = $state("");
+  let pinConfirm = $state("");
+  let pinCurrent = $state("");
+  let removePin = $state("");
 
   const shortcuts = [
     { keys: ["Ctrl", "Shift", "Space"], label: "Open Quick Capture from any screen (todo, event, habit or note in one sentence)" },
     { keys: ["Ctrl", "K"], label: "Open the command palette to jump to a screen or run an action" },
     { keys: ["/"], label: "Open search when you are not typing in a field" },
     { keys: ["Ctrl", "J"], label: "Open or close the quick AI drawer" },
+    { keys: ["Ctrl", "Shift", "L"], label: "Lock the app now (when app lock is enabled)" },
     { keys: ["Esc"], label: "Close a modal, dialog, drawer or the command palette" },
     { keys: ["↑", "↓"], label: "Move through command palette results" },
     { keys: ["Enter"], label: "Run the selected command" },
@@ -56,7 +66,7 @@
   async function load() {
     error = "";
     try {
-      const [raw] = await Promise.all([AppService.GetSettings(), app.loadStatus()]);
+      const [raw] = await Promise.all([AppService.GetSettings(), app.loadStatus(), lock.init()]);
       const settings: Record<string, string | undefined> = raw ?? {};
       profileName = settings["profile_name"] ?? "";
       timezone = settings["timezone"] ?? "";
@@ -103,6 +113,93 @@
         }, 1800);
       })
       .catch(() => toasts.error("Could not copy to the clipboard"));
+  }
+
+  function validPinPair(next: string, confirm: string): string {
+    if (!/^\d{4,12}$/.test(next)) return "PIN must be 4 to 12 digits.";
+    if (next !== confirm) return "PIN confirmation does not match.";
+    return "";
+  }
+
+  async function enableLock() {
+    pinError = "";
+    const msg = validPinPair(pinNew, pinConfirm);
+    if (msg) {
+      pinError = msg;
+      return;
+    }
+    pinBusy = true;
+    try {
+      await lock.setPin("", pinNew);
+      pinNew = "";
+      pinConfirm = "";
+      toasts.success("App lock enabled");
+    } catch (e) {
+      pinError = errorMessage(e);
+    } finally {
+      pinBusy = false;
+    }
+  }
+
+  async function changePin() {
+    pinError = "";
+    const msg = validPinPair(pinNew, pinConfirm);
+    if (msg) {
+      pinError = msg;
+      return;
+    }
+    if (!pinCurrent) {
+      pinError = "Enter your current PIN.";
+      return;
+    }
+    pinBusy = true;
+    try {
+      await lock.setPin(pinCurrent, pinNew);
+      pinCurrent = "";
+      pinNew = "";
+      pinConfirm = "";
+      toasts.success("PIN updated");
+    } catch (e) {
+      pinError = errorMessage(e);
+    } finally {
+      pinBusy = false;
+    }
+  }
+
+  async function removeLock() {
+    pinError = "";
+    if (!removePin) {
+      pinError = "Enter your current PIN to remove app lock.";
+      return;
+    }
+    pinBusy = true;
+    try {
+      await lock.clearPin(removePin);
+      removePin = "";
+      toasts.success("App lock removed");
+    } catch (e) {
+      pinError = errorMessage(e);
+    } finally {
+      pinBusy = false;
+    }
+  }
+
+  async function changeTimeout(minutes: number) {
+    pinError = "";
+    try {
+      await lock.setTimeout(minutes);
+      toasts.success(minutes === 0 ? "Auto-lock set to manual only" : `Auto-lock set to ${minutes} minutes`);
+    } catch (e) {
+      pinError = errorMessage(e);
+    }
+  }
+
+  async function lockNow() {
+    try {
+      await lock.lock();
+    } catch (e) {
+      toasts.error(errorMessage(e));
+    }
   }
 </script>
 
@@ -278,6 +375,89 @@
     </div>
   </div>
 
+  <!-- App lock -->
+  <div class="card p-4 lg:col-span-2">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5">
+        <ShieldCheck size={15} class="text-ok" />
+        <h3 class="text-[13px] font-semibold text-ink">App lock</h3>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="chip-{lock.status?.enabled ? 'ok' : 'neutral'}">{lock.status?.enabled ? "Enabled" : "Off"}</span>
+        {#if lock.status?.enabled}<span class="chip-neutral">Auto-lock: {lock.status?.autoLockMinutes === 0 ? "Manual only" : `${lock.status?.autoLockMinutes} min`}</span>{/if}
+      </div>
+    </div>
+    <p class="mt-1 text-xs leading-relaxed text-muted">
+      Optional PIN screen lock for this device. The PIN is hashed with a random salt and kept in the OS keychain or Android Keystore-backed storage — never in the database, backups, logs or Cloud Sync. This locks the app screen; it is not database encryption.
+    </p>
+    {#if pinError}
+      <div class="mt-3 rounded-lg border border-bad/25 bg-badsoft px-3 py-2 text-xs text-bad">{pinError}</div>
+    {/if}
+    {#if !lock.status?.enabled}
+      <div class="mt-3 grid gap-3 sm:grid-cols-2">
+        <div>
+          <label class="label" for="lock-new-pin">New PIN</label>
+          <input id="lock-new-pin" class="input !h-9 text-xs" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="4–12 digits" bind:value={pinNew} />
+        </div>
+        <div>
+          <label class="label" for="lock-confirm-pin">Confirm PIN</label>
+          <input id="lock-confirm-pin" class="input !h-9 text-xs" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Repeat your PIN" bind:value={pinConfirm} />
+        </div>
+      </div>
+      <div class="mt-3 flex flex-wrap items-center gap-2">
+        <button class="btn-accent !h-8 !px-3 !text-xs" onclick={() => void enableLock()} disabled={pinBusy}>
+          {#if pinBusy}<Loader2 size={13} class="animate-spin" />{:else}<LockIcon size={13} />{/if} Enable app lock
+        </button>
+        <span class="text-[11px] text-muted">Avoid 1234, repeated digits or sequences.</span>
+      </div>
+    {:else}
+      <div class="mt-3 grid gap-4 lg:grid-cols-3">
+        <div>
+          <span class="label">Auto-lock after inactivity</span>
+          <select
+            class="input !h-9 text-xs"
+            aria-label="Auto-lock timeout"
+            value={lock.status?.autoLockMinutes ?? 5}
+            onchange={(e) => void changeTimeout(Number((e.currentTarget as HTMLSelectElement).value))}
+          >
+            {#each [0, 1, 5, 15, 30, 60] as m (m)}
+              <option value={m}>{m === 0 ? "Manual lock only" : `${m} minute${m === 1 ? "" : "s"}`}</option>
+            {/each}
+          </select>
+          <p class="mt-1 text-[11px] text-muted">Activity resets the timer. Screen is hidden immediately when locked.</p>
+          <button class="btn-secondary !mt-2 !h-8 !px-3 !text-xs" onclick={() => void lockNow()}>
+            <LockIcon size={13} /> Lock now
+          </button>
+        </div>
+
+        <div>
+          <span class="label">Change PIN</span>
+          <div class="space-y-2">
+            <input class="input !h-9 text-xs" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Current PIN" aria-label="Current PIN" bind:value={pinCurrent} />
+            <div class="grid gap-2 sm:grid-cols-2">
+              <input class="input !h-9 text-xs" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="New PIN" aria-label="New PIN" bind:value={pinNew} />
+              <input class="input !h-9 text-xs" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Confirm new PIN" aria-label="Confirm new PIN" bind:value={pinConfirm} />
+            </div>
+            <button class="btn-secondary !h-8 !px-3 !text-xs" onclick={() => void changePin()} disabled={pinBusy}>
+              <LockIcon size={13} /> Update PIN
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <span class="label">Remove app lock</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <input class="input !h-9 max-w-[170px] text-xs" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Current PIN" aria-label="Current PIN to remove app lock" bind:value={removePin} />
+            <button class="btn-danger !h-9 border border-bad/25 bg-badsoft !px-3" onclick={() => void removeLock()} disabled={pinBusy}>
+              Remove
+            </button>
+          </div>
+          <p class="mt-1 text-[11px] text-muted">Requires the current PIN. Clearing stored secrets in Clear all data also removes app lock.</p>
+        </div>
+      </div>
+    {/if}
+  </div>
+
   <!-- Keyboard shortcuts -->
   <div class="card p-4 lg:col-span-2">
     <div class="flex items-center gap-1.5">
@@ -305,7 +485,7 @@
       <h3 class="text-[13px] font-semibold text-bad">Danger zone</h3>
     </div>
     <p class="mt-1 text-xs leading-relaxed text-muted">
-      Clear all data opens a separate page where you choose exactly which data to delete: projects, tasks, habits, notes, skills, schedule, business, whiteboards, AI chats, providers, MCP servers, reports, tags, logs, attachments, secrets or settings. Deleted data cannot be recovered.
+      Clear all data opens a separate page where you choose exactly which data to delete: projects, tasks, habits, journal entries, notes, skills, schedule, business, whiteboards, AI chats, providers, MCP servers, reports, tags, logs, attachments, secrets (including the app lock PIN) or settings. Deleted data cannot be recovered.
     </p>
     <div class="mt-3 flex flex-wrap items-center gap-2">
       <button class="btn !h-9 border border-bad/25 bg-badsoft !px-3 !text-xs !text-bad hover:border-bad/50" onclick={() => app.navigate("cleardata")}>

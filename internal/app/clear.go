@@ -57,6 +57,7 @@ var appSecretKeys = []string{
 	"sync_key",
 	"sync_supabase_anon_key",
 	"sync_firebase_api_key",
+	"app_lock",
 }
 
 // clearSpecs is the canonical, ordered list of data groups that can be cleared.
@@ -208,8 +209,8 @@ func clearSpecs() []clearSpec {
 		},
 		{
 			key:          "secrets",
-			label:        "API keys, tokens & sync key",
-			description:  "AI provider API keys, the local MCP token and Cloud Sync keys stored in the OS keychain or secure storage.",
+			label:        "API keys, tokens, sync key & app lock",
+			description:  "AI provider API keys, the local MCP token, Cloud Sync keys and the app lock PIN stored in the OS keychain or secure storage.",
 			secrets:      append([]string(nil), appSecretKeys...),
 			providerRefs: true,
 			modules:      []string{"ai", "mcp"},

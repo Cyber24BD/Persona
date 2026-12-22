@@ -65,6 +65,11 @@ type Runtime struct {
 
 	closeOnce sync.Once
 	closeErr  error
+
+	lockMu       sync.Mutex
+	lockFailed   int
+	lockUntil    time.Time
+	lockUnlocked bool
 }
 
 // Start resolves paths, opens the database, runs migrations, starts modules

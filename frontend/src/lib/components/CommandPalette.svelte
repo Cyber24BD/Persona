@@ -1,7 +1,8 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { Search, CornerDownLeft, Moon, Sun, ArrowRight, Zap } from "lucide-svelte";
+  import { Search, CornerDownLeft, Moon, Sun, ArrowRight, Zap, Lock } from "lucide-svelte";
   import { app } from "../stores/app.svelte";
+  import { lock } from "../stores/lock.svelte";
   import { allScreens, toneTiles, type IconComponent } from "../nav";
 
   interface PaletteItem {
@@ -29,6 +30,18 @@
       tone: toneTiles.accent,
       action: () => {
         app.openQuickCapture();
+      },
+    },
+    {
+      id: "action-lock",
+      label: "Lock Persona",
+      sub: lock.status?.enabled ? "Lock the app now · Ctrl+Shift+L" : "Enable app lock in Settings first",
+      group: "Actions",
+      icon: Lock,
+      tone: toneTiles.warn,
+      action: () => {
+        app.paletteOpen = false;
+        if (lock.status?.enabled && !lock.status?.locked) void lock.lock();
       },
     },
     {
