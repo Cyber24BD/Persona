@@ -11,6 +11,7 @@ import (
 	"persona/internal/analysis"
 	"persona/internal/backup"
 	"persona/internal/backupsync"
+	"persona/internal/capture"
 	"persona/internal/mcp"
 	"persona/internal/modules"
 	"persona/internal/modules/business"
@@ -58,6 +59,7 @@ type Runtime struct {
 	Analysis    *analysis.Service
 	Backup      *backup.Service
 	BackupSync  *backupsync.Service
+	Capture     *capture.Service
 
 	closeOnce sync.Once
 	closeErr  error
@@ -102,7 +104,8 @@ func Start(cfg Config) (*Runtime, error) {
 
 	secretsStore := secrets.New(paths.Fallback)
 	aiSvc := ai.NewService(st, secretsStore)
-	aiSvc.SetRegistry(BuildTools(projectsSvc, todosSvc, habitsSvc, notesSvc, skillsSvc, scheduleSvc, businessSvc, whiteboardsSvc))
+	captureSvc := capture.NewService(todosSvc, habitsSvc, notesSvc, scheduleSvc)
+	aiSvc.SetRegistry(BuildTools(projectsSvc, todosSvc, habitsSvc, notesSvc, skillsSvc, scheduleSvc, businessSvc, whiteboardsSvc, captureSvc))
 	mcpSvc := mcp.NewService(st, secretsStore, aiSvc, Version)
 	analysisSvc := analysis.NewService(st, aiSvc, filepath.Join(paths.DataDir, "exports"))
 	rtCtx := context.Background()
@@ -196,6 +199,7 @@ func Start(cfg Config) (*Runtime, error) {
 		Analysis:    analysisSvc,
 		Backup:      backupSvc,
 		BackupSync:  backupSyncSvc,
+		Capture:     captureSvc,
 	}, nil
 }
 

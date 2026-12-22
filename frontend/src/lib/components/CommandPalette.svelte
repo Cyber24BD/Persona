@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { Search, CornerDownLeft, Moon, Sun, ArrowRight } from "lucide-svelte";
+  import { Search, CornerDownLeft, Moon, Sun, ArrowRight, Zap } from "lucide-svelte";
   import { app } from "../stores/app.svelte";
   import { allScreens, toneTiles, type IconComponent } from "../nav";
 
@@ -20,6 +20,17 @@
   let inputEl: HTMLInputElement | undefined = $state();
 
   const actions: PaletteItem[] = [
+    {
+      id: "action-capture",
+      label: "Quick capture",
+      sub: "Turn one sentence into a todo, event, habit or note · Ctrl+Shift+Space",
+      group: "Actions",
+      icon: Zap,
+      tone: toneTiles.accent,
+      action: () => {
+        app.openQuickCapture();
+      },
+    },
     {
       id: "action-theme",
       label: "Toggle light / dark theme",

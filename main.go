@@ -65,6 +65,9 @@ func main() {
 	rt.AI.SetChangedHook(func(module, action string, id int64) {
 		emitChanged(module, action, id)
 	})
+	rt.Capture.SetChangedHook(func(module, action string, id int64) {
+		emitChanged(module, action, id)
+	})
 	rt.MCP.SetEmit(func(name string, payload any) {
 		emit(name, payload)
 	})
@@ -89,6 +92,7 @@ func main() {
 			application.NewService(NewNotesService(rt)),
 			application.NewService(NewSkillsService(rt)),
 			application.NewService(NewScheduleService(rt)),
+			application.NewService(NewCaptureService(rt)),
 			application.NewService(NewBusinessService(rt)),
 			application.NewService(NewWhiteboardService(rt)),
 			application.NewService(NewTodayService(rt)),

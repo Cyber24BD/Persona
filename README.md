@@ -63,6 +63,7 @@ Persona is a **local-first AI personal manager for one person**. It runs as a na
 | Module | What you can do |
 |---|---|
 | **Today** | See tasks due today, overdue work, habits, schedule, active projects, and the latest report in one dashboard. |
+| **Quick Capture** | Press `Ctrl+Shift+Space` (or the ⚡ Capture button) on any screen and type one sentence. On-device parsing turns it into a todo, calendar event, habit, or note with live preview, dates/times, repeats, durations, priorities, tags, reminders, and instant undo for AI/MCP. Works offline on desktop and Android. |
 | **Projects & Kanban** | Organize projects with categories, tags, clients, collaborators, updates, rich article pages, boards, editable columns, drag-and-drop cards, and list views. |
 | **Todos** | Manage project tasks and standalone todos in Today, Upcoming, Inbox, All, and Completed views with priorities, repeats, reminders, and tags. |
 | **Habits** | Track check, count, duration, weekly, and quit/avoid habits with streaks, heatmaps, notes, moods, and reminders. For quitting habits: log slips (time, count, duration, trigger, mood), resisted urges, clean-streak timer, and harm analysis by time of day and trigger. |
@@ -80,6 +81,7 @@ Persona is a **local-first AI personal manager for one person**. It runs as a na
 <details>
 <summary><strong>Recent highlights</strong></summary>
 
+- **Quick Capture** (`Ctrl+Shift+Space`): one sentence becomes a task, event, habit or note, with a live preview of the parsed date, time, repeat, priority, tags and reminder — no AI provider needed.
 - **Projects** now include categories, tags, clients, collaborators, project updates, and a rich article editor with image uploads, image URLs, and video embeds.
 - **Schedule** now includes event categories, a dedicated Birthday category and yearly birthdays, upcoming birthday lists, category filters, and category-grouped planning views.
 - **Habits** uses a calmer daily check-in layout with clearer progress and multi-habit management.

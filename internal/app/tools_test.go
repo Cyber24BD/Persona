@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"persona/internal/capture"
 	"persona/internal/modules"
 	"persona/internal/modules/business"
 	"persona/internal/modules/habits"
@@ -41,7 +42,8 @@ func TestBuildToolsRegistersAllModules(t *testing.T) {
 	if err := reg.ApplyMigrations(st); err != nil {
 		t.Fatal(err)
 	}
-	tools := BuildTools(p, td, hb, nt, sk, sc, bz, wbs)
+	cap := capture.NewService(td, hb, nt, sc)
+	tools := BuildTools(p, td, hb, nt, sk, sc, bz, wbs, cap)
 	list := tools.List()
 	if len(list) < 40 {
 		t.Fatalf("want at least 40 tools, got %d", len(list))

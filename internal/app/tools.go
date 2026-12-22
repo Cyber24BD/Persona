@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"persona/internal/ai"
+	"persona/internal/capture"
 	"persona/internal/modules/business"
 	"persona/internal/modules/habits"
 	"persona/internal/modules/notes"
@@ -36,6 +37,10 @@ func objSchema(props map[string]string, required ...string) json.RawMessage {
 	}
 	b, _ := json.Marshal(m)
 	return b
+}
+
+type captureQuickInput struct {
+	Text string `json:"text"`
 }
 
 func decodeArgs(raw json.RawMessage, dst any) error {
@@ -195,9 +200,26 @@ func s(props map[string]string, required ...string) json.RawMessage {
 }
 
 // BuildTools registers every module operation for AI chat (and MCP later).
-func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *notes.Service, sk *skills.Service, sc *schedule.Service, b *business.Service, wb *whiteboards.Service) *ai.Registry {
+func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *notes.Service, sk *skills.Service, sc *schedule.Service, b *business.Service, wb *whiteboards.Service, cap *capture.Service) *ai.Registry {
 	reg := ai.NewRegistry()
 	today := func() string { return time.Now().Format("2006-01-02") }
+
+	// --- Quick Capture ---
+	if cap != nil {
+		addCreate(reg, "capture_quick", "capture",
+			"Create a todo, calendar event, habit or note from one natural-language sentence. Understands dates (today, tomorrow, friday, Jan 5, 2026-01-05), times (3pm, 15:30, noon), durations (for 1h, 30 min), repeats (every day, every weekday, every monday and wednesday, 3x a week, monthly), priorities (!low, !medium, !high, !urgent), tags (#tag), reminders (remind me 15m before) and explicit prefixes (note:, habit:, event:, quit:).",
+			s(map[string]string{"text": tString}, "text"),
+			func(in captureQuickInput) (capture.Result, error) {
+				return cap.Create(in.Text)
+			},
+			func(after json.RawMessage) error {
+				var res capture.Result
+				if err := json.Unmarshal(after, &res); err != nil {
+					return err
+				}
+				return cap.Undo(res)
+			})
+	}
 
 	// --- Projects ---
 	addRead(reg, "projects_list", "projects", "List projects with their status, dates and tags.", s(map[string]string{"status": tString, "search": tString}),

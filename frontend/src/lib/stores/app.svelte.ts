@@ -25,6 +25,13 @@ class AppState {
   scheduleNew = $state(false);
   // The quick-action AI drawer (Ctrl+J).
   aiDrawerOpen = $state(false);
+  // The universal Quick Capture bar (Ctrl+Shift+Space).
+  quickCaptureOpen = $state(false);
+
+  openQuickCapture() {
+    this.paletteOpen = false;
+    this.quickCaptureOpen = true;
+  }
 
   navigate(id: ScreenId) {
     if (id === "projects") this.projectId = null;
@@ -37,6 +44,7 @@ class AppState {
     }
     this.screen = id;
     this.paletteOpen = false;
+    this.quickCaptureOpen = false;
   }
 
   openSchedule(dateKey?: string, newEvent = false) {

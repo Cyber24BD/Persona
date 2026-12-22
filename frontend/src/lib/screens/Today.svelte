@@ -33,6 +33,7 @@
     Server,
     HardDrive,
     ArrowUpRight,
+    Zap,
     Activity,
     CircleDot,
     CircleAlert,
@@ -229,6 +230,9 @@
   {#snippet actions()}
     <button class="btn-secondary" onclick={() => load(true)} disabled={refreshing}>
       <RefreshCw size={15} class={refreshing ? "animate-spin" : ""} /> Refresh
+    </button>
+    <button class="btn-secondary" onclick={() => app.openQuickCapture()} title="Type one sentence to create a todo, event, habit or note (Ctrl+Shift+Space)">
+      <Zap size={15} class="text-accent" /> Smart capture
     </button>
     <button class="btn-accent" onclick={openCreate}>
       <Plus size={15} /> Quick add

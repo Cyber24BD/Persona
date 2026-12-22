@@ -102,6 +102,7 @@ Persona/
 | Feature area | Shared source of truth | Windows | Linux | Android | Android platform code |
 |---|---|---|---|---|---|
 | Modules/DB/migrations | `internal/modules/**`, `internal/store/**` | yes | yes | yes | same CGO SQLite + `sqlite_fts5` via NDK |
+| Quick Capture | `internal/capture/**`, `frontend/src/lib/components/QuickCapture.svelte` | yes | yes | yes | same parser/service/UI; ⚡ mobile top-bar button (no hardware shortcut dependency) |
 | AI/MCP/analysis | `internal/ai`, `internal/mcp`, `internal/analysis` | yes | yes | yes | same |
 | Local HTTP/MCP server | `internal/server`, `internal/mcp`, `main.go` | yes | yes | no (disabled; UI reports unavailable) | `internal/app/local_server_android.go` disables shared server; `/mcp` hidden; MCP status `Available=false`, URL/token hidden |
 | Cloud Sync (Supabase/Firebase) | `internal/backupsync/**`, `appservice_sync.go` | yes | yes | yes | same API/UX; `platform_android.go` foreground service keeps auto-sync alive |

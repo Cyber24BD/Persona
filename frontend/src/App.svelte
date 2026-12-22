@@ -16,6 +16,7 @@
   import SidebarContent from "./lib/components/SidebarContent.svelte";
   import ToastHost from "./lib/components/ToastHost.svelte";
   import CommandPalette from "./lib/components/CommandPalette.svelte";
+  import QuickCapture from "./lib/components/QuickCapture.svelte";
   import ModulePlaceholder from "./lib/components/ModulePlaceholder.svelte";
   import Today from "./lib/screens/Today.svelte";
   import Projects from "./lib/screens/Projects.svelte";
@@ -83,6 +84,10 @@
       e.preventDefault();
       app.toggleAiDrawer();
     }
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.code === "Space" || e.key === " ")) {
+      e.preventDefault();
+      app.openQuickCapture();
+    }
     if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !app.paletteOpen) {
       const el = e.target as HTMLElement | null;
       const typing =
@@ -121,6 +126,10 @@
     const offBack = registerBackHandler(() => {
       if (mobileNavOpen) {
         mobileNavOpen = false;
+        return true;
+      }
+      if (app.quickCaptureOpen) {
+        app.quickCaptureOpen = false;
         return true;
       }
       if (app.paletteOpen) {
@@ -215,6 +224,14 @@
         </button>
         <div class="flex shrink-0 items-center gap-2 text-xs text-muted">
           <button
+            class="inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-line bg-surface px-2.5 text-xs font-medium text-ink2 transition hover:border-linestrong hover:text-ink"
+            onclick={() => app.openQuickCapture()}
+            title="Quick capture: turn one sentence into a task, event, habit or note (Ctrl+Shift+Space)"
+          >
+            <Zap size={13} class="text-accent" />
+            <span>Capture</span>
+          </button>
+          <button
             class="inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-accent/30 bg-accentsoft px-2.5 text-xs font-medium text-ink transition hover:border-accent/60"
             onclick={() => app.toggleAiDrawer()}
             title="Open quick AI actions (Ctrl+J)"
@@ -250,6 +267,9 @@
             <WifiOff size={13} class="shrink-0 text-warn" aria-label="Offline" />
           {/if}
         </div>
+        <button class="icon-btn !h-9 !w-9 shrink-0" aria-label="Quick capture" onclick={() => app.openQuickCapture()}>
+          <Zap size={17} class="text-accent" />
+        </button>
         <button class="icon-btn !h-9 !w-9 shrink-0" aria-label="Search" onclick={() => (app.paletteOpen = true)}>
           <Search size={17} />
         </button>
@@ -338,5 +358,6 @@
 </div>
 
 <CommandPalette />
+<QuickCapture />
 <AiDrawer />
 <ToastHost />

@@ -115,6 +115,7 @@ Persona/
 │  │  ├─ business/               # clients, deals, products, invoices, payments, money, time
 │  │  ├─ schedule/               # calendar books, events, rrule, ics subscriptions
 │  │  └─ whiteboards/            # whiteboards, flow nodes, templates, embeds
+│  ├─ capture/                   # natural-language Quick Capture parser + service (todos/events/habits/notes)
 │  ├─ analysis/                  # cross-module aggregations + reports
 │  ├─ backup/                    # zip backup, restore, retention, BackupTarget interface
 │  ├─ backupsync/                # E2E encrypted Supabase/Firebase sync engine, providers, attachments
@@ -426,6 +427,7 @@ User message
 | notes | `notes_list`, `notes_get`, `notes_search` | `notes_create`, `notes_update`, `notes_convert_idea` | `notes_delete` |
 | business | `business_list_clients`, `business_get_client`, `business_list_invoices`, `business_list_deals`, `business_money_summary`, `business_time_summary` | `business_create_client`, `business_update_client`, `business_create_deal`, `business_move_deal`, `business_create_invoice`, `business_record_payment`, `business_add_money_entry`, `business_log_time`, `business_create_product` | `business_delete_client`, `business_delete_deal`, `business_delete_invoice`, `business_delete_money_entry`, `business_delete_time_entry` |
 | schedule | `schedule_list_events`, `schedule_get_event`, `schedule_list_calendars` | `schedule_create_event`, `schedule_update_event`, `schedule_add_calendar`, `schedule_add_ics` | `schedule_delete_event`, `schedule_delete_calendar` |
+| capture | — | `capture_quick` (natural-language todo/event/habit/note creation with undo) | — |
 | analysis | `analysis_overview`, `analysis_trends`, `updates_list`, `updates_get` | `updates_generate` | `updates_delete` |
 | backup | `backup_list`, `backup_status` | `backup_now` | — |
 
@@ -444,7 +446,7 @@ The exact list is finalized per module in M2–M11. Every tool has a one-line de
 
 ### 9.2 Wails services
 
-One Wails service per module plus core services. Each lives in `internal/appservice/` and is re-exported from root `appservice_*.go` files (KeyRoute pattern). Names: `TodayService`, `ProjectsService`, `TodosService`, `HabitsService`, `SkillsService`, `NotesService`, `BusinessService`, `ScheduleService`, `AIService`, `MCPService`, `AnalysisService`, `BackupService`, `SyncService`, `SettingsService`, `SystemService`.
+One Wails service per module plus core services. Each lives in `internal/appservice/` and is re-exported from root `appservice_*.go` files (KeyRoute pattern). Names: `TodayService`, `ProjectsService`, `TodosService`, `HabitsService`, `SkillsService`, `NotesService`, `BusinessService`, `ScheduleService`, `CaptureService`, `AIService`, `MCPService`, `AnalysisService`, `BackupService`, `SyncService`, `SettingsService`, `SystemService`.
 
 Rules:
 

@@ -1,13 +1,13 @@
 # Progress Tracker
 
 Project: **Persona — AI Personal Management Software**
-Last updated: 2026-12-19
+Last updated: 2026-12-23
 
 ---
 
 ## Current Status
 
-**Phase:** M12 + Android (M13) complete — Windows portable exe, NSIS installer, Linux binary/`.deb`/AppImage, and Android release APK all built and verified (locally and via the `Desktop Packages` CI workflow), including mobile UI, Android back-navigation QC, the Android security audit fixes, the pixel-perfect mobile UI/UX pass, and SQLite single-connection deadlock fixes
+**Phase:** M14 Quick Capture complete — Windows, Linux and Android share an on-device natural-language Quick Capture bar (`Ctrl+Shift+Space` / ⚡ button) that creates todos, events, habits and notes with live preview, plus an AI/MCP `capture_quick` tool; previous M12 packaging/QA and M13 Android work remains complete
 **Code written:** Yes (app shell, Projects + Kanban boards, Todos, Habits, Notes & Brainstorm, Skills, Schedule, Business, Whiteboards, AI workspace, MCP server + client, Analysis & Updates, Backup & Data, Cloud Sync, Settings, real Today data, Android native host + responsive mobile UI)
 
 ---
@@ -135,6 +135,14 @@ Last updated: 2026-12-19
 - [x] Final post-polish fat release APK (`bin/persona.apk`, 18,970,874 bytes, arm64-v8a + x86_64, SHA-256 `e03082c00acd084bc1e802d1125e74a6d4d07c7cc9a88526895aaf3399ebc742`) and Windows portable `bin/persona.exe` rebuilt from committed `main`; APK verified with `aapt2`/`apksigner`, installed and launched on emulator without crashes; both release distributables committed under `bin/` for direct download
 - [x] Checks: `go test ./internal/...`, `go test -tags sqlite_fts5 ./internal/...`, `go vet`, `npm run check`, `npm run build`, Windows portable regression build, Android debug + release APK builds
 
+### M14 — Quick Capture (universal natural-language capture)
+- [x] `internal/capture`: deterministic on-device parser for kind (todo/event/habit/note), dates (relative, weekday, month name, ISO, `in N days`), times (`3pm`, `15:30`, `noon`, period words, `in N minutes`), duration (`for 1h`, `30 min`), repeats (`daily`, weekday lists, `weekdays`, `Nx a week`, intervals, monthly), priority (`!low`–`!urgent`), tags (`#tag`), reminders (`remind me N min before`), explicit prefixes (`note:`, `habit:`, `event:`, `quit:`) and smart defaults (calendar book, event food times, past-time rollover)
+- [x] `capture.Service` creates records through todos/habits/notes/schedule services (no direct table access), resolves the default local calendar book, emits module changed events, and supports undo for AI/MCP
+- [x] Wails `CaptureService` (`Preview` / `Create`) + `capture_quick` tool registered in the shared AI/MCP tool registry with undo
+- [x] Frontend `QuickCapture.svelte`: Spotlight-style bar with `Ctrl+Shift+Space`, top-bar Capture button, mobile ⚡ button, Today Smart capture, command palette action, live preview chips, warnings, example prompts, recent captures (localStorage), offline/on-device indicator, Android back handling and Settings shortcut table entry
+- [x] Tests: parser table tests (todos, events, habits, notes, reminders, repeats, relative times) + service integration tests (create serialization + undo); frontend `svelte-check` + build; docs updated (README, USAGE, ARCHITECTURE, ANDROID parity, PROGRESS)
+- [x] Checks: `go test ./internal/capture ./internal/app`, `go test ./internal/...` (plain + `sqlite_fts5`), `go vet`, `npm run check`, `npm run build`
+
 ---
 
 ## Later Roadmap
@@ -143,7 +151,8 @@ Last updated: 2026-12-19
 - [ ] Google Calendar two-way sync, CalDAV, `.ics` export
 - [ ] Optional PIN lock
 - [ ] Multi-currency, invoice PDF export, recurring invoices
-- [ ] Advanced recurrence, natural-language quick add
+- [x] Natural-language Quick Capture (`internal/capture`, `Ctrl+Shift+Space`): on-device parser and live preview for todos, events, habits and notes (dates, times, durations, repeats, priorities, tags, reminders), quick-capture service + AI/MCP `capture_quick` tool with undo, responsive modal with example prompts and recent captures, Today/top-bar/mobile entry points, docs and tests
+- [ ] Advanced recurrence (RRULE editor polish), richer natural-language parsing (multi-record sentences, @project mentions)
 - [ ] Note graph view, richer brainstorm canvas
 - [ ] App auto-update, system tray, background reminders
 - [ ] Extra modules (journal, OKR/goals, etc.)
@@ -236,4 +245,8 @@ Last updated: 2026-12-19
 | 2026-12-19 | Security audit: local HTTP/MCP server is disabled on Android via `LocalServerSupported() == false` + `server.Options.Disabled`; `/mcp` is not mounted, MCP status reports `Available=false` and hides URL/token, and UI shows an unavailable state. Desktop keeps `127.0.0.1:11436` and existing MCP behavior. |
 | 2026-12-19 | Mobile pixel-perfect pass: shared UI touch targets at least 32 px, mobile-visible hover actions, wrapping toasts with on-screen Dismiss, wrapping whiteboard editor header with labeled inspector controls, Notes library rows/actions, habit mood chips, project tag suggestions, inline inputs, and explicit aria labels; canvas content still scales with whiteboard zoom |
 | 2026-12-19 | SQLite single-connection deadlock fix: business money/time and whiteboards services hydrate related labels only after closing the primary `rows`, preventing nested queries from blocking on `SetMaxOpenConns(1)`; regression tests added for both modules |
+| 2026-12-23 | M14: Quick Capture lives in `internal/capture` (no new tables); one deterministic parser builds a `Parsed` preview and `Service.Create` delegates to the todos/habits/notes/schedule services; book resolution picks the first visible local calendar, creating `Personal` only if none exists |
+| 2026-12-23 | M14: parser is regex-based and offline (RE2, no network); extraction order is kind prefix/probe → tags/priority → repeats/reminders/relative times → duration → dates/periods → clock times; events default to all-day or smart times (`lunch` 12:00, `dinner` 18:30), habit hints infer duration/weekly targets, and notes split title/body on the first newline |
+| 2026-12-23 | M14: `capture_quick` is a write tool (`module=capture`) with undo deleting the created record; `capture.Service` owns the changed hook so UI refreshes use the real module (`todos`/`schedule`/`habits`/`notes`) even when AI or MCP invokes capture |
+| 2026-12-23 | M14: Quick Capture UI is a shared overlay (`QuickCapture.svelte`) opened from `Ctrl+Shift+Space`, desktop top bar, Android ⚡ top-bar button, Today header, and command palette; live preview debounces `Preview`, recent captures stay in localStorage only, and no platform-specific code is needed |
 | 2026-12-19 | Published ready-to-use release distributables in `bin/` (tracked exceptions in `.gitignore`): `persona.apk` (fat arm64-x86_64 release), `persona.exe` (Windows portable), and `persona.deb` once built; other build output remains ignored |

@@ -20,6 +20,7 @@ All screens except AI chat and ICS calendar sync work fully offline.
 
 | Keys | Action |
 |---|---|
+| `Ctrl+Shift+Space` | Open Quick Capture on any screen (one sentence → todo, event, habit or note) |
 | `Ctrl+K` | Open the command palette (jump to a screen or toggle the theme) |
 | `/` | Open the command palette when you are not typing in a field |
 | `Ctrl+J` | Open or close the quick AI drawer on any screen |
@@ -29,10 +30,41 @@ All screens except AI chat and ICS calendar sync work fully offline.
 
 The command palette lists every screen and action. Type to filter.
 
+## Quick Capture
+
+Quick Capture is the fastest way to put something into Persona. Press `Ctrl+Shift+Space`, click **⚡ Capture** in the top bar, or use the ⚡ button on Android, then type one sentence. A live preview shows exactly what will be created before you press `Enter`. Everything runs on-device and works offline; AI chat and MCP clients can also call the same `capture_quick` tool.
+
+Examples:
+
+| Type this | You get |
+|---|---|
+| `Pay rent tomorrow at 9am #finance !high` | Todo due tomorrow 09:00 with tag `finance` and high priority |
+| `Meeting with Alex next tuesday 3pm for 1h` | Calendar event next Tuesday 15:00–16:00 on your first local calendar |
+| `Lunch with Sam tomorrow` | Event tomorrow at 12:00 (food keywords get a smart default time) |
+| `Standup every weekday at 9:30am` | Repeating event on Mon–Fri |
+| `remind me 15m before meeting with Alex tomorrow at 3pm` | Event with a 15-minute reminder |
+| `Habit: read 30 min every day at 9pm` | Daily habit with a 30-minute target and 21:00 reminder |
+| `Gym 3x a week` | Weekly habit, 3 times per week |
+| `quit: smoking` | Quit/avoid habit |
+| `Note: Launch plan` + Shift+Enter + body text | Note with a title and Markdown body |
+| `meeting in 30 minutes` | Event starting 30 minutes from now |
+
+Syntax cheat sheet:
+
+- **Kind**: default is a todo; use `note:`, `habit:`, `event:`, `todo:`, `task:`, `quit:` / `avoid:` prefixes, or let Persona infer it (event keywords like meeting/lunch/dentist; habit hints like `3x a week`, `every morning`, `30 min every day`).
+- **Dates**: `today`, `tonight`, `tomorrow`, `yesterday`, weekdays (`friday`, `next monday`), `in 3 days`, `next week`, `Jan 5`, `5 Jan 2027`, `2026-12-31`.
+- **Times**: `3pm`, `3:30 pm`, `15:30`, `noon`, `midnight`, `tomorrow morning`, `in 2 hours`. An event with a date but no time becomes an all-day event; a time that already passed today moves the event to tomorrow.
+- **Repeats**: `daily`, `every day`, `every monday and wednesday`, `every weekday`, `3x a week` / `3 times per week`, `every 2 weeks`, `monthly`.
+- **Duration**: `for 1h`, `for 45 min` (event end time or habit duration target).
+- **Priority**: `!low`, `!medium`, `!high`, `!urgent`, or `!1`–`!4`.
+- **Tags**: `#tag` (for todos, events and habits).
+- **Reminders**: `remind me 15m before`, `reminder 1h before`.
+- `Shift+Enter` adds a new line (useful for notes); `Enter` captures; `Esc` closes. Recent captures are kept locally and can be clicked to reuse.
+
 ## Screens
 
 ### Today
-The first screen. It shows active projects, tasks due today and overdue tasks, the habit checklist, today's events, and shortcuts to create a task, note or event. Tick a task or check a habit right on the screen.
+The first screen. It shows active projects, tasks due today and overdue tasks, the habit checklist, today's events, and shortcuts to create a task, note or event. Tick a task or check a habit right on the screen. **Smart capture** opens Quick Capture from the header.
 
 ### Projects & Kanban
 - Create a project with name, description, color, status, dates and optional client.

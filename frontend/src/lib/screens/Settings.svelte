@@ -36,6 +36,7 @@
   let copied = $state("");
 
   const shortcuts = [
+    { keys: ["Ctrl", "Shift", "Space"], label: "Open Quick Capture from any screen (todo, event, habit or note in one sentence)" },
     { keys: ["Ctrl", "K"], label: "Open the command palette to jump to a screen or run an action" },
     { keys: ["/"], label: "Open search when you are not typing in a field" },
     { keys: ["Ctrl", "J"], label: "Open or close the quick AI drawer" },
