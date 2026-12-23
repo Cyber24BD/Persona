@@ -109,6 +109,7 @@ var tableOrder = []string{
 	"mcp_servers",
 	"mcp_server_tools",
 	"reports",
+	"weekly_reviews",
 	"whiteboards",
 	"whiteboard_nodes",
 	"whiteboard_edges",
@@ -596,6 +597,20 @@ func buildSpecs() []*Spec {
 					return "", nil
 				}
 				return kind + "|" + start, nil
+			},
+		},
+		{
+			Name:   "weekly_reviews",
+			Module: "analysis",
+			Refs: []RefSpec{
+				{Column: "report_id", Kind: RefForeignKey, Table: "reports"},
+			},
+			Natural: func(row map[string]any, _ uidResolver) (string, error) {
+				ws := strings.TrimSpace(strVal(row["week_start"]))
+				if ws == "" {
+					return "", nil
+				}
+				return "weekly|" + ws, nil
 			},
 		},
 		{

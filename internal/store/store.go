@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	_ "github.com/mattn/go-sqlite3"
@@ -15,23 +16,45 @@ import (
 
 // Store wraps the local SQLite database.
 type Store struct {
-	db   *sql.DB
-	path string
+	db    *sql.DB
+	path  string
+	epoch atomic.Uint64
 }
 
 func openDB(path string) (*sql.DB, error) {
-	dsn := fmt.Sprintf("file:%s?_busy_timeout=5000&_foreign_keys=on&_journal_mode=WAL&_synchronous=NORMAL", path)
+	dsn := fmt.Sprintf("file:%s?_busy_timeout=5000&_foreign_keys=on&_journal_mode=WAL&_synchronous=NORMAL&_cache_size=-16000&_temp_store=2", path)
 	db, err := sql.Open("sqlite3", dsn)
 	if err != nil {
 		return nil, err
 	}
 	// SQLite is a single writer; limiting connections avoids SQLITE_BUSY churn.
+	// The single connection also makes total_changes() a reliable write version.
 	db.SetMaxOpenConns(1)
 	if err := db.Ping(); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
+	// Keep analytics and large list queries fast on multi-year databases.
+	_, _ = db.Exec(`PRAGMA temp_store = MEMORY; PRAGMA cache_size = -16000; PRAGMA mmap_size = 134217728;`)
 	return db, nil
+}
+
+// DataVersion returns a cheap monotonically changing version for cached
+// analysis results. total_changes() counts every row written on the single
+// connection; epoch separates re-opened/restored database handles.
+func (s *Store) DataVersion() uint64 {
+	if s == nil || s.db == nil {
+		return 0
+	}
+	var changes int64
+	if err := s.db.QueryRow(`SELECT total_changes()`).Scan(&changes); err != nil {
+		changes = 0
+	}
+	epoch := s.epoch.Load()
+	if changes < 0 {
+		changes = 0
+	}
+	return (epoch << 48) | (uint64(changes) & ((1 << 48) - 1))
 }
 
 // Open opens (or creates) the SQLite database at path.
@@ -102,6 +125,7 @@ func (s *Store) reopen() error {
 		return err
 	}
 	s.db = db
+	s.epoch.Add(1)
 	return nil
 }
 

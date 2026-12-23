@@ -55,4 +55,13 @@ CREATE TABLE IF NOT EXISTS task_comments (
 CREATE INDEX IF NOT EXISTS idx_comments_task ON task_comments(task_id);
 `,
 	},
+	{
+		Version: 2,
+		Name:    "todos: analytics indexes for completed and created dates",
+		SQL: `
+CREATE INDEX IF NOT EXISTS idx_tasks_completed_range ON tasks(status, archived_at, completed_at);
+CREATE INDEX IF NOT EXISTS idx_tasks_created_range ON tasks(archived_at, created_at);
+CREATE INDEX IF NOT EXISTS idx_tasks_open_due ON tasks(status, archived_at, due_date);
+`,
+	},
 }

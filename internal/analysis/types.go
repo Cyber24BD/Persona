@@ -2,26 +2,62 @@ package analysis
 
 // ReportStats holds the numbers stored with a report and shown in reports.
 type ReportStats struct {
-	TasksCompleted   int     `json:"tasksCompleted"`
-	TasksCreated     int     `json:"tasksCreated"`
-	TasksOverdue     int     `json:"tasksOverdue"`
-	ActiveProjects   int     `json:"activeProjects"`
-	HabitChecksDone  int     `json:"habitChecksDone"`
-	HabitChecksTotal int     `json:"habitChecksTotal"`
-	HabitRate        int     `json:"habitRate"`
-	BestHabitStreak  int     `json:"bestHabitStreak"`
-	Income           float64 `json:"income"`
-	Expenses         float64 `json:"expenses"`
-	Profit           float64 `json:"profit"`
-	SkillMinutes     int     `json:"skillMinutes"`
-	SkillProgress    int     `json:"skillProgress"`
-	TimeMinutes      int     `json:"timeMinutes"`
-	BillableMinutes  int     `json:"billableMinutes"`
-	JournalEntries   int     `json:"journalEntries"`
-	AverageMood      float64 `json:"averageMood"`
-	AverageEnergy    float64 `json:"averageEnergy"`
-	GoalsActive      int     `json:"goalsActive"`
-	GoalsCompleted   int     `json:"goalsCompleted"`
+	TasksCompleted    int     `json:"tasksCompleted"`
+	TasksCreated      int     `json:"tasksCreated"`
+	TasksOverdue      int     `json:"tasksOverdue"`
+	ActiveProjects    int     `json:"activeProjects"`
+	HabitChecksDone   int     `json:"habitChecksDone"`
+	HabitChecksTotal  int     `json:"habitChecksTotal"`
+	HabitRate         int     `json:"habitRate"`
+	BestHabitStreak   int     `json:"bestHabitStreak"`
+	Income            float64 `json:"income"`
+	Expenses          float64 `json:"expenses"`
+	Profit            float64 `json:"profit"`
+	SkillMinutes      int     `json:"skillMinutes"`
+	SkillProgress     int     `json:"skillProgress"`
+	TimeMinutes       int     `json:"timeMinutes"`
+	BillableMinutes   int     `json:"billableMinutes"`
+	JournalEntries    int     `json:"journalEntries"`
+	AverageMood       float64 `json:"averageMood"`
+	AverageEnergy     float64 `json:"averageEnergy"`
+	GoalsActive       int     `json:"goalsActive"`
+	GoalsCompleted    int     `json:"goalsCompleted"`
+	HabitSlipDays     int     `json:"habitSlipDays"`
+	JournalWrittenPct int     `json:"journalWrittenPct"`
+}
+
+// ForecastPoint is one projected day value on a trend line.
+type ForecastPoint struct {
+	Date  string  `json:"date"`
+	Value float64 `json:"value"`
+}
+
+// MonthlyCount is one month with an event count.
+type MonthlyCount struct {
+	Month string `json:"month"`
+	Count int    `json:"count"`
+}
+
+// WeeklyRatePoint is one week of overall habit completion.
+type WeeklyRatePoint struct {
+	WeekStart string `json:"weekStart"`
+	Label     string `json:"label"`
+	Done      int    `json:"done"`
+	Total     int    `json:"total"`
+	Rate      int    `json:"rate"`
+}
+
+// Correlation is a pairwise relationship between two daily metrics.
+type Correlation struct {
+	Key        string  `json:"key"`
+	LeftLabel  string  `json:"leftLabel"`
+	RightLabel string  `json:"rightLabel"`
+	R          float64 `json:"r"`
+	Strength   string  `json:"strength"`
+	Direction  string  `json:"direction"`
+	Samples    int     `json:"samples"`
+	WindowDays int     `json:"windowDays"`
+	Insight    string  `json:"insight"`
 }
 
 // TaskPoint is one week of completed tasks.
@@ -44,15 +80,20 @@ type ProjectProgress struct {
 
 // HabitAnalysis is one habit's numbers for the selected range.
 type HabitAnalysis struct {
-	ID             int64  `json:"id"`
-	Name           string `json:"name"`
-	Color          string `json:"color"`
-	TargetType     string `json:"targetType"`
-	CompletionRate int    `json:"completionRate"`
-	CurrentStreak  int    `json:"currentStreak"`
-	BestStreak     int    `json:"bestStreak"`
-	DoneDays       int    `json:"doneDays"`
-	EligibleDays   int    `json:"eligibleDays"`
+	ID             int64   `json:"id"`
+	Name           string  `json:"name"`
+	Color          string  `json:"color"`
+	Kind           string  `json:"kind"`
+	TargetType     string  `json:"targetType"`
+	CompletionRate int     `json:"completionRate"`
+	CurrentStreak  int     `json:"currentStreak"`
+	BestStreak     int     `json:"bestStreak"`
+	DoneDays       int     `json:"doneDays"`
+	EligibleDays   int     `json:"eligibleDays"`
+	SlipDays       int     `json:"slipDays"`
+	TrendSlope     float64 `json:"trendSlope"`
+	TrendDirection string  `json:"trendDirection"`
+	ForecastRate   int     `json:"forecastRate"`
 }
 
 // HeatCell is one day of the habit heatmap.
@@ -107,33 +148,48 @@ type JournalDayPoint struct {
 
 // JournalAnalysis summarizes journal entries in the selected range.
 type JournalAnalysis struct {
-	Total          int               `json:"total"`
-	WrittenDays    int               `json:"writtenDays"`
-	AverageMood    float64           `json:"averageMood"`
-	AverageEnergy  float64           `json:"averageEnergy"`
-	MoodTrend      []JournalDayPoint `json:"moodTrend"`
+	Total           int               `json:"total"`
+	WrittenDays     int               `json:"writtenDays"`
+	AverageMood     float64           `json:"averageMood"`
+	AverageEnergy   float64           `json:"averageEnergy"`
+	MoodTrend       []JournalDayPoint `json:"moodTrend"`
+	MoodSlope       float64           `json:"moodSlope"`
+	EnergySlope     float64           `json:"energySlope"`
+	MoodDirection   string            `json:"moodDirection"`
+	EnergyDirection string            `json:"energyDirection"`
+	MoodForecast    []ForecastPoint   `json:"moodForecast"`
+	EnergyForecast  []ForecastPoint   `json:"energyForecast"`
 }
 
 // GoalInsight is one goal row in analysis.
 type GoalInsight struct {
-	ID         int64  `json:"id"`
-	Title      string `json:"title"`
-	Status     string `json:"status"`
-	Category   string `json:"category"`
-	Progress   int    `json:"progress"`
-	TargetDate string `json:"targetDate"`
+	ID              int64   `json:"id"`
+	Title           string  `json:"title"`
+	Status          string  `json:"status"`
+	Category        string  `json:"category"`
+	Progress        int     `json:"progress"`
+	TargetDate      string  `json:"targetDate"`
+	MilestonesTotal int     `json:"milestonesTotal"`
+	MilestonesDone  int     `json:"milestonesDone"`
+	DaysLeft        int     `json:"daysLeft"`
+	Velocity        float64 `json:"velocity"`
+	RequiredPerWeek float64 `json:"requiredPerWeek"`
+	ProjectedDate   string  `json:"projectedDate"`
+	Pace            string  `json:"pace"`
 }
 
 // GoalsAnalysis summarizes goals and milestone progress.
 type GoalsAnalysis struct {
-	Total           int           `json:"total"`
-	Active          int           `json:"active"`
-	Completed       int           `json:"completed"`
-	Paused          int           `json:"paused"`
-	Overdue         int           `json:"overdue"`
-	DueSoon         int           `json:"dueSoon"`
-	AverageProgress int           `json:"averageProgress"`
-	TopGoals        []GoalInsight `json:"topGoals"`
+	Total            int            `json:"total"`
+	Active           int            `json:"active"`
+	Completed        int            `json:"completed"`
+	Paused           int            `json:"paused"`
+	Overdue          int            `json:"overdue"`
+	DueSoon          int            `json:"dueSoon"`
+	AtRisk           int            `json:"atRisk"`
+	AverageProgress  int            `json:"averageProgress"`
+	TopGoals         []GoalInsight  `json:"topGoals"`
+	CompletedByMonth []MonthlyCount `json:"completedByMonth"`
 }
 
 // Analysis is the cross-module analysis payload for a date range.
@@ -148,6 +204,10 @@ type Analysis struct {
 	Projects         []ProjectProgress `json:"projects"`
 	Habits           []HabitAnalysis   `json:"habits"`
 	HabitHeatmap     []HeatCell        `json:"habitHeatmap"`
+	HabitTrend       []WeeklyRatePoint `json:"habitTrend"`
+	HabitForecast    []ForecastPoint   `json:"habitForecast"`
+	Correlations     []Correlation     `json:"correlations"`
+	Insights         []string          `json:"insights"`
 	Monthly          []MonthMoney      `json:"monthly"`
 	TopClients       []ClientIncome    `json:"topClients"`
 	OutstandingTotal float64           `json:"outstandingTotal"`
@@ -157,6 +217,66 @@ type Analysis struct {
 	TimeByProject    []ProjectTime     `json:"timeByProject"`
 	Journal          JournalAnalysis   `json:"journal"`
 	Goals            GoalsAnalysis     `json:"goals"`
+}
+
+// ReviewPrompt is one reflection question in the weekly review wizard.
+type ReviewPrompt struct {
+	Key      string `json:"key"`
+	Question string `json:"question"`
+	Hint     string `json:"hint"`
+}
+
+// WeeklyReview is the wizard payload and saved review for one week.
+type WeeklyReview struct {
+	WeekStart     string          `json:"weekStart"`
+	WeekEnd       string          `json:"weekEnd"`
+	PreviousStart string          `json:"previousStart"`
+	PreviousEnd   string          `json:"previousEnd"`
+	Saved         bool            `json:"saved"`
+	Rating        int             `json:"rating"`
+	Wins          string          `json:"wins"`
+	Challenges    string          `json:"challenges"`
+	Lessons       string          `json:"lessons"`
+	NextFocus     string          `json:"nextFocus"`
+	HabitPlan     string          `json:"habitPlan"`
+	GoalPlan      string          `json:"goalPlan"`
+	Gratitude     string          `json:"gratitude"`
+	Stats         ReportStats     `json:"stats"`
+	PreviousStats ReportStats     `json:"previousStats"`
+	Habits        []HabitAnalysis `json:"habits"`
+	Journal       JournalAnalysis `json:"journal"`
+	Goals         GoalsAnalysis   `json:"goals"`
+	Correlations  []Correlation   `json:"correlations"`
+	AutoWins      []string        `json:"autoWins"`
+	Prompts       []ReviewPrompt  `json:"prompts"`
+	SummaryMD     string          `json:"summaryMd"`
+	ReportID      int64           `json:"reportId"`
+	UpdatedAt     string          `json:"updatedAt"`
+}
+
+// WeeklyReviewInput is what the wizard saves.
+type WeeklyReviewInput struct {
+	WeekStart  string `json:"weekStart"`
+	Rating     int    `json:"rating"`
+	Wins       string `json:"wins"`
+	Challenges string `json:"challenges"`
+	Lessons    string `json:"lessons"`
+	NextFocus  string `json:"nextFocus"`
+	HabitPlan  string `json:"habitPlan"`
+	GoalPlan   string `json:"goalPlan"`
+	Gratitude  string `json:"gratitude"`
+}
+
+// WeeklyReviewDraft is optional AI-suggested wizard text.
+type WeeklyReviewDraft struct {
+	Wins       string `json:"wins"`
+	Challenges string `json:"challenges"`
+	Lessons    string `json:"lessons"`
+	NextFocus  string `json:"nextFocus"`
+	HabitPlan  string `json:"habitPlan"`
+	GoalPlan   string `json:"goalPlan"`
+	Gratitude  string `json:"gratitude"`
+	UsedAI     bool   `json:"usedAi"`
 }
 
 // Report is one stored daily or weekly progress report.

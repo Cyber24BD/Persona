@@ -24,4 +24,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_journal_entries_date ON journal_entries(en
 CREATE INDEX IF NOT EXISTS idx_journal_entries_updated ON journal_entries(updated_at DESC);
 `,
 	},
+	{
+		Version: 2,
+		Name:    "journal: analytics covering index",
+		SQL: `
+CREATE INDEX IF NOT EXISTS idx_journal_entries_range ON journal_entries(entry_date, mood, energy);
+`,
+	},
 }

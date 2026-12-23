@@ -33,4 +33,13 @@ CREATE INDEX IF NOT EXISTS idx_goals_status ON goals(status);
 CREATE INDEX IF NOT EXISTS idx_goal_milestones_goal ON goal_milestones(goal_id);
 `,
 	},
+	{
+		Version: 2,
+		Name:    "goals: analytics indexes for due dates and milestones",
+		SQL: `
+CREATE INDEX IF NOT EXISTS idx_goals_status_target ON goals(status, target_date);
+CREATE INDEX IF NOT EXISTS idx_goals_updated ON goals(updated_at);
+CREATE INDEX IF NOT EXISTS idx_goal_milestones_goal_done ON goal_milestones(goal_id, done);
+`,
+	},
 }

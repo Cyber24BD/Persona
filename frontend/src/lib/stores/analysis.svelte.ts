@@ -1,8 +1,22 @@
 import * as AnalysisService from "../../../bindings/persona/analysisservice";
-import type { Analysis, Report, ReportSettings } from "../../../bindings/persona/internal/analysis/models";
+import type {
+  Analysis,
+  Report,
+  ReportSettings,
+  WeeklyReview,
+  WeeklyReviewDraft,
+  WeeklyReviewInput,
+} from "../../../bindings/persona/internal/analysis/models";
 import { onAnalysisSignal } from "../api/events";
 import { errorMessage } from "../format";
 import { toasts } from "../toast.svelte";
+
+function shiftISO(iso: string, days: number): string {
+  const d = new Date(iso + "T00:00:00Z");
+  if (isNaN(d.getTime())) return iso;
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
 
 class AnalysisState {
   // Analysis screen
@@ -12,6 +26,14 @@ class AnalysisState {
   data = $state<Analysis | null>(null);
   loading = $state(false);
   error = $state("");
+
+  // Weekly review wizard
+  reviewOpen = $state(false);
+  review = $state<WeeklyReview | null>(null);
+  reviewLoading = $state(false);
+  reviewSaving = $state(false);
+  reviewDrafting = $state(false);
+  reviewError = $state("");
 
   // Updates screen
   reports = $state<Report[]>([]);
@@ -24,6 +46,75 @@ class AnalysisState {
     return onAnalysisSignal("analysis:reports", () => {
       void this.loadReports();
     });
+  }
+
+  async openReview(date = "") {
+    this.reviewOpen = true;
+    this.reviewError = "";
+    await this.loadReview(date);
+  }
+
+  closeReview() {
+    this.reviewOpen = false;
+    this.reviewError = "";
+  }
+
+  async loadReview(date = "", silent = false) {
+    if (!silent) this.reviewLoading = true;
+    try {
+      this.review = await AnalysisService.GetWeeklyReview(date ?? "");
+      this.reviewError = "";
+    } catch (e) {
+      this.reviewError = errorMessage(e);
+      if (!silent) toasts.error(this.reviewError);
+    } finally {
+      if (!silent) this.reviewLoading = false;
+    }
+  }
+
+  async shiftReviewWeek(delta: number) {
+    if (delta === 0) {
+      await this.loadReview("");
+      return;
+    }
+    const base = this.review ? shiftISO(this.review.weekStart, delta) : "";
+    await this.loadReview(base);
+  }
+
+  async saveReview(input: WeeklyReviewInput): Promise<WeeklyReview | null> {
+    if (this.reviewSaving) return null;
+    this.reviewSaving = true;
+    this.reviewError = "";
+    try {
+      const saved = await AnalysisService.SaveWeeklyReview(input);
+      this.review = saved;
+      toasts.success("Weekly review saved");
+      await this.loadReports();
+      return saved;
+    } catch (e) {
+      this.reviewError = errorMessage(e);
+      toasts.error(this.reviewError);
+      return null;
+    } finally {
+      this.reviewSaving = false;
+    }
+  }
+
+  async draftReview(date = ""): Promise<WeeklyReviewDraft | null> {
+    if (this.reviewDrafting) return null;
+    this.reviewDrafting = true;
+    this.reviewError = "";
+    try {
+      const draft = await AnalysisService.DraftWeeklyReview(date ?? "");
+      toasts.info("AI draft ready — edit anything before saving");
+      return draft;
+    } catch (e) {
+      this.reviewError = errorMessage(e);
+      toasts.error(this.reviewError);
+      return null;
+    } finally {
+      this.reviewDrafting = false;
+    }
   }
 
   async loadAnalysis() {

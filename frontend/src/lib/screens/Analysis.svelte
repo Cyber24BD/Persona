@@ -3,19 +3,24 @@
   import PageHeader from "../components/PageHeader.svelte";
   import { analysis } from "../stores/analysis.svelte";
   import { formatMoney, formatNumber } from "../format";
-  import type { HeatCell } from "../../../bindings/persona/internal/analysis/models";
+  import type { HeatCell, GoalInsight } from "../../../bindings/persona/internal/analysis/models";
   import {
     Briefcase,
     BookOpen,
+    CalendarCheck,
     CalendarRange,
     Clock,
     Flame,
     FolderKanban,
     GraduationCap,
     ListChecks,
+    Minus,
     RefreshCw,
     Smile,
+    Sparkles,
     Target,
+    TrendingDown,
+    TrendingUp,
     Wallet,
     Zap,
   } from "lucide-svelte";
@@ -48,6 +53,95 @@
   const journal = $derived(data?.journal ?? null);
   const goals = $derived(data?.goals ?? null);
   const journalTrend = $derived((journal?.moodTrend ?? []).slice(-60));
+  const insights = $derived(data?.insights ?? []);
+  const correlations = $derived(data?.correlations ?? []);
+  const habitTrend = $derived(data?.habitTrend ?? []);
+  const habitForecast = $derived(data?.habitForecast ?? []);
+
+  const journalChart = $derived.by(() => {
+    const actual = (journal?.moodTrend ?? []).slice(-45).map((p) => ({
+      date: p.date,
+      mood: p.mood,
+      energy: p.energy,
+      forecast: false,
+    }));
+    const fc = (journal?.moodForecast ?? []).map((p) => ({
+      date: p.date,
+      mood: p.value,
+      energy: 0,
+      forecast: true,
+    }));
+    return [...actual, ...fc];
+  });
+
+  const habitChart = $derived.by(() => {
+    const actual = habitTrend.slice(-20).map((p) => ({
+      key: p.weekStart,
+      label: p.label,
+      rate: p.rate,
+      done: p.done,
+      total: p.total,
+      forecast: false,
+    }));
+    const fc = habitForecast.map((p, i) => ({
+      key: p.date,
+      label: `+${i + 1}w`,
+      rate: p.value,
+      done: 0,
+      total: 0,
+      forecast: true,
+    }));
+    return [...actual, ...fc];
+  });
+
+  function trendTone(dir: string): string {
+    if (dir === "up") return "text-ok";
+    if (dir === "down") return "text-warn";
+    return "text-muted";
+  }
+
+  function slopeText(slope: number): string {
+    return `${slope > 0 ? "+" : ""}${slope.toFixed(2)}/wk`;
+  }
+
+  function paceChip(pace: string): string {
+    switch (pace) {
+      case "done":
+      case "on_track":
+        return "chip-ok";
+      case "at_risk":
+      case "overdue":
+        return "chip-bad";
+      case "behind":
+        return "chip-warn";
+      default:
+        return "chip-neutral";
+    }
+  }
+
+  function paceLabel(pace: string): string {
+    return pace.replace("_", " ");
+  }
+
+  function goalMeta(g: GoalInsight): string {
+    const parts: string[] = [];
+    if (g.milestonesTotal > 0) parts.push(`${g.milestonesDone}/${g.milestonesTotal} milestones`);
+    if (g.status === "completed") return parts.join(" · ") || "Completed";
+    if (g.status === "paused") {
+      parts.push("paused");
+      return parts.join(" · ");
+    }
+    if (g.targetDate) {
+      if (g.daysLeft < 0) parts.push(`${Math.abs(g.daysLeft)}d overdue`);
+      else if (g.daysLeft === 0) parts.push("due today");
+      else parts.push(`${g.daysLeft}d left`);
+      if (g.requiredPerWeek > 0) parts.push(`${g.requiredPerWeek.toFixed(1)}%/wk needed`);
+      if (g.projectedDate) parts.push(`projected ${g.projectedDate}`);
+    } else if (g.projectedDate) {
+      parts.push(`projected ${g.projectedDate}`);
+    }
+    return parts.join(" · ");
+  }
 
   function moodBarClass(mood: number): string {
     if (mood >= 4) return "bg-ok";
@@ -151,6 +245,9 @@
   subtitle="See how your habits, tasks, projects, money, skills and time are going across one date range."
 >
   {#snippet actions()}
+    <button class="btn-accent" onclick={() => void analysis.openReview("")}>
+      <CalendarCheck size={15} /> Weekly review
+    </button>
     <button class="btn-secondary" onclick={() => void analysis.loadAnalysis()} disabled={analysis.loading}>
       <RefreshCw size={15} class={analysis.loading ? "animate-spin" : ""} /> Refresh
     </button>
@@ -205,6 +302,22 @@
 {#if !data}
   <div class="card p-10 text-center text-xs text-muted">Loading analysis…</div>
 {:else}
+  {#if insights.length > 0}
+    <div class="card mb-4 p-3.5">
+      <div class="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted">
+        <Sparkles size={12} class="text-accent" /> What stands out
+      </div>
+      <ul class="mt-2 grid gap-1.5 sm:grid-cols-2">
+        {#each insights as insight, i (i)}
+          <li class="flex gap-2 text-[12px] leading-relaxed text-ink2">
+            <span class="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent"></span>
+            <span>{insight}</span>
+          </li>
+        {/each}
+      </ul>
+    </div>
+  {/if}
+
   <!-- KPI strip -->
   <div class="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
     <div class="card p-4">
@@ -253,35 +366,60 @@
       <div class="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 class="flex items-center gap-1.5 text-[13px] font-semibold text-ink"><BookOpen size={14} class="text-rose" /> Journal & mood</h3>
-          <p class="mt-0.5 text-xs text-muted">Mood and energy from daily entries in this range.</p>
+          <p class="mt-0.5 text-xs text-muted">Mood, energy and a 7-day mood forecast from daily entries in this range.</p>
         </div>
-        {#if journal && journal.averageMood > 0}
-          <span class="chip {moodChipClass(Math.round(journal.averageMood))}">
-            {moodEmoji(Math.round(journal.averageMood))} {moodLabel(Math.round(journal.averageMood))} · {journal.averageMood.toFixed(1)}/5
-          </span>
-        {/if}
+        <div class="flex flex-wrap items-center justify-end gap-1.5">
+          {#if journal && journal.writtenDays >= 3 && journal.moodSlope !== 0}
+            <span class="chip {journal.moodDirection === 'up' ? 'chip-ok' : journal.moodDirection === 'down' ? 'chip-warn' : 'chip-neutral'}" title="Mood change per week (linear trend)">
+              {#if journal.moodDirection === "up"}<TrendingUp size={11} />{:else if journal.moodDirection === "down"}<TrendingDown size={11} />{:else}<Minus size={11} />{/if}
+              {slopeText(journal.moodSlope)}
+            </span>
+          {/if}
+          {#if journal && journal.averageMood > 0}
+            <span class="chip {moodChipClass(Math.round(journal.averageMood))}">
+              {moodEmoji(Math.round(journal.averageMood))} {moodLabel(Math.round(journal.averageMood))} · {journal.averageMood.toFixed(1)}/5
+            </span>
+          {/if}
+        </div>
       </div>
       <div class="mt-3 flex flex-wrap items-center gap-2 text-[11.5px]">
         <span class="chip-neutral"><Smile size={11} /> {journal?.writtenDays ?? 0} days written</span>
         <span class="chip-neutral"><Zap size={11} /> avg energy {(journal?.averageEnergy ?? 0).toFixed(1)}/5</span>
+        {#if data.summary.journalWrittenPct > 0}
+          <span class="chip-neutral">{data.summary.journalWrittenPct}% of range days</span>
+        {/if}
+        {#if journal && journal.writtenDays >= 3 && journal.energySlope !== 0}
+          <span class="inline-flex items-center gap-1 text-[11px] font-medium {trendTone(journal.energyDirection)}">
+            {#if journal.energyDirection === "up"}<TrendingUp size={11} />{:else if journal.energyDirection === "down"}<TrendingDown size={11} />{:else}<Minus size={11} />{/if}
+            energy {slopeText(journal.energySlope)}
+          </span>
+        {/if}
       </div>
       {#if journalTrend.length === 0}
         <p class="py-8 text-center text-xs text-muted">No journal entries in this range. Write a quick check-in to see your mood trend here.</p>
       {:else}
-        <div class="mt-4 flex h-28 items-end gap-1 border-b border-line" role="img" aria-label="Journal mood trend">
-          {#each journalTrend as p (p.date)}
-            <div class="group flex h-full min-w-[4px] flex-1 flex-col justify-end" title={`${p.date}: mood ${p.mood || "–"}/5, energy ${p.energy || "–"}/5`}>
+        <div class="mt-4 flex h-28 items-end gap-1 border-b border-line" role="img" aria-label="Journal mood trend and 7-day forecast">
+          {#each journalChart as p (p.date)}
+            <div
+              class="group flex h-full min-w-[4px] flex-1 flex-col justify-end"
+              title={`${p.date}: mood ${p.mood || "–"}/5${p.energy ? `, energy ${p.energy}/5` : ""}${p.forecast ? " (forecast)" : ""}`}
+            >
               <div
-                class="w-full rounded-t transition group-hover:opacity-80 {moodBarClass(p.mood)}"
+                class="w-full rounded-t transition group-hover:opacity-80 {moodBarClass(p.mood)} {p.forecast ? 'opacity-45 ring-1 ring-inset ring-ink/15' : ''}"
                 style={`height:${p.mood > 0 ? Math.max(6, (p.mood / 5) * 100) : 2}%`}
               ></div>
             </div>
           {/each}
         </div>
-        <div class="mt-1.5 flex items-center justify-between text-[10px] text-muted">
-          <span>{journalTrend[0]?.date}</span>
-          <span>Last {journalTrend.length} entries in range</span>
-          <span>{journalTrend[journalTrend.length - 1]?.date}</span>
+        <div class="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] text-muted">
+          <span>{journalChart[0]?.date}</span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="inline-flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-sm bg-ok"></span> logged</span>
+            {#if (journal?.moodForecast ?? []).length > 0}
+              <span class="inline-flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-sm border border-dashed border-ink/30 bg-ok/40"></span> 7-day forecast</span>
+            {/if}
+          </span>
+          <span>{journalChart[journalChart.length - 1]?.date}</span>
         </div>
       {/if}
     </div>
@@ -290,9 +428,12 @@
       <div class="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 class="flex items-center gap-1.5 text-[13px] font-semibold text-ink"><Target size={14} class="text-violet" /> Goals progress</h3>
-          <p class="mt-0.5 text-xs text-muted">Milestone-derived progress across all goals.</p>
+          <p class="mt-0.5 text-xs text-muted">Milestone-derived progress, pacing and projected completion.</p>
         </div>
-        <span class="chip-neutral">{goals?.averageProgress ?? 0}% avg active</span>
+        <div class="flex flex-wrap items-center justify-end gap-1.5">
+          {#if goals?.atRisk}<span class="chip-bad">{goals.atRisk} need attention</span>{/if}
+          <span class="chip-neutral">{goals?.averageProgress ?? 0}% avg active</span>
+        </div>
       </div>
       <div class="mt-3 grid grid-cols-2 gap-2 text-[11.5px] sm:grid-cols-4">
         <div class="rounded-lg border border-line bg-bg/40 px-2.5 py-2">
@@ -312,22 +453,34 @@
           <div class="mt-0.5 text-[17px] font-semibold {goals?.overdue ? 'text-bad' : 'text-ink'}">{goals?.overdue ?? 0}</div>
         </div>
       </div>
+      {#if (goals?.completedByMonth?.length ?? 0) > 0}
+        <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted">
+          <span class="font-medium uppercase tracking-[0.08em]">Completed in range:</span>
+          {#each goals?.completedByMonth ?? [] as m (m.month)}
+            <span class="chip-ok">{monthLabel(m.month)} · {m.count}</span>
+          {/each}
+        </div>
+      {/if}
       {#if (goals?.topGoals?.length ?? 0) === 0}
         <p class="py-6 text-center text-xs text-muted">No goals yet. Create one on the Goals screen to track progress here.</p>
       {:else}
-        <div class="mt-3 space-y-2">
+        <div class="mt-3 space-y-2.5">
           {#each goals?.topGoals ?? [] as g (g.id)}
             <div>
               <div class="flex items-center justify-between gap-2 text-[12px]">
                 <span class="flex min-w-0 items-center gap-1.5">
                   <span class="truncate font-medium text-ink">{g.title}</span>
                   {#if g.category}<span class="chip-neutral">{g.category}</span>{/if}
+                  <span class="chip {paceChip(g.pace)}">{paceLabel(g.pace)}</span>
                 </span>
                 <span class="shrink-0 text-[11px] tabular-nums text-muted">{g.progress}%</span>
               </div>
               <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface2">
-                <div class="h-full rounded-full {g.status === 'completed' ? 'bg-ok' : 'bg-violet'}" style={`width:${Math.max(0, Math.min(100, g.progress))}%`}></div>
+                <div class="h-full rounded-full {g.status === 'completed' ? 'bg-ok' : g.pace === 'at_risk' || g.pace === 'overdue' ? 'bg-bad/70' : 'bg-violet'}" style={`width:${Math.max(0, Math.min(100, g.progress))}%`}></div>
               </div>
+              {#if goalMeta(g)}
+                <div class="mt-1 text-[10.5px] text-muted">{goalMeta(g)}</div>
+              {/if}
             </div>
           {/each}
         </div>
@@ -399,10 +552,46 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 class="text-[13px] font-semibold text-ink">Habits</h3>
-          <p class="mt-0.5 text-xs text-muted">Completion, streaks and a daily heatmap. Darker cells mean more habits done.</p>
+          <p class="mt-0.5 text-xs text-muted">Completion, weekly trend, forecast, streaks and a daily heatmap. Darker cells mean more habits done.</p>
         </div>
-        <span class="chip-neutral"><Flame size={11} /> best streak {data.summary.bestHabitStreak} days</span>
+        <div class="flex flex-wrap items-center justify-end gap-1.5">
+          {#if data.summary.habitSlipDays > 0}
+            <span class="chip-warn">{data.summary.habitSlipDays} slip day{data.summary.habitSlipDays === 1 ? "" : "s"}</span>
+          {/if}
+          <span class="chip-neutral"><Flame size={11} /> best streak {data.summary.bestHabitStreak} days</span>
+        </div>
       </div>
+      {#if habitChart.length > 0}
+        <div class="mt-4 rounded-lg border border-line bg-bg/30 px-3 py-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-muted">
+            <span class="font-semibold uppercase tracking-[0.08em]">Weekly completion</span>
+            <span class="inline-flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-sm bg-accent/75"></span> actual</span>
+              {#if habitForecast.length > 0}
+                <span class="inline-flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-sm border border-dashed border-accent/70 bg-accent/20"></span> 4-week forecast</span>
+              {/if}
+            </span>
+          </div>
+          <div class="mt-2.5 flex h-20 items-end gap-1 border-b border-line" role="img" aria-label="Weekly habit completion and forecast">
+            {#each habitChart as p (p.key)}
+              <div
+                class="group flex h-full min-w-[5px] flex-1 flex-col justify-end"
+                title={p.forecast ? `Week of ${p.key} (forecast): ${Math.round(p.rate)}%` : `Week of ${p.key}: ${p.rate}% (${p.done}/${p.total})`}
+              >
+                <div
+                  class="w-full rounded-t transition group-hover:opacity-80 {p.forecast ? 'border border-dashed border-accent/60 bg-accent/20' : 'bg-accent/75 group-hover:bg-accent'}"
+                  style={`height:${Math.max(3, Math.min(100, p.rate))}%`}
+                ></div>
+              </div>
+            {/each}
+          </div>
+          <div class="mt-1 flex items-center justify-between text-[10px] text-muted">
+            <span>{habitChart[0]?.label}</span>
+            <span>{habitChart.length} weeks shown</span>
+            <span>{habitChart[habitChart.length - 1]?.label}</span>
+          </div>
+        </div>
+      {/if}
       {#if heatWeeks.length > 0}
         <div class="mt-4 overflow-x-auto pb-1">
           <div class="flex gap-[3px]">
@@ -429,16 +618,57 @@
                 <div class="flex min-w-0 items-center gap-2">
                   <span class="h-2.5 w-2.5 shrink-0 rounded-full" style={`background:${h.color || "#157f52"}`}></span>
                   <span class="truncate text-[12.5px] font-medium text-ink">{h.name}</span>
-                  <span class="chip-neutral">{h.targetType}</span>
+                  {#if h.kind === "avoid"}<span class="chip-warn">avoid</span>{:else}<span class="chip-neutral">{h.targetType}</span>{/if}
                 </div>
                 <span class="shrink-0 text-[12px] font-semibold text-ink">{h.completionRate}%</span>
               </div>
               <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-surface2">
-                <div class="h-full rounded-full bg-ok" style={`width:${Math.min(100, h.completionRate)}%`}></div>
+                <div class="h-full rounded-full {h.kind === 'avoid' ? 'bg-warn' : 'bg-ok'}" style={`width:${Math.min(100, h.completionRate)}%`}></div>
               </div>
-              <div class="mt-1.5 text-[11px] text-muted">
-                {h.doneDays}/{h.eligibleDays} done · streak {h.currentStreak} (best {h.bestStreak})
+              <div class="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-muted">
+                <span>{h.doneDays}/{h.eligibleDays} done</span>
+                {#if h.kind === "avoid"}<span>· {h.slipDays} slip day{h.slipDays === 1 ? "" : "s"}</span>{/if}
+                <span>· streak {h.currentStreak} (best {h.bestStreak})</span>
+                {#if h.trendDirection !== "flat"}
+                  <span class="inline-flex items-center gap-0.5 font-medium {trendTone(h.trendDirection)}">
+                    · {#if h.trendDirection === "up"}<TrendingUp size={11} />{:else}<TrendingDown size={11} />{/if}
+                    {h.trendSlope > 0 ? "+" : ""}{h.trendSlope.toFixed(1)} pts/wk
+                  </span>
+                {/if}
+                <span>· next ≈ {h.forecastRate}%</span>
               </div>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+
+    <!-- Correlations -->
+    <div class="card p-4 lg:col-span-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="flex items-center gap-1.5 text-[13px] font-semibold text-ink"><Sparkles size={14} class="text-accent" /> Patterns &amp; correlations</h3>
+          <p class="mt-0.5 text-xs text-muted">Daily relationships between mood, energy, habits, tasks, time and skill practice — using up to the last 180 days of this range. Correlation is not causation.</p>
+        </div>
+        <span class="chip-neutral">{correlations.length} pattern{correlations.length === 1 ? "" : "s"}</span>
+      </div>
+      {#if correlations.length === 0}
+        <p class="py-6 text-center text-xs text-muted">Not enough overlapping days yet. Keep logging journal entries, habits and tasks for at least five shared days to unlock correlations.</p>
+      {:else}
+        <div class="mt-3 grid gap-2 sm:grid-cols-2">
+          {#each correlations as c (c.key)}
+            <div class="rounded-lg border border-line bg-bg/40 px-3 py-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="min-w-0 truncate text-[12px] font-medium text-ink">{c.leftLabel} ↔ {c.rightLabel}</span>
+                <span class="chip {c.direction === 'positive' ? 'chip-ok' : 'chip-warn'}">{c.strength}</span>
+              </div>
+              <div class="mt-2 flex items-center gap-2">
+                <div class="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-surface2">
+                  <div class="h-full rounded-full {c.direction === 'positive' ? 'bg-ok' : 'bg-warn'}" style={`width:${Math.min(100, Math.abs(c.r) * 100)}%`}></div>
+                </div>
+                <span class="shrink-0 text-[11px] font-semibold tabular-nums text-ink">r {c.r > 0 ? "+" : ""}{c.r.toFixed(2)}</span>
+              </div>
+              <p class="mt-1.5 text-[11px] leading-relaxed text-muted">{c.insight}</p>
             </div>
           {/each}
         </div>

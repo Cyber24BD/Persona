@@ -191,8 +191,8 @@ func clearSpecs() []clearSpec {
 		{
 			key:         "reports",
 			label:       "Reports & updates",
-			description: "Saved daily and weekly progress reports.",
-			tables:      []string{"reports"},
+			description: "Saved daily and weekly progress reports and weekly review answers.",
+			tables:      []string{"reports", "weekly_reviews"},
 			modules:     []string{"analysis"},
 		},
 		{

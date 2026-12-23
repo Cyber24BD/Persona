@@ -18,6 +18,7 @@
   import CommandPalette from "./lib/components/CommandPalette.svelte";
   import QuickCapture from "./lib/components/QuickCapture.svelte";
   import LockScreen from "./lib/components/LockScreen.svelte";
+  import WeeklyReviewWizard from "./lib/components/WeeklyReviewWizard.svelte";
   import ModulePlaceholder from "./lib/components/ModulePlaceholder.svelte";
   import Today from "./lib/screens/Today.svelte";
   import Projects from "./lib/screens/Projects.svelte";
@@ -415,6 +416,7 @@
 
 <CommandPalette />
 <QuickCapture />
+{#if analysis.reviewOpen}<WeeklyReviewWizard />{/if}
 <AiDrawer />
 <ToastHost />
 

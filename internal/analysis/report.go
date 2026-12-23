@@ -101,7 +101,7 @@ func (s *Service) generateFor(kind string, now time.Time, useAI bool) (Report, e
 		return Report{}, err
 	}
 	today := now.Format(dateLayout)
-	stats, err := s.buildStats(from, to, today)
+	stats, err := s.buildStats(from, to, today, nil)
 	if err != nil {
 		return Report{}, err
 	}

@@ -7,6 +7,7 @@
   import { formatMoney, formatNumber } from "../format";
   import { toasts } from "../toast.svelte";
   import {
+    CalendarCheck,
     CalendarClock,
     Check,
     ChevronDown,
@@ -147,6 +148,9 @@
         <button class="btn-secondary !h-8 !px-3 !text-xs" onclick={() => void generate("weekly")} disabled={analysis.generating !== null}>
           {#if analysis.generating === "weekly"}<Loader2 size={13} class="animate-spin" />{:else}<Sparkles size={13} />{/if}
           Weekly report
+        </button>
+        <button class="btn-accent !h-8 !px-3 !text-xs" onclick={() => void analysis.openReview("")}>
+          <CalendarCheck size={13} /> Weekly review wizard
         </button>
       </div>
     </div>

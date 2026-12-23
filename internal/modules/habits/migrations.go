@@ -83,4 +83,13 @@ CREATE TABLE IF NOT EXISTS habit_urges (
 CREATE INDEX IF NOT EXISTS idx_habit_urges_habit_date ON habit_urges(habit_id, date);
 `,
 	},
+	{
+		Version: 3,
+		Name:    "habits: analytics indexes for dates and slips",
+		SQL: `
+CREATE INDEX IF NOT EXISTS idx_habit_logs_date_habit_value ON habit_logs(date, habit_id, value);
+CREATE INDEX IF NOT EXISTS idx_habit_slips_date_habit ON habit_slips(date, habit_id);
+CREATE INDEX IF NOT EXISTS idx_habit_urges_date_habit ON habit_urges(date, habit_id);
+`,
+	},
 }

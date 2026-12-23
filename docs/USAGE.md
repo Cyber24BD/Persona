@@ -184,8 +184,17 @@ API keys are stored in the OS keychain and never go to the database, logs or bac
 ### Analysis
 Pick a date range: last 7, 30 or 90 days, this month, this year, all time or custom. See task flow, habit completion and heatmap, income and expenses by month, project progress, business totals, skill practice and time distribution.
 
+- **What stands out**: short data-backed highlights at the top of the screen (mood direction, strongest/weakest habits, slip days, goals needing attention, strongest correlation).
+- **Journal & mood**: written days, average mood/energy, share of days covered, weekly mood/energy slope chips and a 7-day linear mood forecast shown as faded bars next to logged entries.
+- **Goals progress**: active/done/due-soon/overdue tiles plus a pace chip per goal (`on track`, `behind`, `at risk`, `overdue`, `paused`, `no deadline`, `done`), milestone counts, days left, required %/week, projected completion date and completed-by-month chips.
+- **Habits**: weekly completion chart with a 4-week forecast, daily heatmap, best streak, avoid-habit slip-day totals, per-habit trend in percentage points per week, forecast rate next week, current/best streaks and progress bars. Avoid habits count `habit_slips` (and legacy zero logs) so clean-day rates and streaks are accurate; weekly-target habits are evaluated by week.
+- **Patterns & correlations**: pairwise Pearson correlations between mood, energy, habit completion, tasks completed, tracked time and skill practice over up to the last 180 days of the selected range. Requires at least five overlapping days; shows `r`, strength, direction and an example sentence. Correlation is not causation.
+- **Weekly review wizard** (Analysis header or Updates → Generate now): step through **Snapshot** (week navigation, previous-week deltas, automatic highlights, habits/goals/pattern previews), **Reflect** (1–5 star rating, wins, challenges, lessons), **Plan** (next focus, habit plan, goal plan, gratitude, optional **AI draft** from your default provider) and **Preview & save** (Markdown preview; saving creates/updates the weekly report and stores answers in `weekly_reviews`; export Markdown or open Updates).
+- **Performance**: analysis results are cached per range and database write version (any write invalidates automatically); habit analytics load only active habits' date/value data, use binary-search range counts and no longer iterate every calendar day; analytics covering indexes live in the owning module migrations; SQLite uses a 16 MB cache, memory temp store and 128 MB mmap.
+
 ### Updates
 - Generate a daily or weekly report now, with an optional AI summary.
+- Launch the **Weekly review wizard** directly from the Generate now card; saving a review updates the week's report with your own words.
 - Reports are stored and shown in a timeline. Export any report as Markdown.
 - Set the daily and weekly report schedule or turn each one off.
 - Scheduled reports are created while Persona is running; a missed report is created on the next launch.

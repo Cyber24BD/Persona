@@ -82,4 +82,11 @@ CREATE TABLE IF NOT EXISTS skill_certificates (
 CREATE INDEX IF NOT EXISTS idx_skill_certificates_skill ON skill_certificates(skill_id, id);
 `,
 	},
+	{
+		Version: 2,
+		Name:    "skills: analytics index for practice dates",
+		SQL: `
+CREATE INDEX IF NOT EXISTS idx_skill_logs_date ON skill_logs(date, skill_id, minutes);
+`,
+	},
 }

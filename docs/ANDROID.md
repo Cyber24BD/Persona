@@ -111,6 +111,7 @@ Persona/
 | App lock PIN | `internal/app/lock.go`, `internal/secrets/**`, `frontend/src/lib/components/LockScreen.svelte` | yes | yes | yes | same PBKDF2 hash + Secrets (`Secure*` on Android) + lock screen with mobile keypad and idle auto-lock |
 | Universal search | `internal/app/search.go`, `appservice.go`, `CommandPalette.svelte` | yes | yes | yes | same read-only service search; command palette works with touch/keyboard on mobile |
 | AI/MCP/analysis | `internal/ai`, `internal/mcp`, `internal/analysis` | yes | yes | yes | same |
+| Analysis deep insights + weekly review wizard | `internal/analysis/**`, `frontend/src/lib/screens/Analysis.svelte`, `frontend/src/lib/components/WeeklyReviewWizard.svelte` | yes | yes | yes | same shared engine/UI; `weekly_reviews` migration and analytics indexes run on Android too; AI draft uses the same provider config |
 | Local HTTP/MCP server | `internal/server`, `internal/mcp`, `main.go` | yes | yes | no (disabled; UI reports unavailable) | `internal/app/local_server_android.go` disables shared server; `/mcp` hidden; MCP status `Available=false`, URL/token hidden |
 | Cloud Sync (Supabase/Firebase) | `internal/backupsync/**`, `appservice_sync.go` | yes | yes | yes | same API/UX; `platform_android.go` foreground service keeps auto-sync alive |
 | Local backup/restore | `internal/backup/**`, `appservice_backup.go` | folder picker | folder picker | app sandbox `backups/`; SAF restore | `appservice_backup.go` platform branch + shared temp dir under `<dataDir>`; shared archive limits |

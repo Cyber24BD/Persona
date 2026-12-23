@@ -23,6 +23,9 @@ type Service struct {
 	schedStopOnce  sync.Once
 	schedStop      chan struct{}
 	schedMu        sync.Mutex
+
+	cacheMu sync.Mutex
+	cache   map[string]Analysis
 }
 
 // NewService builds the analysis service. exportsDir is where Markdown reports
@@ -33,6 +36,7 @@ func NewService(st *store.Store, aiSvc *ai.Service, exportsDir string) *Service 
 		ai:         aiSvc,
 		exportsDir: exportsDir,
 		schedStop:  make(chan struct{}),
+		cache:      map[string]Analysis{},
 	}
 }
 
@@ -174,13 +178,37 @@ func (s *Service) earliestDate(fallback string) string {
 	return best
 }
 
-// GetAnalysis builds the cross-module analysis payload for a range.
+// GetAnalysis builds the cross-module analysis payload for a range. Results
+// are cached per range and database write version so repeated tab switches are
+// instant even on multi-year databases.
 func (s *Service) GetAnalysis(preset, from, to string) (Analysis, error) {
 	today := todayLocal()
 	preset, from, to, err := s.resolveRange(preset, from, to, today)
 	if err != nil {
 		return Analysis{}, err
 	}
+	key := fmt.Sprintf("%s|%s|%s|%s|%d", preset, from, to, today, s.db.DataVersion())
+	s.cacheMu.Lock()
+	if cached, ok := s.cache[key]; ok {
+		s.cacheMu.Unlock()
+		return cached, nil
+	}
+	s.cacheMu.Unlock()
+
+	out, err := s.computeAnalysis(preset, from, to, today)
+	if err != nil {
+		return Analysis{}, err
+	}
+	s.cacheMu.Lock()
+	if len(s.cache) >= 8 {
+		s.cache = map[string]Analysis{}
+	}
+	s.cache[key] = out
+	s.cacheMu.Unlock()
+	return out, nil
+}
+
+func (s *Service) computeAnalysis(preset, from, to, today string) (Analysis, error) {
 	out := Analysis{
 		Preset:        preset,
 		From:          from,
@@ -191,18 +219,30 @@ func (s *Service) GetAnalysis(preset, from, to string) (Analysis, error) {
 		Projects:      []ProjectProgress{},
 		Habits:        []HabitAnalysis{},
 		HabitHeatmap:  []HeatCell{},
+		HabitTrend:    []WeeklyRatePoint{},
+		HabitForecast: []ForecastPoint{},
+		Correlations:  []Correlation{},
+		Insights:      []string{},
 		Monthly:       []MonthMoney{},
 		TopClients:    []ClientIncome{},
 		Skills:        []SkillActivity{},
 		TimeByProject: []ProjectTime{},
-		Journal:       JournalAnalysis{MoodTrend: []JournalDayPoint{}},
-		Goals:         GoalsAnalysis{TopGoals: []GoalInsight{}},
+		Journal:       JournalAnalysis{MoodTrend: []JournalDayPoint{}, MoodForecast: []ForecastPoint{}, EnergyForecast: []ForecastPoint{}},
+		Goals:         GoalsAnalysis{TopGoals: []GoalInsight{}, CompletedByMonth: []MonthlyCount{}},
 	}
-	summary, err := s.buildStats(from, to, today)
+	hr, err := s.habitAnalysis(from, to, today)
+	if err != nil {
+		return Analysis{}, err
+	}
+	summary, err := s.buildStats(from, to, today, &hr)
 	if err != nil {
 		return Analysis{}, err
 	}
 	out.Summary = summary
+	out.Habits = hr.habits
+	out.HabitHeatmap = hr.heat
+	out.HabitTrend = hr.weekly
+	out.HabitForecast = hr.weeklyForecast
 
 	if out.TaskFlow, err = s.taskFlow(from, to); err != nil {
 		return Analysis{}, err
@@ -210,12 +250,6 @@ func (s *Service) GetAnalysis(preset, from, to string) (Analysis, error) {
 	if out.Projects, err = s.projectProgress(); err != nil {
 		return Analysis{}, err
 	}
-	habits, heat, _, _, _, err := s.habitAnalysis(from, to, today)
-	if err != nil {
-		return Analysis{}, err
-	}
-	out.Habits = habits
-	out.HabitHeatmap = heat
 	if out.Monthly, err = s.monthlyMoney(from, to); err != nil {
 		return Analysis{}, err
 	}
@@ -237,9 +271,13 @@ func (s *Service) GetAnalysis(preset, from, to string) (Analysis, error) {
 	if out.Journal, err = s.journalAnalysis(from, to); err != nil {
 		return Analysis{}, err
 	}
-	if out.Goals, err = s.goalsAnalysis(today); err != nil {
+	if out.Goals, err = s.goalsAnalysis(from, to, today); err != nil {
 		return Analysis{}, err
 	}
+	if out.Correlations, err = s.correlations(from, to, today, &hr, out.Journal); err != nil {
+		return Analysis{}, err
+	}
+	out.Insights = buildInsights(out)
 	return out, nil
 }
 
@@ -267,8 +305,9 @@ func (s *Service) setSettingBool(key string, v bool) error {
 	return s.db.SetSetting(key, val)
 }
 
-// buildStats computes the report stats for a date range.
-func (s *Service) buildStats(from, to, today string) (ReportStats, error) {
+// buildStats computes the report stats for a date range. A precomputed habit
+// result can be passed to avoid loading habit data twice.
+func (s *Service) buildStats(from, to, today string, hr *habitResult) (ReportStats, error) {
 	var st ReportStats
 	db := s.db.DB()
 	if err := db.QueryRow(
@@ -286,6 +325,15 @@ func (s *Service) buildStats(from, to, today string) (ReportStats, error) {
 	_ = db.QueryRow(`SELECT COUNT(*) FROM journal_entries WHERE entry_date BETWEEN ? AND ?`, from, to).Scan(&st.JournalEntries)
 	_ = db.QueryRow(`SELECT COALESCE(AVG(mood), 0) FROM journal_entries WHERE mood > 0 AND entry_date BETWEEN ? AND ?`, from, to).Scan(&st.AverageMood)
 	_ = db.QueryRow(`SELECT COALESCE(AVG(energy), 0) FROM journal_entries WHERE energy > 0 AND entry_date BETWEEN ? AND ?`, from, to).Scan(&st.AverageEnergy)
+	st.AverageMood = round2(st.AverageMood)
+	st.AverageEnergy = round2(st.AverageEnergy)
+	if days := daysBetween(from, to) + 1; days > 0 {
+		pct := int(math.Round(float64(st.JournalEntries) * 100 / float64(days)))
+		if pct > 100 {
+			pct = 100
+		}
+		st.JournalWrittenPct = pct
+	}
 	_ = db.QueryRow(`SELECT COUNT(*) FROM goals WHERE status = 'active'`).Scan(&st.GoalsActive)
 	_ = db.QueryRow(`SELECT COUNT(*) FROM goals WHERE status = 'completed' AND substr(updated_at, 1, 10) BETWEEN ? AND ?`, from, to).Scan(&st.GoalsCompleted)
 	if err := db.QueryRow(
@@ -297,16 +345,20 @@ func (s *Service) buildStats(from, to, today string) (ReportStats, error) {
 	if err := db.QueryRow(`SELECT COUNT(*) FROM projects WHERE archived_at = '' AND status = 'active'`).Scan(&st.ActiveProjects); err != nil {
 		return st, err
 	}
-	_, _, done, eligible, bestStreak, err := s.habitAnalysis(from, to, today)
-	if err != nil {
-		return st, err
+	if hr == nil {
+		computed, err := s.habitAnalysis(from, to, today)
+		if err != nil {
+			return st, err
+		}
+		hr = &computed
 	}
-	st.HabitChecksDone = done
-	st.HabitChecksTotal = eligible
-	if eligible > 0 {
-		st.HabitRate = int(math.Round(float64(done) * 100 / float64(eligible)))
+	st.HabitChecksDone = hr.done
+	st.HabitChecksTotal = hr.eligible
+	st.HabitSlipDays = hr.slipDays
+	if hr.eligible > 0 {
+		st.HabitRate = int(math.Round(float64(hr.done) * 100 / float64(hr.eligible)))
 	}
-	st.BestHabitStreak = bestStreak
+	st.BestHabitStreak = hr.bestStreak
 
 	var income, expense float64
 	if err := db.QueryRow(
@@ -401,287 +453,6 @@ func (s *Service) projectProgress() ([]ProjectProgress, error) {
 		out = append(out, p)
 	}
 	return out, rows.Err()
-}
-
-// --- Habits ---
-
-type habitRow struct {
-	id            int64
-	name          string
-	color         string
-	kind          string
-	targetType    string
-	targetValue   float64
-	timesPerWeek  int
-	startDate     string
-	createdAt     string
-	effectiveFrom string
-}
-
-type habitLog struct {
-	date  string
-	value float64
-}
-
-func (s *Service) loadHabits(today string) ([]habitRow, map[int64]map[string]habitLog, error) {
-	rows, err := s.db.DB().Query(
-		`SELECT id, name, color, kind, target_type, target_value, times_per_week, start_date, created_at
-		 FROM habits WHERE archived_at = '' ORDER BY id`,
-	)
-	if err != nil {
-		return nil, nil, err
-	}
-	habits := []habitRow{}
-	for rows.Next() {
-		var h habitRow
-		if err := rows.Scan(&h.id, &h.name, &h.color, &h.kind, &h.targetType, &h.targetValue, &h.timesPerWeek, &h.startDate, &h.createdAt); err != nil {
-			_ = rows.Close()
-			return nil, nil, err
-		}
-		habits = append(habits, h)
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return nil, nil, err
-	}
-	_ = rows.Close()
-
-	logs := map[int64]map[string]habitLog{}
-	lrows, err := s.db.DB().Query(`SELECT habit_id, date, value FROM habit_logs WHERE date <= ? ORDER BY date`, today)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer lrows.Close()
-	for lrows.Next() {
-		var hid int64
-		var l habitLog
-		if err := lrows.Scan(&hid, &l.date, &l.value); err != nil {
-			return nil, nil, err
-		}
-		if logs[hid] == nil {
-			logs[hid] = map[string]habitLog{}
-		}
-		logs[hid][l.date] = l
-	}
-	if err := lrows.Err(); err != nil {
-		return nil, nil, err
-	}
-
-	for i := range habits {
-		h := &habits[i]
-		start := h.startDate
-		for date := range logs[h.id] {
-			if start == "" || date < start {
-				start = date
-			}
-		}
-		if start == "" {
-			if t, err := time.Parse(time.RFC3339, h.createdAt); err == nil {
-				start = t.In(time.Local).Format(dateLayout)
-			} else if len(h.createdAt) >= 10 {
-				start = h.createdAt[:10]
-			} else {
-				start = today
-			}
-		}
-		h.effectiveFrom = start
-	}
-	return habits, logs, nil
-}
-
-func habitDayTarget(h habitRow) float64 {
-	if (h.targetType == "count" || h.targetType == "duration") && h.targetValue > 0 {
-		return h.targetValue
-	}
-	return 1
-}
-
-// habitAnalysis returns per-habit numbers, the heatmap, overall done and
-// eligible counts and the best streak.
-func (s *Service) habitAnalysis(from, to, today string) ([]HabitAnalysis, []HeatCell, int, int, int, error) {
-	habits, logs, err := s.loadHabits(today)
-	if err != nil {
-		return nil, nil, 0, 0, 0, err
-	}
-	effectiveTo := to
-	if effectiveTo > today {
-		effectiveTo = today
-	}
-	heatFrom := from
-	if heatFrom < addDays(effectiveTo, -120) {
-		heatFrom = addDays(effectiveTo, -120)
-	}
-
-	type habitCalc struct {
-		h         habitRow
-		success   map[string]bool
-		slipped   map[string]bool
-		weeklyCnt map[string]int
-	}
-	calcs := make([]habitCalc, 0, len(habits))
-	for _, h := range habits {
-		calc := habitCalc{h: h, success: map[string]bool{}, slipped: map[string]bool{}, weeklyCnt: map[string]int{}}
-		target := habitDayTarget(h)
-		for date, l := range logs[h.id] {
-			if h.kind == "avoid" {
-				if l.value < 1 {
-					calc.slipped[date] = true
-				}
-				continue
-			}
-			if l.value >= target {
-				calc.success[date] = true
-				calc.weeklyCnt[weekStart(date)]++
-			}
-		}
-		calcs = append(calcs, calc)
-	}
-
-	out := []HabitAnalysis{}
-	totalDone, totalEligible, bestStreak := 0, 0, 0
-	heatDone := map[string]int{}
-	heatTotal := map[string]int{}
-
-	for _, calc := range calcs {
-		h := calc.h
-		a := HabitAnalysis{ID: h.id, Name: h.name, Color: h.color, TargetType: h.targetType}
-		start := h.effectiveFrom
-		if start <= effectiveTo && start != "" {
-			eligibleFrom := start
-			if eligibleFrom < from {
-				eligibleFrom = from
-			}
-			switch {
-			case h.kind == "avoid":
-				for d := eligibleFrom; d <= effectiveTo; d = addDays(d, 1) {
-					a.EligibleDays++
-					if !calc.slipped[d] {
-						a.DoneDays++
-					}
-				}
-			case h.targetType == "weekly":
-				target := h.timesPerWeek
-				if target <= 0 {
-					target = int(h.targetValue)
-				}
-				if target <= 0 {
-					target = 1
-				}
-				for w := weekStart(eligibleFrom); w <= weekStart(effectiveTo); w = addDays(w, 7) {
-					a.EligibleDays++
-					count := 0
-					for i := 0; i < 7; i++ {
-						d := addDays(w, i)
-						if d < eligibleFrom || d > effectiveTo {
-							continue
-						}
-						if calc.success[d] {
-							count++
-						}
-					}
-					if count >= target {
-						a.DoneDays++
-					}
-				}
-			default:
-				for d := eligibleFrom; d <= effectiveTo; d = addDays(d, 1) {
-					a.EligibleDays++
-					if calc.success[d] {
-						a.DoneDays++
-					}
-				}
-			}
-		}
-		if a.EligibleDays > 0 {
-			a.CompletionRate = int(math.Round(float64(a.DoneDays) * 100 / float64(a.EligibleDays)))
-		}
-		a.CurrentStreak, a.BestStreak = habitStreak(calc.h, calc.success, calc.slipped, calc.weeklyCnt, today)
-		if a.BestStreak > bestStreak {
-			bestStreak = a.BestStreak
-		}
-		totalDone += a.DoneDays
-		totalEligible += a.EligibleDays
-		out = append(out, a)
-
-		// Heatmap contribution for the visible window.
-		for d := heatFrom; d <= effectiveTo; d = addDays(d, 1) {
-			if start == "" || d < start {
-				continue
-			}
-			heatTotal[d]++
-			done := false
-			if h.kind == "avoid" {
-				done = !calc.slipped[d]
-			} else {
-				done = calc.success[d]
-			}
-			if done {
-				heatDone[d]++
-			}
-		}
-	}
-
-	heat := []HeatCell{}
-	for d := heatFrom; d <= effectiveTo; d = addDays(d, 1) {
-		heat = append(heat, HeatCell{Date: d, Done: heatDone[d], Total: heatTotal[d]})
-	}
-	return out, heat, totalDone, totalEligible, bestStreak, nil
-}
-
-func habitStreak(h habitRow, success, slipped map[string]bool, weeklyCnt map[string]int, today string) (int, int) {
-	start := h.effectiveFrom
-	if start == "" || start > today {
-		return 0, 0
-	}
-	switch {
-	case h.kind == "avoid":
-		cur, best := 0, 0
-		for d := start; d <= today; d = addDays(d, 1) {
-			if slipped[d] {
-				cur = 0
-			} else {
-				cur++
-				if cur > best {
-					best = cur
-				}
-			}
-		}
-		return cur, best
-	case h.targetType == "weekly":
-		target := h.timesPerWeek
-		if target <= 0 {
-			target = int(h.targetValue)
-		}
-		if target <= 0 {
-			target = 1
-		}
-		curWeek := weekStart(today)
-		cur, best := 0, 0
-		for w := weekStart(start); w <= curWeek; w = addDays(w, 7) {
-			if weeklyCnt[w] >= target {
-				cur++
-				if cur > best {
-					best = cur
-				}
-			} else if w != curWeek {
-				cur = 0
-			}
-		}
-		return cur, best
-	default:
-		cur, best := 0, 0
-		for d := start; d <= today; d = addDays(d, 1) {
-			if success[d] {
-				cur++
-				if cur > best {
-					best = cur
-				}
-			} else if d != today {
-				cur = 0
-			}
-		}
-		return cur, best
-	}
 }
 
 // --- Business ---

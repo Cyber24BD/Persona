@@ -36,7 +36,7 @@ var moduleTables = map[string][]string{
 	"whiteboards": {"whiteboards", "whiteboard_nodes", "whiteboard_edges"},
 	"ai":          {"ai_providers", "ai_models", "ai_chat_sessions", "ai_chat_messages", "audit_log"},
 	"mcp":         {"mcp_servers", "mcp_server_tools", "mcp_call_log"},
-	"analysis":    {"reports"},
+	"analysis":    {"reports", "weekly_reviews"},
 }
 
 // ModuleOrders is the fixed module order used in row counts.

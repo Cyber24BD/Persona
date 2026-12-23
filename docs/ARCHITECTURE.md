@@ -260,8 +260,11 @@ Core tables (owned by `store` / `ai` / `mcp` / `backup`):
 | `mcp_server_tools` | server_id, tool_name, enabled, schema_json, PK(server_id, tool_name) |
 | `local_tokens` | id, name, token_ref, prefix, enabled, created_at, last_used_at |
 | `mcp_call_log` | id, direction (`in`/`out`), server_name, tool_name, status, duration_ms, error, created_at |
-| `reports` | id, kind (`daily`/`weekly`), period_start, period_end, data_json, narrative, generated_at |
+| `reports` | id, kind (`daily`/`weekly`), period_start, period_end, title, currency, stats_json, summary_md, ai_summary, created_at |
+| `weekly_reviews` | id, week_start (unique), week_end, rating, wins, challenges, lessons, next_focus, habit_plan, goal_plan, gratitude, stats_json, summary_md, report_id, created_at, updated_at |
 | `backup_runs` | id, path, size_bytes, trigger (`manual`/`schedule`/`pre_restore`), status, error, created_at |
+
+Analysis (`internal/analysis`) reads the other modules' tables read-only, aggregates in Go with bounded windows (habit heatmap ≤ 121 days, correlations ≤ 180 days, weekly habit trend ≤ 52 weeks, completion trend ≤ range), and caches `GetAnalysis` results keyed by range + `Store.DataVersion()` (`total_changes()` + reopen epoch). Analytics covering indexes are owned by the modules whose tables they cover (habits v3, journal v2, goals v2, todos v2, business v3, skills v2). Weekly reviews live in `weekly_reviews`; saving one upserts the matching `reports` weekly row with user-authored Markdown. Forecasts use least-squares linear fits over ≥ 3 points and clamp mood/energy to 1–5 and habit rates to 0–100.
 
 Projects module:
 

@@ -52,3 +52,18 @@ func (s *AnalysisService) GetSchedule() (analysis.ReportSettings, error) {
 func (s *AnalysisService) SetSchedule(in analysis.ReportSettings) error {
 	return s.rt.Analysis.SetSchedule(in)
 }
+
+// GetWeeklyReview returns the weekly review wizard data and saved answers.
+func (s *AnalysisService) GetWeeklyReview(date string) (analysis.WeeklyReview, error) {
+	return s.rt.Analysis.GetWeeklyReview(date)
+}
+
+// SaveWeeklyReview saves the wizard answers and updates the weekly report.
+func (s *AnalysisService) SaveWeeklyReview(in analysis.WeeklyReviewInput) (analysis.WeeklyReview, error) {
+	return s.rt.Analysis.SaveWeeklyReview(in)
+}
+
+// DraftWeeklyReview asks the default AI provider for a review draft.
+func (s *AnalysisService) DraftWeeklyReview(date string) (analysis.WeeklyReviewDraft, error) {
+	return s.rt.Analysis.DraftWeeklyReview(date)
+}

@@ -173,4 +173,13 @@ ALTER TABLE invoices ADD COLUMN recurrence_parent_id INTEGER;
 CREATE INDEX IF NOT EXISTS idx_invoices_recurrence_next ON invoices(recurrence_next);
 `,
 	},
+	{
+		Version: 3,
+		Name:    "business: analytics indexes for money and time ranges",
+		SQL: `
+CREATE INDEX IF NOT EXISTS idx_money_entries_date_kind_amount ON money_entries(date, kind, amount);
+CREATE INDEX IF NOT EXISTS idx_time_entries_range ON time_entries(end_at, start_at, project_id);
+CREATE INDEX IF NOT EXISTS idx_payments_date ON payments(date);
+`,
+	},
 }
