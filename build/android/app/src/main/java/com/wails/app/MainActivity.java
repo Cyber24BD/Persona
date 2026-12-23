@@ -49,6 +49,7 @@ import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
@@ -86,6 +87,16 @@ public class MainActivity extends AppCompatActivity {
     private static final int FILE_PICKER_REQUEST = 7001;
     private static final int WEBVIEW_FILE_CHOOSER_REQUEST = 7004;
 
+    // Shared Android content / widget routing
+    static final String EXTRA_PERSONA_ACTION = "persona_action";
+    private static final String WIDGET_ACTION_EVENT = "android:WidgetAction";
+    private static final String SHARE_RECEIVED_EVENT = "android:ShareReceived";
+    private static final String PENDING_SHARE_FILE = "pending_share.json";
+    private static final int MAX_SHARE_ITEMS = 20;
+    private static final int MAX_SHARE_TEXT_CHARS = 50000;
+    private static final int MAX_SHARE_TOTAL_CHARS = 200000;
+    private static final int MAX_SHARE_SUBJECT_CHARS = 500;
+
     private static final int BRIDGE_CORE_THREADS = 2;
     private static final int BRIDGE_MAX_THREADS = 4;
     private static final int BRIDGE_QUEUE_CAPACITY = 256;
@@ -106,6 +117,11 @@ public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
     private WailsBridge bridge;
+    private boolean pageLoaded = false;
+    private boolean pendingShareEvent = false;
+    private String pendingWidgetAction = null;
+    private boolean activityResumed = false;
+    private final Object shareFileLock = new Object();
     // Battery: system-event receivers are registered only while the activity is
     // in the foreground (onStart) and torn down in onStop, so background battery/
     // network/screen broadcasts don't wake the app.
@@ -180,6 +196,10 @@ public class MainActivity extends AppCompatActivity {
         // Load the application
         loadApplication();
 
+        // Cold-start share intents and widget actions are queued until the
+        // WebView page (and its JS event listeners) has finished loading.
+        handleIncomingIntent(getIntent());
+
         // Route system/hardware back through the shared UI first so open modals,
         // drawers, editors and detail views close instead of exiting the app.
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -206,6 +226,250 @@ public class MainActivity extends AppCompatActivity {
                 finish();
             }
         });
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIncomingIntent(intent);
+    }
+
+    /**
+     * Route Android share-sheet text and widget taps to the shared Svelte UI.
+     * Share payloads are persisted to the Persona data dir so they survive a
+     * cold start or a locked app; widget actions are queued until page load.
+     */
+    private void handleIncomingIntent(@Nullable Intent intent) {
+        if (intent == null) {
+            return;
+        }
+        String widgetAction = sanitizeWidgetAction(intent.getStringExtra(EXTRA_PERSONA_ACTION));
+        if (!widgetAction.isEmpty()) {
+            if (pageLoaded && activityResumed) {
+                emitWidgetAction(widgetAction);
+            } else {
+                pendingWidgetAction = widgetAction;
+            }
+            intent.removeExtra(EXTRA_PERSONA_ACTION);
+        }
+        String action = intent.getAction();
+        if (Intent.ACTION_SEND.equals(action) || Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+            String payload = buildSharePayload(intent);
+            if (payload != null) {
+                writePendingShare(payload);
+                if (pageLoaded && activityResumed) {
+                    emitShareReceived();
+                } else {
+                    pendingShareEvent = true;
+                }
+            }
+            intent.removeExtra(Intent.EXTRA_TEXT);
+        }
+    }
+
+    private static String sanitizeWidgetAction(@Nullable String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String value = raw.trim();
+        if ("quick_capture".equals(value) || "open_today".equals(value) || "open_habits".equals(value)) {
+            return value;
+        }
+        return "";
+    }
+
+    private void emitWidgetAction(String action) {
+        if (bridge == null || action == null || action.isEmpty()) {
+            return;
+        }
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("action", action);
+            bridge.emitEvent(WIDGET_ACTION_EVENT, payload.toString());
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void emitShareReceived() {
+        if (bridge != null) {
+            bridge.emitEvent(SHARE_RECEIVED_EVENT, "{}");
+        }
+    }
+
+    private void flushPendingIntentEvents() {
+        if (!pageLoaded || !activityResumed) {
+            return;
+        }
+        if (pendingShareEvent) {
+            pendingShareEvent = false;
+            emitShareReceived();
+        }
+        if (pendingWidgetAction != null) {
+            String action = pendingWidgetAction;
+            pendingWidgetAction = null;
+            emitWidgetAction(action);
+        }
+    }
+
+    @Nullable
+    private String buildSharePayload(Intent intent) {
+        String type = intent.getType();
+        if (type != null && !type.isEmpty() && !type.startsWith("text/")) {
+            return null;
+        }
+        List<String> texts = new ArrayList<>();
+        int totalChars = 0;
+        if (Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())) {
+            ArrayList<CharSequence> list = null;
+            try {
+                list = intent.getCharSequenceArrayListExtra(Intent.EXTRA_TEXT);
+            } catch (Exception ignored) {
+            }
+            if (list == null) {
+                try {
+                    ArrayList<String> raw = intent.getStringArrayListExtra(Intent.EXTRA_TEXT);
+                    if (raw != null) {
+                        list = new ArrayList<>();
+                        for (String s : raw) {
+                            list.add(s);
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            if (list != null) {
+                for (CharSequence item : list) {
+                    if (texts.size() >= MAX_SHARE_ITEMS) {
+                        break;
+                    }
+                    String cleaned = cleanSharedText(item);
+                    if (cleaned.isEmpty()) {
+                        continue;
+                    }
+                    totalChars += cleaned.length();
+                    if (totalChars > MAX_SHARE_TOTAL_CHARS) {
+                        break;
+                    }
+                    texts.add(cleaned);
+                }
+            }
+        }
+        if (texts.isEmpty()) {
+            String cleaned = cleanSharedText(intent.getCharSequenceExtra(Intent.EXTRA_TEXT));
+            if (!cleaned.isEmpty()) {
+                texts.add(cleaned);
+            }
+        }
+        if (texts.isEmpty()) {
+            ClipData clip = intent.getClipData();
+            if (clip != null) {
+                int count = Math.min(clip.getItemCount(), MAX_SHARE_ITEMS);
+                for (int i = 0; i < count; i++) {
+                    ClipData.Item item = clip.getItemAt(i);
+                    if (item == null) {
+                        continue;
+                    }
+                    String cleaned = cleanSharedText(item.getText());
+                    if (cleaned.isEmpty() && item.getUri() != null) {
+                        cleaned = cleanSharedText(item.getUri().toString());
+                    }
+                    if (cleaned.isEmpty()) {
+                        continue;
+                    }
+                    totalChars += cleaned.length();
+                    if (totalChars > MAX_SHARE_TOTAL_CHARS) {
+                        break;
+                    }
+                    texts.add(cleaned);
+                }
+            }
+        }
+        if (texts.isEmpty()) {
+            return null;
+        }
+        String subject = "";
+        CharSequence subjectExtra = intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT);
+        if (subjectExtra != null) {
+            subject = cleanSharedText(subjectExtra);
+            if (subject.length() > MAX_SHARE_SUBJECT_CHARS) {
+                subject = subject.substring(0, MAX_SHARE_SUBJECT_CHARS);
+            }
+        }
+        try {
+            JSONObject payload = new JSONObject();
+            JSONArray arr = new JSONArray();
+            for (String text : texts) {
+                arr.put(text);
+            }
+            payload.put("texts", arr);
+            if (!subject.isEmpty()) {
+                payload.put("subject", subject);
+            }
+            payload.put("receivedAt", System.currentTimeMillis());
+            return payload.toString();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String cleanSharedText(@Nullable CharSequence raw) {
+        if (raw == null) {
+            return "";
+        }
+        String text = raw.toString().replace("\u0000", "");
+        text = text.trim();
+        if (text.length() > MAX_SHARE_TEXT_CHARS) {
+            text = text.substring(0, MAX_SHARE_TEXT_CHARS) + "…";
+        }
+        return text;
+    }
+
+    /** Persist shared text for AppService.ConsumeSharedContent(). */
+    private void writePendingShare(String json) {
+        synchronized (shareFileLock) {
+            try {
+                File dir = new File(getFilesDir(), "Persona");
+                if (!dir.exists() && !dir.mkdirs()) {
+                    return;
+                }
+                File target = new File(dir, PENDING_SHARE_FILE);
+                File temp = new File(dir, "pending_share.tmp");
+                try (FileOutputStream out = new FileOutputStream(temp)) {
+                    out.write(json.getBytes(StandardCharsets.UTF_8));
+                    out.getFD().sync();
+                }
+                if (target.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    target.delete();
+                }
+                if (!temp.renameTo(target)) {
+                    try (FileOutputStream out = new FileOutputStream(target)) {
+                        out.write(json.getBytes(StandardCharsets.UTF_8));
+                    }
+                    //noinspection ResultOfMethodCallIgnored
+                    temp.delete();
+                }
+            } catch (Exception e) {
+                if (DEBUG) Log.w(TAG, "Could not queue shared content");
+            }
+        }
+    }
+
+    private void emitWidgetDataChanged() {
+        if (bridge == null) {
+            return;
+        }
+        try {
+            for (String module : new String[]{"todos", "habits"}) {
+                JSONObject payload = new JSONObject();
+                payload.put("module", module);
+                payload.put("action", "widget_sync");
+                payload.put("ids", new JSONArray());
+                bridge.emitEvent("persona:changed", payload.toString());
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -336,6 +600,8 @@ public class MainActivity extends AppCompatActivity {
                 // Now that JS listeners are mounted, push a snapshot of the
                 // current battery / network / theme so the UI starts populated.
                 emitSystemSnapshot();
+                pageLoaded = true;
+                flushPendingIntentEvents();
             }
         });
 
@@ -1282,14 +1548,22 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        activityResumed = true;
         if (bridge != null) {
             bridge.onResume();
+        }
+        if (bridge != null && pageLoaded) {
+            flushPendingIntentEvents();
+        }
+        if (bridge != null && pageLoaded && PersonaWidgets.consumeWidgetDataDirty()) {
+            emitWidgetDataChanged();
         }
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        activityResumed = false;
         if (bridge != null) {
             bridge.onPause();
         }
@@ -1305,6 +1579,7 @@ public class MainActivity extends AppCompatActivity {
         if (bridge != null) {
             bridge.onStop();
         }
+        PersonaWidgets.refreshAllAsync(getApplicationContext());
     }
 
     @Override

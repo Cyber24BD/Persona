@@ -5,4 +5,23 @@
     <color name="wails_background">#F6F5F1</color>
     <color name="white">#FFFFFFFF</color>
     <color name="black">#FF000000</color>
+
+    <!-- Persona palette used by the Android home-screen widgets -->
+    <color name="persona_surface">#FFFFFF</color>
+    <color name="persona_surface2">#F3F1EB</color>
+    <color name="persona_ink">#17181A</color>
+    <color name="persona_ink2">#3B3E44</color>
+    <color name="persona_muted">#777A80</color>
+    <color name="persona_line">#E8E4DA</color>
+    <color name="persona_accent">#4F46E5</color>
+    <color name="persona_accent_soft">#ECEAFF</color>
+    <color name="persona_violet">#6D3FC0</color>
+    <color name="persona_rose">#B83A6B</color>
+    <color name="persona_ok">#157F52</color>
+    <color name="persona_warn">#A35F05</color>
+    <color name="persona_bad">#B4291F</color>
+    <color name="persona_teal">#0F7A7A</color>
+    <color name="persona_dot_off">#D6D1C5</color>
+    <color name="persona_quick_start">#ECEAFF</color>
+    <color name="persona_quick_end">#FFFFFF</color>
 </resources>

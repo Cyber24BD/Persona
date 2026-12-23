@@ -1,10 +1,14 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"persona/internal/app"
 )
@@ -16,6 +20,69 @@ type AppService struct {
 
 func NewAppService(rt *app.Runtime) *AppService {
 	return &AppService{runtime: rt}
+}
+
+// SharedContent is text/URLs shared into Persona from another Android app.
+type SharedContent struct {
+	Texts      []string `json:"texts"`
+	Subject    string   `json:"subject"`
+	ReceivedAt int64    `json:"receivedAt"`
+}
+
+// ConsumeSharedContent returns and clears the pending Android share payload
+// written by the native host. It returns an empty result when nothing is
+// pending (on desktop this is always empty).
+func (s *AppService) ConsumeSharedContent() (SharedContent, error) {
+	out := SharedContent{Texts: []string{}}
+	if s == nil || s.runtime == nil || s.runtime.Paths.DataDir == "" {
+		return out, nil
+	}
+	path := filepath.Join(s.runtime.Paths.DataDir, "pending_share.json")
+	info, err := os.Stat(path)
+	if err != nil || info.IsDir() || info.Size() <= 0 || info.Size() > 512*1024 {
+		if err == nil && info.IsDir() {
+			return out, nil
+		}
+		if err != nil && !os.IsNotExist(err) {
+			return out, err
+		}
+		return out, nil
+	}
+	raw, err := os.ReadFile(path)
+	_ = os.Remove(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return out, nil
+		}
+		return out, err
+	}
+	var payload SharedContent
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		return out, errors.New("shared content is malformed")
+	}
+	if len(payload.Texts) > 20 {
+		payload.Texts = payload.Texts[:20]
+	}
+	clean := make([]string, 0, len(payload.Texts))
+	for _, text := range payload.Texts {
+		text = strings.ReplaceAll(text, "\x00", "")
+		text = strings.TrimSpace(text)
+		if text == "" {
+			continue
+		}
+		if utf8.RuneCountInString(text) > 50000 {
+			text = string([]rune(text)[:50000]) + "…"
+		}
+		clean = append(clean, text)
+	}
+	subject := strings.TrimSpace(strings.ReplaceAll(payload.Subject, "\x00", ""))
+	if utf8.RuneCountInString(subject) > 500 {
+		subject = string([]rune(subject)[:500])
+	}
+	out.Texts = clean
+	out.Subject = subject
+	out.ReceivedAt = payload.ReceivedAt
+	return out, nil
 }
 
 // Status is the Today screen and shell header payload.

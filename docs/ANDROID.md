@@ -102,7 +102,8 @@ Persona/
 | Feature area | Shared source of truth | Windows | Linux | Android | Android platform code |
 |---|---|---|---|---|---|
 | Modules/DB/migrations | `internal/modules/**`, `internal/store/**` | yes | yes | yes | same CGO SQLite + `sqlite_fts5` via NDK |
-| Quick Capture | `internal/capture/**`, `frontend/src/lib/components/QuickCapture.svelte` | yes | yes | yes | same parser/service/UI; ⚡ mobile top-bar button (no hardware shortcut dependency) |
+| Quick Capture | `internal/capture/**`, `frontend/src/lib/components/QuickCapture.svelte` | yes | yes | yes | same parser/service/UI; ⚡ mobile top-bar button (no hardware shortcut dependency); Android share sheet prefill writes `pending_share.json` and `AppService.ConsumeSharedContent` delivers it to Quick Capture |
+| Android share & home-screen widgets | `internal/app/widget.go`, `appservice.go`, `build/android/.../Persona*Widget*`, `PersonaNative`, `AndroidManifest.xml`, `frontend/src/App.svelte`, `QuickCapture.svelte` | n/a (desktop app shell) | n/a | yes | `ACTION_SEND`/`ACTION_SEND_MULTIPLE` text/plain + cold/locked queue; Today/Habits/Quick widgets with RemoteViews, adaptive rows, light/dark palette; headless JNI exports (`PersonaNative.widgetSnapshot/widgetAction`) reuse shared Go services/database; one-tap complete/toggle actions + app-pause/periodic refresh |
 | Journal | `internal/modules/journal/**`, `frontend/src/lib/screens/Journal.svelte` | yes | yes | yes | same module/service/UI; responsive editor + calendar + entry grid; Today card |
 | Goals | `internal/modules/goals/**`, `frontend/src/lib/screens/Goals.svelte` | yes | yes | yes | same module/service/UI; responsive cards, filters, goal form modal and milestone detail modal |
 | Note graph | `internal/modules/notes/graph.go`, `frontend/src/lib/components/NoteGraphModal.svelte` | yes | yes | yes | same graph service + responsive SVG modal with touch/keyboard node selection |

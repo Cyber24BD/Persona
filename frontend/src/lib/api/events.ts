@@ -133,6 +133,24 @@ export function onAppQuickCapture(cb: () => void): () => void {
   return onAiEvent<unknown>("app:quick-capture", () => cb());
 }
 
+// --- Android share sheet & home-screen widgets ---
+
+export interface AndroidWidgetActionEvent {
+  action: string;
+}
+
+/** Fires when another Android app shares text/URLs into Persona. */
+export function onAndroidShareReceived(cb: () => void): () => void {
+  return onAiEvent<unknown>("android:ShareReceived", () => cb());
+}
+
+/** Fires when a home-screen widget opens Quick Capture or a screen. */
+export function onAndroidWidgetAction(cb: (e: AndroidWidgetActionEvent) => void): () => void {
+  return onAiEvent<AndroidWidgetActionEvent>("android:WidgetAction", (e) => {
+    if (e && typeof e.action === "string") cb(e);
+  });
+}
+
 // onUpdateAvailable fires when the startup update check finds a newer release.
 export function onUpdateAvailable(cb: (info: UpdateAvailableEvent) => void): () => void {
   return onAiEvent<UpdateAvailableEvent>("app:update-available", (info) => {

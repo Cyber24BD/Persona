@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="wails_background">#111214</color>
+    <color name="persona_surface">#17191C</color>
+    <color name="persona_surface2">#22252A</color>
+    <color name="persona_ink">#F2F1ED</color>
+    <color name="persona_ink2">#C8C6C0</color>
+    <color name="persona_muted">#8B8F96</color>
+    <color name="persona_line">#30343B</color>
+    <color name="persona_accent">#9AA0FF</color>
+    <color name="persona_accent_soft">#25264A</color>
+    <color name="persona_violet">#B79BFF</color>
+    <color name="persona_rose">#E07AA5</color>
+    <color name="persona_ok">#4FBF88</color>
+    <color name="persona_warn">#E0A43C</color>
+    <color name="persona_bad">#F07A70</color>
+    <color name="persona_teal">#4FB8B8</color>
+    <color name="persona_dot_off">#474C55</color>
+    <color name="persona_quick_start">#22234A</color>
+    <color name="persona_quick_end">#17191C</color>
+</resources>

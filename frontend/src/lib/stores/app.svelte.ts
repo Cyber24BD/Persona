@@ -27,9 +27,15 @@ class AppState {
   aiDrawerOpen = $state(false);
   // The universal Quick Capture bar (Ctrl+Shift+Space).
   quickCaptureOpen = $state(false);
+  quickCaptureDraft = $state("");
+  quickCaptureSource = $state<"quick" | "share" | "widget">("quick");
+  quickCaptureNonce = $state(0);
 
-  openQuickCapture() {
+  openQuickCapture(draft = "", source: "quick" | "share" | "widget" = "quick") {
     this.paletteOpen = false;
+    this.quickCaptureDraft = draft;
+    this.quickCaptureSource = source;
+    this.quickCaptureNonce++;
     this.quickCaptureOpen = true;
   }
 

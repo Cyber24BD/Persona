@@ -45,13 +45,16 @@
   import { mcp } from "./lib/stores/mcp.svelte";
   import { analysis } from "./lib/stores/analysis.svelte";
   import { cloudSync } from "./lib/backupsync/state.svelte";
-  import { onReminder, onAppQuickCapture, onUpdateAvailable } from "./lib/api/events";
+  import { onReminder, onAppQuickCapture, onUpdateAvailable, onAndroidShareReceived, onAndroidWidgetAction } from "./lib/api/events";
+  import * as AppService from "../bindings/persona/appservice";
   import { toasts } from "./lib/toast.svelte";
   import { navGroups, screenById, type ScreenId } from "./lib/nav";
   import { registerBackHandler } from "./lib/back.svelte";
 
   let netOnline = $state(true);
   let mobileNavOpen = $state(false);
+  let queuedWidgetAction = $state<string | null>(null);
+  let lastUnlocked = false;
   let mainEl = $state<HTMLElement>();
   const current = $derived(screenById(app.screen));
   const whiteboardEditor = $derived(app.screen === "whiteboards" && app.whiteboardId != null);
@@ -75,6 +78,46 @@
       mobileNavOpen = false;
     }
   });
+
+  async function consumeSharedContent() {
+    try {
+      const shared = await AppService.ConsumeSharedContent();
+      const texts = (shared?.texts ?? []).map((t) => (t ?? "").trim()).filter(Boolean);
+      if (texts.length === 0) return;
+      let text = texts.join("\n\n");
+      const subject = (shared?.subject ?? "").trim();
+      if (subject && !text.toLowerCase().includes(subject.toLowerCase())) {
+        text = subject + "\n\n" + text;
+      }
+      app.openQuickCapture(text, "share");
+    } catch {
+      // Shared content is best-effort; leave the shell untouched on failure.
+    }
+  }
+
+  function runWidgetAction(action: string) {
+    if (action === "quick_capture") {
+      app.openQuickCapture("", "widget");
+    } else if (action === "open_habits") {
+      app.navigate("habits");
+    } else {
+      app.navigate("today");
+    }
+  }
+
+  function handleWidgetAction(action: string) {
+    if (lock.status?.enabled && lock.status?.locked) {
+      queuedWidgetAction = action;
+      return;
+    }
+    runWidgetAction(action);
+  }
+
+  function onAndroidVisible() {
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+    if (lock.status?.enabled && lock.status?.locked) return;
+    void consumeSharedContent();
+  }
 
   function onkeydown(e: KeyboardEvent) {
     if (lock.status?.enabled && lock.status?.locked) return;
@@ -124,6 +167,8 @@
     updateNet();
     window.addEventListener("online", updateNet);
     window.addEventListener("offline", updateNet);
+    window.addEventListener("focus", onAndroidVisible);
+    document.addEventListener("visibilitychange", onAndroidVisible);
     const offReminder = onReminder((e) => {
       toasts.info(`Reminder: ${e.title}`);
     });
@@ -131,6 +176,11 @@
       if (lock.status?.enabled && lock.status?.locked) return;
       app.openQuickCapture();
     });
+    const offAndroidShare = onAndroidShareReceived(() => {
+      if (lock.status?.enabled && lock.status?.locked) return;
+      void consumeSharedContent();
+    });
+    const offAndroidWidget = onAndroidWidgetAction((e) => handleWidgetAction(e.action));
     const offUpdate = onUpdateAvailable((info) => {
       toasts.info(`Update ${info.latestVersion} available — open Settings → Desktop & updates`);
     });
@@ -183,8 +233,12 @@
     return () => {
       window.removeEventListener("online", updateNet);
       window.removeEventListener("offline", updateNet);
+      window.removeEventListener("focus", onAndroidVisible);
+      document.removeEventListener("visibilitychange", onAndroidVisible);
       offReminder();
       offQuickCapture();
+      offAndroidShare();
+      offAndroidWidget();
       offUpdate();
       offAi();
       offMcp();
@@ -192,6 +246,23 @@
       offSync();
       offBack();
     };
+  });
+
+  // When the app unlocks, process a widget tap queued behind the lock screen
+  // and any Android share content received while locked.
+  $effect(() => {
+    const st = lock.status;
+    if (!st) return;
+    const unlocked = !(st.enabled && st.locked);
+    if (unlocked && !lastUnlocked) {
+      if (queuedWidgetAction) {
+        const action = queuedWidgetAction;
+        queuedWidgetAction = null;
+        runWidgetAction(action);
+      }
+      void consumeSharedContent();
+    }
+    lastUnlocked = unlocked;
   });
 
   // Idle auto-lock: reset on user activity, then lock after the configured

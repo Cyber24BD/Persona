@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import {
     Zap,
     ListChecks,
@@ -16,6 +16,7 @@
     X,
     History,
     Target,
+    Share2,
   } from "lucide-svelte";
   import * as CaptureService from "../../../bindings/persona/captureservice";
   import { Kind as CaptureKind, type Parsed } from "../../../bindings/persona/internal/capture/models";
@@ -42,6 +43,7 @@
   const HISTORY_KEY = "persona-quick-captures";
 
   let query = $state("");
+  let captureSource = $state<"quick" | "share" | "widget">("quick");
   let preview = $state<Parsed | null>(null);
   let previewBusy = $state(false);
   let saving = $state(false);
@@ -271,6 +273,8 @@
   function close() {
     if (saving) return;
     app.quickCaptureOpen = false;
+    app.quickCaptureDraft = "";
+    app.quickCaptureSource = "quick";
     error = "";
   }
 
@@ -297,6 +301,8 @@
       saveHistory({ text, title: res.title, kind: res.kind, at: Date.now() });
       query = "";
       preview = null;
+      app.quickCaptureDraft = "";
+      app.quickCaptureSource = "quick";
       app.quickCaptureOpen = false;
     } catch (e) {
       error = errorMessage(e);
@@ -351,10 +357,17 @@
     return () => clearTimeout(handle);
   });
 
-  // Reset and focus every time the bar opens.
+  // Reset and focus every time the bar opens (or a new share/widget draft arrives).
   $effect(() => {
-    if (app.quickCaptureOpen) {
-      query = "";
+    const open = app.quickCaptureOpen;
+    const nonce = app.quickCaptureNonce;
+    if (open) {
+      const draft = untrack(() => app.quickCaptureDraft);
+      const source = untrack(() => app.quickCaptureSource);
+      query = draft || "";
+      captureSource = draft.trim() && source !== "quick" ? source : "quick";
+      app.quickCaptureDraft = "";
+      app.quickCaptureSource = "quick";
       preview = null;
       previewBusy = false;
       error = "";
@@ -363,8 +376,11 @@
       tick().then(() => {
         resizeInput();
         inputEl?.focus();
+        const len = inputEl?.value.length ?? 0;
+        inputEl?.setSelectionRange(len, len);
       });
     }
+    void nonce;
   });
 
   onMount(() => {
@@ -403,6 +419,14 @@
           <Zap size={17} />
         </span>
         <div class="min-w-0 flex-1">
+          {#if captureSource === "share"}
+            <div class="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span class="inline-flex items-center gap-1 rounded-full bg-violetsoft px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.08em] text-violet">
+                <Share2 size={10} /> Shared to Persona
+              </span>
+              <span class="text-[10px] text-muted">Tip: start with “Note:” to save a link as a note</span>
+            </div>
+          {/if}
           <textarea
             bind:this={inputEl}
             bind:value={query}

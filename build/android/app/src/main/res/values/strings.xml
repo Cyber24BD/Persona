@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Persona</string>
+    <string name="widget_today_label">Persona Today</string>
+    <string name="widget_today_description">Today\'s tasks, due/overdue counts and habit progress at a glance.</string>
+    <string name="widget_habits_label">Persona Habits</string>
+    <string name="widget_habits_description">Today\'s habits with one-tap check-in.</string>
+    <string name="widget_quick_label">Persona Quick Capture</string>
+    <string name="widget_quick_description">Tap to capture a thought, link or task into Persona.</string>
 </resources>
