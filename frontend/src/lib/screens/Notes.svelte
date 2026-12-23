@@ -8,6 +8,7 @@
   import MarkdownEditor from "../components/MarkdownEditor.svelte";
   import BrainstormBoard from "../components/BrainstormBoard.svelte";
   import NoteLinkModal from "../components/NoteLinkModal.svelte";
+  import NoteGraphModal from "../components/NoteGraphModal.svelte";
   import * as NotesService from "../../../bindings/persona/notesservice";
   import type {
     Attachment,
@@ -59,6 +60,7 @@
     LoaderCircle,
     StickyNote,
     ArrowLeft,
+    Network,
   } from "lucide-svelte";
 
   type View = "all" | "pinned" | "recent" | "brainstorm";
@@ -74,6 +76,7 @@
   let loading = $state(true);
   let error = $state("");
   let selectedId = $state<number | null>(null);
+  let graphOpen = $state(false);
   let detail = $state<NoteDetail | null>(null);
   let detailLoading = $state(false);
   let detailError = $state("");
@@ -813,6 +816,9 @@
 
 <PageHeader eyebrow="Work" title="Notes" subtitle="Notes, ideas and brainstorm boards.">
   {#snippet actions()}
+    <button class="btn-secondary" onclick={() => (graphOpen = true)} title="Visualize notes and wiki links">
+      <Network size={15} /> Graph
+    </button>
     <div class="relative">
       <button class="btn-secondary" aria-haspopup="menu" aria-expanded={openMenu === "data"} onclick={(e) => { e.stopPropagation(); toggleMenu("data"); }} disabled={exportingAll || importing}>
         {#if importing || exportingAll}<LoaderCircle size={15} class="animate-spin" />{:else}<Download size={15} />{/if}
@@ -1398,6 +1404,15 @@
     onsaved={() => {
       if (selectedId != null) void refreshDetailMeta(selectedId);
       void loadLists(true);
+    }}
+  />
+{/if}
+{#if graphOpen}
+  <NoteGraphModal
+    onclose={() => (graphOpen = false)}
+    onopen={(id) => {
+      graphOpen = false;
+      void openNoteById(id);
     }}
   />
 {/if}

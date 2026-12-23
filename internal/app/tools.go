@@ -623,6 +623,10 @@ func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *not
 	}
 
 	// --- Notes ---
+	addRead(reg, "notes_graph", "notes", "Get the knowledge graph of active notes and resolved [[wiki]] links: nodes with notebook/color/degree and edges from/to note ids.", s(map[string]string{}),
+		func(ctx context.Context, raw json.RawMessage) (any, error) {
+			return n.Graph()
+		})
 	addRead(reg, "notes_list", "notes", "List notes. view: all, pinned, brainstorm or archived.", s(map[string]string{"view": tString, "notebookId": tInteger}),
 		func(ctx context.Context, raw json.RawMessage) (any, error) {
 			var f notes.NoteFilter

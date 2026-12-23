@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"persona/internal/app"
+	"persona/internal/modules/goals"
 	"persona/internal/modules/habits"
 	"persona/internal/modules/journal"
 	"persona/internal/modules/projects"
@@ -37,6 +38,9 @@ type TodayView struct {
 	HabitsTotal       int                        `json:"habitsTotal"`
 	Events            []schedule.EventOccurrence `json:"events"`
 	Journal           *journal.Entry             `json:"journal"`
+	GoalsActive       int                        `json:"goalsActive"`
+	GoalsDueSoon      int                        `json:"goalsDueSoon"`
+	Goals             []goals.Goal               `json:"goals"`
 	IncomeThisMonth   float64                    `json:"incomeThisMonth"`
 	ExpensesThisMonth float64                    `json:"expensesThisMonth"`
 	ProfitThisMonth   float64                    `json:"profitThisMonth"`
@@ -109,6 +113,21 @@ func (s *TodayService) GetToday(today string) (TodayView, error) {
 	if entry, err := s.rt.Journal.GetEntryByDate(today); err == nil {
 		journalEntry = &entry
 	}
+	goalsActive, goalsDueSoon := 0, 0
+	goalsList := []goals.Goal{}
+	if s.rt.Goals != nil {
+		if gs, err := s.rt.Goals.Summary(today); err == nil {
+			goalsActive, goalsDueSoon = gs.Active, gs.DueSoon
+		}
+		if list, err := s.rt.Goals.ListGoals(goals.GoalFilter{Status: "active"}); err == nil {
+			if len(list) > 3 {
+				list = list[:3]
+			}
+			if list != nil {
+				goalsList = list
+			}
+		}
+	}
 	return TodayView{
 		Today:             today,
 		ActiveProjects:    byStatus["active"],
@@ -125,6 +144,9 @@ func (s *TodayService) GetToday(today string) (TodayView, error) {
 		HabitsTotal:       habitBoard.Total,
 		Events:            events,
 		Journal:           journalEntry,
+		GoalsActive:       goalsActive,
+		GoalsDueSoon:      goalsDueSoon,
+		Goals:             goalsList,
 		IncomeThisMonth:   overview.Revenue,
 		ExpensesThisMonth: overview.Expenses,
 		ProfitThisMonth:   overview.Profit,

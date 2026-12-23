@@ -62,7 +62,7 @@ Persona is a **local-first AI personal manager for one person**. It runs as a na
 
 | Module | What you can do |
 |---|---|
-| **Today** | See tasks due today, overdue work, habits, schedule, active projects, and the latest report in one dashboard. |
+| **Today** | See tasks due today, overdue work, habits, schedule, active projects, goals snapshot, daily journal card, and the latest report in one dashboard. |
 | **Quick Capture** | Press `Ctrl+Shift+Space` (or the ⚡ Capture button) on any screen and type one sentence. On-device parsing turns it into a todo, calendar event, habit, or note with live preview, dates/times, repeats, durations, priorities, tags, reminders, and instant undo for AI/MCP. Works offline on desktop and Android. |
 | **Projects & Kanban** | Organize projects with categories, tags, clients, collaborators, updates, rich article pages, boards, editable columns, drag-and-drop cards, and list views. |
 | **Todos** | Manage project tasks and standalone todos in Today, Upcoming, Inbox, All, and Completed views with priorities, repeats, reminders, and tags. |
@@ -70,7 +70,7 @@ Persona is a **local-first AI personal manager for one person**. It runs as a na
 | **Goals** | Set quarterly, yearly, monthly or custom goals with categories, dates, colors, tags and milestones. Progress is derived from completed milestones (or manual when none), completing all milestones completes the goal, and stats show active/completed, average progress, due soon/overdue and category breakdown. AI/MCP tools with undo. |
 | **Journal** | Write one daily entry per day with title, mood 1–5, energy 1–5, gratitude, highlights, challenges, a Markdown reflection and tags. Browse a mood-colored month calendar, search and filter the timeline by mood, and see streaks, averages and mood distribution. Today shows a daily journal prompt. AI/MCP tools included. |
 | **Skills** | Log progress, set goals, collect resources, and attach certificates to the skills you are building. |
-| **Notes & Brainstorm** | Write Markdown notes in notebooks with live preview, autosave, FTS5 search, wiki links, backlinks, attachments, `.md` import/export, and idea boards. |
+| **Notes & Brainstorm** | Write Markdown notes in notebooks with live preview, autosave, FTS5 search, wiki links, backlinks, attachments, `.md` import/export, idea boards, and an interactive note knowledge graph of wiki links. |
 | **Whiteboards** | Plan on an infinite canvas with templates, a flow builder with `+` child branches and YES/NO decisions, rich shapes, charts, embeds, and linked Persona cards. |
 | **Business** | Run clients, deals pipeline, products and services, invoices and payments (with print-ready HTML invoice export), money entries, categories, and time tracking from one overview. |
 | **Schedule** | Plan with calendar books, categories, birthdays, repeating events, reminders, read-only ICS subscriptions, Month/Week/Day/Agenda/Plan/Birthdays views, and one-click `.ics` export of all local events (with alarms and repeat rules). |
@@ -86,6 +86,7 @@ Persona is a **local-first AI personal manager for one person**. It runs as a na
 - **Quick Capture** (`Ctrl+Shift+Space`): one sentence becomes a task, event, habit or note, with a live preview of the parsed date, time, repeat, priority, tags and reminder — no AI provider needed.
 - **Journal**: a daily check-in with mood, energy, gratitude, highlights, challenges and Markdown reflection, a mood-colored month calendar, streaks and averages, search/filter timeline, and a Today prompt.
 - **Goals**: OKR-style goals with periods, categories, tags, milestones, derived progress, due/overdue tracking and AI/MCP tools.
+- **Note graph**: visualize notes and resolved `[[wiki]]` links in an interactive SVG graph with selection highlighting and open-note action.
 - **Universal search**: `Ctrl+K` searches screens, actions and your workspace (projects, todos, journal, notes, habits, clients) as you type.
 - **Exports**: Schedule `.ics` calendar export, Journal Markdown export, and print-ready HTML invoice export (open the saved file in a browser and print to PDF).
 - **App lock**: optional salted-PIN screen lock stored in OS keychain / Android Keystore secure storage, with lock screen keypad, failed-attempt lockout, manual lock (`Ctrl+Shift+L`), and idle auto-lock (1–60 minutes).

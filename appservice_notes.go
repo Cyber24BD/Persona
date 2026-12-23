@@ -68,6 +68,11 @@ func (s *NotesService) GetNote(id int64) (notes.NoteDetail, error) {
 	return s.rt.Notes.GetNote(id)
 }
 
+// Graph returns active notes and resolved wiki links for the graph view.
+func (s *NotesService) Graph() (notes.NoteGraph, error) {
+	return s.rt.Notes.Graph()
+}
+
 // GetNoteByTitle finds an active note by title (for following wiki links).
 func (s *NotesService) GetNoteByTitle(title string) (notes.Note, error) {
 	return s.rt.Notes.GetNoteByTitle(title)

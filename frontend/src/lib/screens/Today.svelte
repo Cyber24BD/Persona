@@ -36,6 +36,7 @@
     ArrowUpRight,
     Zap,
     BookOpen,
+    Target,
     Activity,
     CircleDot,
     CircleAlert,
@@ -106,7 +107,7 @@
     void loadLists();
     if (!app.status && !app.statusLoading) void app.loadStatus();
     const off = onChanged((e) => {
-      if (e.module === "todos" || e.module === "projects" || e.module === "habits" || e.module === "schedule" || e.module === "journal") {
+      if (e.module === "todos" || e.module === "projects" || e.module === "habits" || e.module === "schedule" || e.module === "journal" || e.module === "goals") {
         void load(true);
         void loadLists();
       }
@@ -622,6 +623,49 @@
       {/if}
     </section>
   </div>
+
+  <!-- Goals snapshot -->
+  <section class="card p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violetsoft text-violet"><Target size={15} /></span>
+        <div>
+          <h2 class="text-sm font-semibold tracking-[-0.01em]">Goals</h2>
+          <p class="text-[11px] text-muted">
+            {view?.goalsActive ?? 0} active
+            {#if (view?.goalsDueSoon ?? 0) > 0} · {(view?.goalsDueSoon ?? 0)} due within 30 days{/if}
+          </p>
+        </div>
+      </div>
+      <button class="btn-secondary btn-sm shrink-0" onclick={() => app.navigate("goals")}>
+        Open Goals <ArrowUpRight size={13} />
+      </button>
+    </div>
+    {#if (view?.goals ?? []).length > 0}
+      <div class="mt-3 grid gap-2 sm:grid-cols-3">
+        {#each view?.goals ?? [] as g (g.id)}
+          <button
+            type="button"
+            class="min-w-0 rounded-xl border border-line bg-surface2/30 p-3 text-left transition hover:border-linestrong hover:bg-surface2/60"
+            onclick={() => app.navigate("goals")}
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="truncate text-[12px] font-medium text-ink">{g.title}</span>
+              <span class="shrink-0 text-[11px] font-semibold tabular-nums text-muted">{g.progress}%</span>
+            </div>
+            <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-surface2">
+              <div class="h-full rounded-full bg-violet" style="width:{Math.max(0, Math.min(100, g.progress))}%"></div>
+            </div>
+            <div class="mt-1.5 truncate text-[10.5px] text-muted">
+              {g.category || "Goal"}{#if g.targetDate} · due {formatDay(g.targetDate, false)}{/if}
+            </div>
+          </button>
+        {/each}
+      </div>
+    {:else}
+      <p class="mt-2 text-[12px] text-muted">Set a quarterly or yearly goal and break it into milestones to see progress here.</p>
+    {/if}
+  </section>
 
   <!-- Daily journal -->
   <section class="card flex flex-wrap items-center justify-between gap-4 p-5">

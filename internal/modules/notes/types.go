@@ -132,6 +132,30 @@ type CardInput struct {
 	Y      float64 `json:"y"`
 }
 
+// GraphNode is one note in the knowledge graph.
+type GraphNode struct {
+	ID       int64  `json:"id"`
+	Title    string `json:"title"`
+	Notebook string `json:"notebook"`
+	Color    string `json:"color"`
+	Pinned   bool   `json:"pinned"`
+	Degree   int    `json:"degree"`
+}
+
+// GraphEdge is one resolved wiki link between two notes.
+type GraphEdge struct {
+	From int64 `json:"from"`
+	To   int64 `json:"to"`
+}
+
+// NoteGraph is the notes + wiki-link graph for the graph view.
+type NoteGraph struct {
+	Nodes  []GraphNode `json:"nodes"`
+	Edges  []GraphEdge `json:"edges"`
+	Links  int         `json:"links"`
+	Isolated int       `json:"isolated"`
+}
+
 // NoteDetail is the full payload for the open note editor.
 type NoteDetail struct {
 	Note        Note             `json:"note"`

@@ -430,7 +430,7 @@ User message
 | todos | `todos_list`, `todos_get`, `todos_search` | `todos_create`, `todos_update`, `todos_complete`, `todos_move` | `todos_delete` |
 | habits | `habits_list`, `habits_get` | `habits_create`, `habits_update`, `habits_log`, `habits_log_slip`, `habits_log_urge` | `habits_delete` |
 | skills | `skills_list`, `skills_get` | `skills_create`, `skills_update`, `skills_log_progress`, `skills_add_resource`, `skills_add_certificate`, `skills_add_goal` | `skills_delete` |
-| notes | `notes_list`, `notes_get`, `notes_search` | `notes_create`, `notes_update`, `notes_convert_idea` | `notes_delete` |
+| notes | `notes_list`, `notes_get`, `notes_search`, `notes_graph` | `notes_create`, `notes_update`, `notes_convert_idea` | `notes_delete` |
 | business | `business_list_clients`, `business_get_client`, `business_list_invoices`, `business_list_deals`, `business_money_summary`, `business_time_summary` | `business_create_client`, `business_update_client`, `business_create_deal`, `business_move_deal`, `business_create_invoice`, `business_record_payment`, `business_add_money_entry`, `business_log_time`, `business_create_product` | `business_delete_client`, `business_delete_deal`, `business_delete_invoice`, `business_delete_money_entry`, `business_delete_time_entry` |
 | schedule | `schedule_list_events`, `schedule_get_event`, `schedule_list_calendars` | `schedule_create_event`, `schedule_update_event`, `schedule_add_calendar`, `schedule_add_ics` | `schedule_delete_event`, `schedule_delete_calendar` |
 | capture | — | `capture_quick` (natural-language todo/event/habit/note creation with undo) | — |

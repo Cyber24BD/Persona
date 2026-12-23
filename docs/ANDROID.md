@@ -105,6 +105,7 @@ Persona/
 | Quick Capture | `internal/capture/**`, `frontend/src/lib/components/QuickCapture.svelte` | yes | yes | yes | same parser/service/UI; ⚡ mobile top-bar button (no hardware shortcut dependency) |
 | Journal | `internal/modules/journal/**`, `frontend/src/lib/screens/Journal.svelte` | yes | yes | yes | same module/service/UI; responsive editor + calendar + entry grid; Today card |
 | Goals | `internal/modules/goals/**`, `frontend/src/lib/screens/Goals.svelte` | yes | yes | yes | same module/service/UI; responsive cards, filters, goal form modal and milestone detail modal |
+| Note graph | `internal/modules/notes/graph.go`, `frontend/src/lib/components/NoteGraphModal.svelte` | yes | yes | yes | same graph service + responsive SVG modal with touch/keyboard node selection |
 | App lock PIN | `internal/app/lock.go`, `internal/secrets/**`, `frontend/src/lib/components/LockScreen.svelte` | yes | yes | yes | same PBKDF2 hash + Secrets (`Secure*` on Android) + lock screen with mobile keypad and idle auto-lock |
 | Universal search | `internal/app/search.go`, `appservice.go`, `CommandPalette.svelte` | yes | yes | yes | same read-only service search; command palette works with touch/keyboard on mobile |
 | AI/MCP/analysis | `internal/ai`, `internal/mcp`, `internal/analysis` | yes | yes | yes | same |

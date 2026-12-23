@@ -74,7 +74,7 @@ Syntax cheat sheet:
 ## Screens
 
 ### Today
-The first screen. It shows active projects, tasks due today and overdue tasks, the habit checklist, today's events, and shortcuts to create a task, note or event. Tick a task or check a habit right on the screen. **Smart capture** opens Quick Capture from the header.
+The first screen. It shows active projects, tasks due today and overdue tasks, the habit checklist, today's events, a Goals snapshot (active/due soon and top 3 goals with progress), a Daily journal card, and shortcuts to create a task, note or event. Tick a task or check a habit right on the screen. **Smart capture** opens Quick Capture from the header.
 
 ### Projects & Kanban
 - Create a project with name, description, color, status, dates and optional client.
@@ -124,6 +124,7 @@ The first screen. It shows active projects, tasks due today and overdue tasks, t
 ### Notes & Brainstorm
 - Notebooks hold notes. Notes are Markdown with a toolbar, live preview and autosave.
 - Search notes with the search box (SQLite FTS5). `[[Note title]]` creates wiki links; backlinks show on the note.
+- **Graph** opens the note knowledge graph: active notes are nodes (colored by note/notebook color, ring for pinned), resolved `[[wiki]]` links are directed edges. Select a node to highlight its neighbors, inspect notebook/link count, and open it directly; stats show notes, links and unlinked notes. The layout scales to mobile screens and supports keyboard selection.
 - Attach files to a note, import `.md` files and export a single note or all notes.
 - Brainstorm notes open a board of idea cards. Convert a card into a note, task, project or skill.
 
