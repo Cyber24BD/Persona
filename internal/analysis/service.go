@@ -23,6 +23,8 @@ type Service struct {
 	schedStopOnce  sync.Once
 	schedStop      chan struct{}
 	schedMu        sync.Mutex
+	nudgeMu        sync.Mutex
+	nudge          func(WeeklyReviewNudge)
 
 	cacheMu sync.Mutex
 	cache   map[string]Analysis
@@ -42,6 +44,13 @@ func NewService(st *store.Store, aiSvc *ai.Service, exportsDir string) *Service 
 
 // SetEmit wires the UI event emitter.
 func (s *Service) SetEmit(fn func(name string, payload any)) { s.emit = fn }
+
+// SetNudgeHook sets the callback invoked when a weekly review nudge fires.
+func (s *Service) SetNudgeHook(fn func(WeeklyReviewNudge)) {
+	s.nudgeMu.Lock()
+	s.nudge = fn
+	s.nudgeMu.Unlock()
+}
 
 func (s *Service) emitEvent(name string, payload any) {
 	if s.emit != nil {

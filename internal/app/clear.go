@@ -85,6 +85,14 @@ func clearSpecs() []clearSpec {
 			modules:     []string{"todos", "projects"},
 		},
 		{
+			key:         "planner",
+			label:       "Daily planner",
+			description: "Time blocks on your daily plan. Linked tasks stay in Todos.",
+			tables:      []string{"planner_blocks"},
+			activity:    []string{"planner"},
+			modules:     []string{"planner"},
+		},
+		{
 			key:         "habits",
 			label:       "Habits & quit tracking",
 			description: "Habits, check-ins, quit slips and resisted urges.",

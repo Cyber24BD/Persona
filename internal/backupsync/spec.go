@@ -77,6 +77,7 @@ var tableOrder = []string{
 	"tasks",
 	"task_checklist_items",
 	"task_comments",
+	"planner_blocks",
 	"habits",
 	"habit_logs",
 	"journal_entries",
@@ -302,6 +303,13 @@ func buildSpecs() []*Spec {
 			Module: "todos",
 			Refs: []RefSpec{
 				{Column: "task_id", Kind: RefForeignKey, Table: "tasks", Required: true},
+			},
+		},
+		{
+			Name:   "planner_blocks",
+			Module: "planner",
+			Refs: []RefSpec{
+				{Column: "task_id", Kind: RefForeignKey, Table: "tasks"},
 			},
 		},
 		{

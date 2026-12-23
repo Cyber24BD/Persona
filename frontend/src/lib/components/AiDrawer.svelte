@@ -23,6 +23,10 @@
       { label: "Triage inbox", prompt: "Review my inbox tasks: suggest a project, due date, or priority for each." },
       { label: "Add a task", prompt: "Create a task called " },
     ],
+    planner: [
+      { label: "Plan my day", prompt: "Look at my open tasks, today's schedule and my daily planner blocks. Suggest a realistic time-blocked plan for today between 8:00 and 18:00." },
+      { label: "Find focus time", prompt: "Find the best 90-minute focus block in my day and offer to add it to the daily planner." },
+    ],
     schedule: [
       { label: "Today's agenda", prompt: "List today's events in time order, with a short note of how much free time I have." },
       { label: "Plan a focus block", prompt: "Find a 90-minute free slot in the next two days and offer to schedule a focus block." },

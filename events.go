@@ -15,6 +15,7 @@ type ReminderEvent struct {
 	Module   string `json:"module"`
 	EntityID int64  `json:"entityId"`
 	Title    string `json:"title"`
+	Message  string `json:"message"`
 	DueDate  string `json:"dueDate"`
 	DueTime  string `json:"dueTime"`
 }

@@ -3,13 +3,18 @@
 package main
 
 import (
+	"context"
 	_ "embed"
 	"errors"
+	"fmt"
 	"log"
+	"runtime"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 
 	"persona/internal/app"
 )
@@ -18,11 +23,11 @@ import (
 var desktopTrayIcon []byte
 
 var (
-	desktopMu      sync.Mutex
-	desktopApp     *application.App
-	desktopWindow  *application.WebviewWindow
-	desktopTray    *application.SystemTray
-	desktopHotKey  = "Ctrl+Shift+Space"
+	desktopMu     sync.Mutex
+	desktopApp    *application.App
+	desktopWindow *application.WebviewWindow
+	desktopTray   *application.SystemTray
+	desktopHotKey = "Ctrl+Shift+Space"
 )
 
 func platformAfterStart(*application.App, *app.Runtime) {}
@@ -99,6 +104,15 @@ func platformDesktopSetup(wailsApp *application.App, win *application.WebviewWin
 		}
 	}
 
+	// Start the Wails notification service (Windows Toast, Linux D-Bus,
+	// macOS Notification Center) once for native desktop reminder alerts.
+	notifSvc := notifications.New()
+	if err := notifSvc.ServiceStartup(context.Background(), application.ServiceOptions{}); err != nil {
+		log.Printf("notifications service startup failed: %v", err)
+	} else if runtime.GOOS == "darwin" {
+		go func() { _, _ = notifSvc.RequestNotificationAuthorization() }()
+	}
+
 	// Check for updates shortly after startup without blocking launch.
 	go func() {
 		time.Sleep(4 * time.Second)
@@ -151,4 +165,33 @@ func platformSetAutostart(enabled bool) error {
 
 func platformSetSyncBackground(bool) {}
 
-func platformNotifyReminder(ReminderEvent) {}
+func platformNotifyReminder(ev ReminderEvent) {
+	title := strings.TrimSpace(ev.Title)
+	if title == "" {
+		title = "Persona reminder"
+	}
+	body := strings.TrimSpace(ev.Message)
+	if body == "" {
+		parts := []string{}
+		if due := strings.TrimSpace(ev.DueDate); due != "" {
+			if t := strings.TrimSpace(ev.DueTime); t != "" {
+				due += " " + t
+			}
+			parts = append(parts, due)
+		}
+		if ev.Module != "" {
+			parts = append(parts, ev.Module)
+		}
+		body = strings.Join(parts, " - ")
+		if body == "" {
+			body = "You have a reminder in Persona."
+		}
+	}
+	id := fmt.Sprintf("persona-%s-%d-%d", ev.Module, ev.EntityID, time.Now().UnixNano())
+	_ = notifications.New().SendNotification(notifications.NotificationOptions{
+		ID:       id,
+		Title:    title,
+		Body:     body,
+		ThreadID: "persona-" + ev.Module,
+	})
+}

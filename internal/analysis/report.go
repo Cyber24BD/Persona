@@ -249,12 +249,27 @@ func isValidClock(raw string) bool {
 // GetSchedule returns the report schedule settings.
 func (s *Service) GetSchedule() (ReportSettings, error) {
 	out := ReportSettings{
-		DailyEnabled:  s.settingBool("report_daily_enabled", true),
-		DailyTime:     "21:00",
-		WeeklyEnabled: s.settingBool("report_weekly_enabled", true),
-		WeeklyTime:    "18:00",
-		WeeklyDay:     "sunday",
-		AutoAI:        s.settingBool("report_auto_ai", false),
+		DailyEnabled:       s.settingBool("report_daily_enabled", true),
+		DailyTime:          "21:00",
+		WeeklyEnabled:      s.settingBool("report_weekly_enabled", true),
+		WeeklyTime:         "18:00",
+		WeeklyDay:          "sunday",
+		AutoAI:             s.settingBool("report_auto_ai", false),
+		WeeklyNudgeEnabled: s.settingBool("report_weekly_nudge_enabled", false),
+		WeeklyNudgeTime:    "17:00",
+		WeeklyNudgeDay:     "saturday",
+	}
+	if v, ok, _ := s.db.GetSetting("report_weekly_nudge_time"); ok && isValidClock(strings.TrimSpace(v)) {
+		out.WeeklyNudgeTime = strings.TrimSpace(v)
+	}
+	if v, ok, _ := s.db.GetSetting("report_weekly_nudge_day"); ok {
+		day := strings.ToLower(strings.TrimSpace(v))
+		for _, w := range weekdays {
+			if day == w {
+				out.WeeklyNudgeDay = w
+				break
+			}
+		}
 	}
 	if v, ok, _ := s.db.GetSetting("report_daily_time"); ok && isValidClock(strings.TrimSpace(v)) {
 		out.DailyTime = strings.TrimSpace(v)
@@ -279,11 +294,22 @@ func (s *Service) SetSchedule(in ReportSettings) error {
 	in.DailyTime = strings.TrimSpace(in.DailyTime)
 	in.WeeklyTime = strings.TrimSpace(in.WeeklyTime)
 	in.WeeklyDay = strings.ToLower(strings.TrimSpace(in.WeeklyDay))
+	in.WeeklyNudgeDay = strings.ToLower(strings.TrimSpace(in.WeeklyNudgeDay))
+	in.WeeklyNudgeTime = strings.TrimSpace(in.WeeklyNudgeTime)
+	if in.WeeklyNudgeDay == "" {
+		in.WeeklyNudgeDay = "saturday"
+	}
+	if in.WeeklyNudgeTime == "" {
+		in.WeeklyNudgeTime = "17:00"
+	}
 	if !isValidClock(in.DailyTime) {
 		return errors.New("daily time must use HH:MM")
 	}
 	if !isValidClock(in.WeeklyTime) {
 		return errors.New("weekly time must use HH:MM")
+	}
+	if !isValidClock(in.WeeklyNudgeTime) {
+		return errors.New("weekly review reminder time must use HH:MM")
 	}
 	validDay := false
 	for _, w := range weekdays {
@@ -295,6 +321,16 @@ func (s *Service) SetSchedule(in ReportSettings) error {
 	if !validDay {
 		return errors.New("weekly day must be a weekday name")
 	}
+	validNudgeDay := false
+	for _, w := range weekdays {
+		if in.WeeklyNudgeDay == w {
+			validNudgeDay = true
+			break
+		}
+	}
+	if !validNudgeDay {
+		return errors.New("weekly review reminder day must be a weekday name")
+	}
 	pairs := [][2]string{
 		{"report_daily_enabled", boolValue(in.DailyEnabled)},
 		{"report_daily_time", in.DailyTime},
@@ -302,6 +338,9 @@ func (s *Service) SetSchedule(in ReportSettings) error {
 		{"report_weekly_time", in.WeeklyTime},
 		{"report_weekly_day", in.WeeklyDay},
 		{"report_auto_ai", boolValue(in.AutoAI)},
+		{"report_weekly_nudge_enabled", boolValue(in.WeeklyNudgeEnabled)},
+		{"report_weekly_nudge_day", in.WeeklyNudgeDay},
+		{"report_weekly_nudge_time", in.WeeklyNudgeTime},
 	}
 	for _, p := range pairs {
 		if err := s.db.SetSetting(p[0], p[1]); err != nil {

@@ -20,6 +20,7 @@
   import { errorMessage, formatMoney } from "../format";
   import { toasts } from "../toast.svelte";
   import { todayISO, addDays, dueInfo, dueChipClass, priorityMeta, emptyTaskInput, formatDay } from "../tasks";
+  import { minutesToTime } from "../planner";
   import { projectIcon, tint } from "../projectStyle";
   import { habitIcon, habitTint, habitTargetText, habitValueText, habitProgress, habitStep, dayTargetValue, formatDuration, formatPoints } from "../habits";
   import { occurrenceColor, formatTimeShort } from "../schedule";
@@ -43,6 +44,7 @@
     Check,
     Calendar,
     CalendarDays,
+    CalendarClock,
     Plus,
     Minus,
     Sparkles,
@@ -107,7 +109,7 @@
     void loadLists();
     if (!app.status && !app.statusLoading) void app.loadStatus();
     const off = onChanged((e) => {
-      if (e.module === "todos" || e.module === "projects" || e.module === "habits" || e.module === "schedule" || e.module === "journal" || e.module === "goals") {
+      if (e.module === "todos" || e.module === "projects" || e.module === "habits" || e.module === "schedule" || e.module === "journal" || e.module === "goals" || e.module === "planner") {
         void load(true);
         void loadLists();
       }
@@ -623,6 +625,61 @@
       {/if}
     </section>
   </div>
+
+  <!-- Daily plan preview -->
+  <section class="card">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3.5">
+      <div class="flex min-w-0 items-center gap-2">
+        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg {toneTiles.accent}"><CalendarClock size={15} /></span>
+        <h2 class="text-sm font-semibold tracking-[-0.01em]">Daily plan</h2>
+        {#if (view?.plannerDay?.blockCount ?? 0) > 0}
+          <span class="chip-neutral num">{view?.plannerDay?.doneCount ?? 0}/{view?.plannerDay?.blockCount ?? 0} done</span>
+          <span class="chip-accent">{formatDuration(view?.plannerDay?.plannedMin ?? 0)} planned</span>
+        {/if}
+      </div>
+      <button class="btn-ghost" onclick={() => app.navigate("planner")}>Open planner <ArrowUpRight size={13} /></button>
+    </div>
+    {#if (view?.plannerDay?.blocks ?? []).length === 0}
+      <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+        <div class="flex min-w-0 items-start gap-3">
+          <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accentsoft text-accent"><CalendarClock size={17} /></span>
+          <div class="min-w-0">
+            <div class="text-[13px] font-medium text-ink">Shape today before it shapes you</div>
+            <div class="mt-0.5 text-[11.5px] text-muted">Reserve focus blocks, breaks and task time on a vertical day timeline.</div>
+          </div>
+        </div>
+        <button class="btn-secondary btn-sm shrink-0" onclick={() => app.navigate("planner")}>
+          <Plus size={13} /> Plan today
+        </button>
+      </div>
+    {:else}
+      <div class="grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-3">
+        {#each (view?.plannerDay?.blocks ?? []).slice(0, 6) as b (b.id)}
+          <button
+            type="button"
+            class="group flex min-w-0 items-center gap-3 bg-surface px-5 py-2.5 text-left transition hover:bg-surface2/60"
+            onclick={() => app.navigate("planner")}
+          >
+            <span class="w-[86px] shrink-0 text-[11px] font-medium tabular-nums text-muted">{minutesToTime(b.startMin)} – {minutesToTime(b.endMin)}</span>
+            <span class="h-7 w-1 shrink-0 rounded-full" style="background:{b.color}"></span>
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-[12.5px] font-medium {b.done ? 'text-muted line-through' : 'text-ink'}">{b.title || "Untitled block"}</span>
+              <span class="block truncate text-[10.5px] text-muted">
+                {formatDuration(b.endMin - b.startMin)}{#if b.taskProjectName} · {b.taskProjectName}{/if}
+              </span>
+            </span>
+            {#if b.done}<Check size={13} class="shrink-0 text-ok" />{/if}
+          </button>
+        {/each}
+      </div>
+      {#if (view?.plannerDay?.blocks ?? []).length > 6}
+        <button class="flex w-full items-center justify-between border-t border-line px-5 py-2 text-left text-[11.5px] font-medium text-accent hover:bg-surface2/40" onclick={() => app.navigate("planner")}>
+          <span>+{(view?.plannerDay?.blocks ?? []).length - 6} more blocks today</span>
+          <ArrowUpRight size={12} />
+        </button>
+      {/if}
+    {/if}
+  </section>
 
   <!-- Goals snapshot -->
   <section class="card p-5">

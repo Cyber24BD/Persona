@@ -51,13 +51,13 @@ type MoodCount struct {
 
 // Summary holds journal streaks, averages and mood counts.
 type Summary struct {
-	Total           int         `json:"total"`
-	CurrentStreak   int         `json:"currentStreak"`
-	BestStreak      int         `json:"bestStreak"`
-	AverageMood     float64     `json:"averageMood"`
-	AverageEnergy   float64     `json:"averageEnergy"`
-	WrittenThisMonth int        `json:"writtenThisMonth"`
-	DaysThisMonth   int         `json:"daysThisMonth"`
-	MoodCounts      []MoodCount `json:"moodCounts"`
-	TodayWritten    bool        `json:"todayWritten"`
+	Total            int         `json:"total"`
+	CurrentStreak    int         `json:"currentStreak"`
+	BestStreak       int         `json:"bestStreak"`
+	AverageMood      float64     `json:"averageMood"`
+	AverageEnergy    float64     `json:"averageEnergy"`
+	WrittenThisMonth int         `json:"writtenThisMonth"`
+	DaysThisMonth    int         `json:"daysThisMonth"`
+	MoodCounts       []MoodCount `json:"moodCounts"`
+	TodayWritten     bool        `json:"todayWritten"`
 }

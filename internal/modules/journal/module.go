@@ -22,5 +22,14 @@ func (m *Module) Name() string { return "journal" }
 // Migrations returns the journal tables.
 func (m *Module) Migrations() []store.Migration { return migrations }
 
-// Start has no background jobs.
-func (m *Module) Start(ctx context.Context) error { return nil }
+// Start begins the daily journal reminder scan loop.
+func (m *Module) Start(ctx context.Context) error {
+	m.svc.startReminders(ctx)
+	return nil
+}
+
+// Stop ends the reminder scan loop.
+func (m *Module) Stop(context.Context) error {
+	m.svc.stopReminders()
+	return nil
+}

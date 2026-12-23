@@ -53,6 +53,10 @@ func platformAfterStart(wailsApp *application.App, rt *app.Runtime) {
 // check shell; these hooks return safe unavailable values.
 func platformDesktopSetup(*application.App, *application.WebviewWindow, *app.Runtime) {}
 
+// Android has no desktop notifications service; it uses the native
+// application.Android.Notify bridge in platformNotifyReminder below.
+func platformExtraServices() []application.Service { return nil }
+
 func platformDesktopSupported() bool { return false }
 
 func platformTrayEnabled() bool { return false }
@@ -113,25 +117,28 @@ func platformNotifyReminder(ev ReminderEvent) {
 	if platformForeground.Load() {
 		return
 	}
-	title := "Reminder: " + strings.TrimSpace(ev.Title)
-	if strings.TrimSpace(ev.Title) == "" {
+	title := strings.TrimSpace(ev.Title)
+	if title == "" {
 		title = "Persona reminder"
 	}
-	parts := []string{}
-	due := strings.TrimSpace(ev.DueDate)
-	if t := strings.TrimSpace(ev.DueTime); t != "" {
-		if due != "" {
-			due += " "
+	body := strings.TrimSpace(ev.Message)
+	if body == "" {
+		parts := []string{}
+		due := strings.TrimSpace(ev.DueDate)
+		if t := strings.TrimSpace(ev.DueTime); t != "" {
+			if due != "" {
+				due += " "
+			}
+			due += t
 		}
-		due += t
+		if due != "" {
+			parts = append(parts, due)
+		}
+		if ev.Module != "" {
+			parts = append(parts, ev.Module)
+		}
+		body = strings.Join(parts, " · ")
 	}
-	if due != "" {
-		parts = append(parts, due)
-	}
-	if ev.Module != "" {
-		parts = append(parts, ev.Module)
-	}
-	body := strings.Join(parts, " · ")
 	if body == "" {
 		body = "You have a reminder in Persona."
 	}

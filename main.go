@@ -8,8 +8,10 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"persona/internal/analysis"
 	"persona/internal/app"
 	"persona/internal/modules/habits"
+	"persona/internal/modules/journal"
 	"persona/internal/modules/schedule"
 	"persona/internal/modules/todos"
 )
@@ -58,6 +60,19 @@ func main() {
 		}
 		emitReminder(ReminderEvent{Module: "schedule", EntityID: r.EventID, Title: r.Title, DueDate: dueDate, DueTime: dueTime})
 	})
+	rt.Journal.SetReminderHook(func(r journal.Reminder) {
+		emitReminder(ReminderEvent{
+			Module: "journal", Title: "How did today feel?", Message: r.Prompt,
+			DueDate: r.Date, DueTime: r.Time,
+		})
+	})
+	rt.Analysis.SetNudgeHook(func(n analysis.WeeklyReviewNudge) {
+		emitReminder(ReminderEvent{
+			Module: "weekly_review", Title: "Weekly review is ready",
+			Message: "Reflect on this week and set your focus for next week.",
+			DueDate: n.WeekEnd, DueTime: n.Time,
+		})
+	})
 
 	rt.AI.SetEmit(func(name string, payload any) {
 		emit(name, payload)
@@ -102,6 +117,7 @@ func main() {
 			application.NewService(NewCaptureService(rt)),
 			application.NewService(NewBusinessService(rt)),
 			application.NewService(NewWhiteboardService(rt)),
+			application.NewService(NewPlannerService(rt)),
 			application.NewService(NewTodayService(rt)),
 			application.NewService(NewAIService(rt)),
 			application.NewService(NewMCPService(rt)),

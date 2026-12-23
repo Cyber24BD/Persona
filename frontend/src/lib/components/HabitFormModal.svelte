@@ -320,7 +320,7 @@
             aria-label="Reminder time"
           />
         </div>
-        <p class="mt-1 text-[10px] text-muted">Shows a toast while Persona is open, until you check in that day.</p>
+        <p class="mt-1 text-[10px] text-muted">Posts a notification when due, until you check in that day.</p>
       </div>
     </div>
 

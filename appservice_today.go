@@ -7,6 +7,7 @@ import (
 	"persona/internal/modules/goals"
 	"persona/internal/modules/habits"
 	"persona/internal/modules/journal"
+	"persona/internal/modules/planner"
 	"persona/internal/modules/projects"
 	"persona/internal/modules/schedule"
 	"persona/internal/modules/todos"
@@ -37,6 +38,7 @@ type TodayView struct {
 	HabitsDone        int                        `json:"habitsDone"`
 	HabitsTotal       int                        `json:"habitsTotal"`
 	Events            []schedule.EventOccurrence `json:"events"`
+	PlannerDay        planner.DayPlan            `json:"plannerDay"`
 	Journal           *journal.Entry             `json:"journal"`
 	GoalsActive       int                        `json:"goalsActive"`
 	GoalsDueSoon      int                        `json:"goalsDueSoon"`
@@ -105,6 +107,12 @@ func (s *TodayService) GetToday(today string) (TodayView, error) {
 	if events == nil {
 		events = []schedule.EventOccurrence{}
 	}
+	plannerDay := planner.DayPlan{Date: today, Blocks: []planner.Block{}, FreeMin: 1440, Earliest: -1, Latest: -1}
+	if s.rt.Planner != nil {
+		if day, err := s.rt.Planner.ListDay(today); err == nil {
+			plannerDay = day
+		}
+	}
 	overview, err := s.rt.Business.Overview()
 	if err != nil {
 		return TodayView{}, err
@@ -143,6 +151,7 @@ func (s *TodayService) GetToday(today string) (TodayView, error) {
 		HabitsDone:        habitBoard.DoneCount,
 		HabitsTotal:       habitBoard.Total,
 		Events:            events,
+		PlannerDay:        plannerDay,
 		Journal:           journalEntry,
 		GoalsActive:       goalsActive,
 		GoalsDueSoon:      goalsDueSoon,

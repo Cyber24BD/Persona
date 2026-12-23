@@ -70,6 +70,21 @@ Syntax cheat sheet:
 - **Reminders**: `remind me 15m before`, `reminder 1h before`.
 - `Shift+Enter` adds a new line (useful for notes); `Enter` captures; `Esc` closes. Recent captures are kept locally and can be clicked to reuse.
 
+## Daily Planner & time blocking
+- Open **Planner** in the sidebar (or the **Daily plan** card on Today) and pick a date with the arrows, the date field or **Today**.
+- On the vertical 24-hour timeline: **click an empty slot** to add a block (snapped to 15 minutes), **drag a block** to move it, or **drag its top/bottom edge** to resize. Click a block to edit its title, date, start/end, type (Deep focus, Task work, Admin, Personal, Break, Time block), accent color, notes and linked task.
+- Blocks cannot overlap; dragging across another block is rejected with a message and the block snaps back. Blocks start at 5 minutes minimum.
+- **Unscheduled tasks** lists open todos without a block on that day; click one to reserve the next free 45-minute stretch. **Quick blocks** place one-tap templates (Deep work 90m, Task sprint 45m, Admin sweep 30m, Break 15m, Personal 60m) in the next free stretch.
+- Mark a block done with its circle; if it is linked to a task, the task is completed too (and reopening reopens the task). Creating a linked block with Completed on completes the task.
+- Header chips show planned time, free time and completed blocks; the sidebar shows where the time goes by block type. Today's **Daily plan** card previews up to six blocks and links to the full planner.
+- Blocks are stored in `planner_blocks`, included in backups/Cloud Sync and can be managed by AI/MCP tools (`planner_list_day`, `planner_open_tasks`, `planner_create_block`, `planner_update_block`, `planner_delete_block`, `planner_set_done`).
+
+## Reminders & nudges
+- **Habits**: set a reminder time in a habit's edit form. When due, Persona alerts you once that day unless the habit is already done/logged.
+- **Journal**: open Journal → Settings and enable **Daily journal reminder** with a time (default 20:00). It fires once when the time passes if today's entry is still empty; writing an entry skips it. Changing the reminder time resets today's fired marker but an existing entry still suppresses it.
+- **Weekly review**: open Updates → Schedule and enable **Weekly review reminder**, pick a weekday and time. If that week's review has not been saved, Persona shows a native/in-app notification and an accent banner in the app with **Open weekly review** (opens the review wizard). It fires once per day and is skipped when the week is already reviewed.
+- **Delivery**: in-app toasts while the app is foregrounded; on desktop, native system notifications (Windows Toast, Linux D-Bus, macOS Notification Center) through Wails notifications; on Android, local notifications while backgrounded. Reminders run while Persona is running and are not replayed after the app is closed.
+
 ## App lock (PIN)
 
 - Open **Settings → App lock**, choose a 4–12 digit PIN (avoid `1234`, repeated digits or sequences like `12345`), and enable it. The PIN is hashed with PBKDF2-HMAC-SHA256 and a random salt, then stored in the OS keychain (desktop) or Android Keystore-backed secure storage — never in SQLite, backups, logs or Cloud Sync.

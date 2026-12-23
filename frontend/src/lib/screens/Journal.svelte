@@ -43,6 +43,7 @@
     Settings2,
     Shuffle,
     RotateCcw,
+    Bell,
   } from "lucide-svelte";
 
   let today = $state(todayISO());
@@ -543,7 +544,10 @@
   subtitle={settings ? "A calm daily check-in shaped your way: mood, energy, gratitude, highlights and reflection. One entry per day, all stored locally." : "A calm daily check-in: mood, energy, gratitude, highlights and reflection. One entry per day, all stored locally."}
 >
   {#snippet actions()}
-    <button class="btn-secondary" onclick={openSettings} title="Customize labels, prompts, fields and autosave">
+    {#if settings.reminderEnabled}
+      <span class="chip-accent hidden sm:inline-flex" title="Daily journal reminder"><Bell size={11} /> {settings.reminderTime}</span>
+    {/if}
+    <button class="btn-secondary" onclick={openSettings} title="Customize labels, prompts, fields, autosave and reminders">
       <Settings2 size={15} /> Settings
     </button>
     <button class="btn-secondary" onclick={() => void refresh()} disabled={refreshing}>
@@ -1070,6 +1074,28 @@
           <input id="set-autosave-sec" type="number" min="1" max="30" class="input !h-8 !w-20 !py-1 text-center text-xs" bind:value={settingsDraft.autosaveSeconds} disabled={!settingsDraft.autosave} />
           <span class="text-[11px] text-muted">seconds (1–30)</span>
         </div>
+      </div>
+
+      <div class="rounded-lg border border-line bg-surface2/40 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label class="flex min-h-8 cursor-pointer items-center gap-2 text-[12.5px] font-medium text-ink">
+            <input type="checkbox" bind:checked={settingsDraft.reminderEnabled} /> Daily journal reminder
+          </label>
+          <div class="flex items-center gap-2">
+            <label class="text-[11.5px] text-muted" for="set-reminder-time">Remind at</label>
+            <input
+              id="set-reminder-time"
+              type="time"
+              class="input !h-8 !w-auto !px-2.5 !py-1 text-xs"
+              aria-label="Journal reminder time"
+              bind:value={settingsDraft.reminderTime}
+              disabled={!settingsDraft.reminderEnabled}
+            />
+          </div>
+        </div>
+        <p class="mt-1.5 text-[11px] leading-relaxed text-muted">
+          Sends one notification when the time passes and today's entry is still empty. Skipped on days you already wrote. Delivered while Persona is running.
+        </p>
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">

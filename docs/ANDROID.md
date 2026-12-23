@@ -126,7 +126,8 @@ Persona/
 | Note graph enhancements | `internal/modules/notes/graph.go`, `frontend/src/lib/components/NoteGraphModal.svelte` | yes | yes | yes | same graph/UI: unresolved ghosts, entity links, filters, drag/zoom, neighbor lists, spatial-hash layout |
 | Svelte UI/screens | `frontend/src/**` | desktop layout | desktop layout | responsive mobile layout | shared media queries + mobile nav |
 | System back navigation | `frontend/src/lib/back.svelte.ts` | n/a (Escape/UI close) | n/a (Escape/UI close) | closes overlays, editors and detail views before exiting | `MainActivity` `OnBackPressedCallback` dispatches `persona:back` |
-| Reminders | shared hooks + `persona:changed`/events | in-app toast | in-app toast | in-app toast; local notification when backgrounded | `platform_android.go` |
+| Reminders & nudge notifications | shared hooks + `persona:changed`/events; `journal/reminders.go`, `analysis/weekly_nudge.go` | in-app toast + native system notification | in-app toast + native system notification | in-app toast; local notification when backgrounded | `platform_desktop.go` (Wails notifications service), `platform_android.go` (`application.Android.Notify`) |
+| Daily Planner | `internal/modules/planner/**`, `appservice_planner.go`, `Planner.svelte`, `PlannerBlockModal.svelte` | yes | yes | yes | same module/service/UI with touch-friendly timeline, time inputs in the block modal and bottom-sheet layout |
 
 ### Adding a feature safely
 
@@ -297,8 +298,12 @@ The launcher component is therefore `com.persona.app/com.wails.app.MainActivity`
 
 - In-app reminder events (`reminder:fired`) and all `persona:changed` / sync events work
   through Wails events as on desktop.
-- On Android, `platform_android.go` also posts a local notification for fired reminders while
-  the app is backgrounded (permission requested by Wails on Android 13+ when needed).
+- On Android, `platform_android.go` posts local notifications for fired reminders (habits, journal,
+  weekly review nudges, tasks and events) while the app is backgrounded (permission requested by
+  Wails on Android 13+ when needed); foregrounded reminders show the shared in-app toast and
+  weekly review nudges also show the shell banner. Shared reminder scanners (habits, journal,
+  analysis) run identically on Android; desktop uses the Wails notifications service instead.
+  Checks cover the same test suite on both targets.
 - The shared local HTTP/MCP server is disabled on Android (`LocalServerSupported() == false`):
   `server.Options.Disabled` refuses to bind `127.0.0.1:11436`, `/mcp` is not mounted, and MCP
   `ServerStatus.Available` is false so the UI hides URL/token and explains that local clients
@@ -339,7 +344,7 @@ The launcher component is therefore `com.persona.app/com.wails.app.MainActivity`
 The shared Svelte UI uses `frontend/src/app.css` and `App.svelte` responsive breakpoints:
 
 - `< 900px`: sidebar becomes an off-canvas drawer opened by the header menu button; a bottom
-  navigation bar exposes Today, Todos, Schedule, Notes and a "More" drawer button. The header
+  navigation bar exposes Today, Planner, Todos, Schedule and a "More" drawer button. The header
   shows a compact search trigger, Ask AI button, and hides desktop-only status text. Content
   padding shrinks; page headers wrap actions; modals/drawers fit within the viewport and scroll.
 - Shared mobile breakpoint module `frontend/src/lib/viewport.svelte.ts` exposes reactive
@@ -437,6 +442,7 @@ The shared Svelte UI uses `frontend/src/app.css` and `App.svelte` responsive bre
   Updates (report expansion), and Backup & Data/Cloud Sync (confirms, provider forms, restore
   confirm). SQLite single-connection deadlocks in Business money/time and Whiteboard directory
   hydration were fixed by reading labels after `rows.Close()`, with regression tests.
+- M32 release binaries rebuilt from current source: fat release APK `bin/persona.apk` 19,975,766 bytes, versionCode 10, package `com.persona.app` versionName `0.1.0`, ABIs `arm64-v8a` + `x86_64`, six permissions unchanged, verified with `aapt2 dump badging` and `apksigner verify --verbose --print-certs` (v1/v2, debug keystore fallback), SHA-256 `7858BC077242B4895EFD3C92A49022FC117497943DCCAAC25B6D7A2965800AD9`; Windows portable `bin/persona.exe` 20,785,152 bytes SHA-256 `3267160F9D21A19D2348CBB14ECD3F89D79C1FAFD9BF31B1EE7CBF8C6FD10B62` smoke-tested (`/health` 200, 16 modules including `planner`); Journal/weekly review scanners, desktop Wails notifications (`services/notifications` started once in `platform_desktop.go`) and Android background notifications compile on their respective targets and share the same hooks/tests.
 - Final post-polish fat release APK rebuilt from committed `main` with `androidtool`
   (`arm64` + `amd64`, production tags): `bin/persona.apk`, 18,970,874 bytes, package
   `com.persona.app` versionName `0.1.0`,

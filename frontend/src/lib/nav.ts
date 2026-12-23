@@ -5,6 +5,7 @@ import {
   ListChecks,
   Target,
   CalendarDays,
+  CalendarClock,
   Presentation,
   Flame,
   GraduationCap,
@@ -25,6 +26,7 @@ export type ScreenId =
   | "projects"
   | "todos"
   | "goals"
+  | "planner"
   | "schedule"
   | "whiteboards"
   | "habits"
@@ -135,6 +137,19 @@ export const navGroups: NavGroup[] = [
         subtitle: "Outcomes, milestones and progress across projects, habits and life.",
         tone: "violet",
         milestone: "M20",
+        ready: true,
+        coming: [],
+      },
+      {
+        id: "planner",
+        label: "Planner",
+        icon: CalendarClock,
+        section: "Plan",
+        eyebrow: "Plan",
+        title: "Daily Planner",
+        subtitle: "Time-block your day around tasks, focus and recovery.",
+        tone: "accent",
+        milestone: "M32",
         ready: true,
         coming: [],
       },

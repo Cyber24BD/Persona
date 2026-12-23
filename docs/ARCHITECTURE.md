@@ -281,6 +281,7 @@ Todos module (owns tasks; project cards live here too):
 | `tasks` | id, project_id (NULL for standalone todo), board_id, column_id, title, description_md, due_date, due_time, reminder_at, priority (0–3), status (`open`/`done`/`canceled`), repeat_rule, completed_at, position (rank among siblings), created_at, updated_at, archived_at |
 | `task_checklist_items` | id, task_id FK, title, done, position |
 | `task_comments` | id, task_id FK, body, actor, created_at |
+| `planner_blocks` | id, date, start_min (0..1440), end_min, title, notes_md, kind (`focus`/`task`/`admin`/`personal`/`break`/`block`), color, task_id (0 for none), done, created_at, updated_at |
 
 Habits module:
 
@@ -480,7 +481,8 @@ Rules:
 | `ai:approval-request` | `{requestId, sessionId, tool, kind, summary, diff}` | Write/delete needs a decision |
 | `ai:approval-resolved` | `{requestId, approved}` | Decision made |
 | `ai:done` | `{sessionId, messageId, status}` | Answer finished/stopped/failed |
-| `reminder:fired` | `{module, entityId, title, body}` | Reminder time reached |
+| `reminder:fired` | `{module, entityId, title, message, dueDate, dueTime}` | Reminder time reached (todos, habits, schedule, journal, weekly_review) |
+| `analysis:weekly-nudge` | `{weekStart, weekEnd, day, time}` | Weekly review nudge claimed for the current week |
 | `backup:progress` | `{runId, stage, percent}` | Backup/restore progress |
 | `sync:changed` | `{action, status?, summary?}` | Cloud Sync status, sync cycle or attachment changes |
 | `server:status` | `{running, port, error}` | Local server state changed |
@@ -497,6 +499,8 @@ A small in-process job runner (ticker + job list, no external dependency):
 |---|---|---|
 | Task/event reminders | every 30 s scan | todos, schedule |
 | Habit reminders | every 30 s scan | habits |
+| Journal reminder | every 30 s scan; once/day after set time when no entry exists | journal |
+| Weekly review nudge | every 30 s scan; configured weekday/time, skipped if week review saved | analysis |
 | ICS refresh | per subscription `refresh_minutes` (default 60) | schedule |
 | Auto backup | daily at set time (default 02:00) + on start if stale | backup |
 | Daily report | 21:00 local | analysis |
@@ -504,7 +508,7 @@ A small in-process job runner (ticker + job list, no external dependency):
 | Cloud Sync | every 60 s while open (enabled + auto + configured only) | backupsync |
 
 - Jobs are registered by modules in `Start(ctx)`.
-- Reminders create a desktop notification (`internal/notify`, Wails notification or OS native) if enabled in settings. On Android, reminders also post a local notification while the app is backgrounded (in-app toast while foregrounded). Missed reminders while the app was closed are not replayed in v1 (they are shown as "overdue" in Today instead).
+- Reminders emit `reminder:fired` (+ `analysis:weekly-nudge` for review nudges) and show an in-app toast. Desktop also sends a native notification through Wails `services/notifications` (Windows Toast, Linux D-Bus, macOS Notification Center) started once in `platform_desktop.go`; Android posts `application.Android.Notify` while backgrounded. Habit reminders check once per day per habit (`reminder_fired_date`), journal reminders once per day via `journal_reminder_fired_date` only when today's entry is missing, and weekly review nudges once per day via `weekly_review_nudge_fired_date` only when the current week has no `weekly_reviews` row. Missed reminders while the app was closed are not replayed in v1 (they are shown as "overdue" in Today instead).
 - Job failures are logged and shown in Settings as last error; they never crash the app.
 
 ---
@@ -625,7 +629,7 @@ The engine is Wails-free and shared by desktop and Android. See `docs/ANDROID.md
 
 ## 13. Frontend Architecture
 
-- **Shell** (`App.svelte`): sidebar (grouped sections), top bar (global search/command palette trigger, AI drawer toggle, notifications bell, network dot), main content area, AI drawer, toast host, modal host. On widths below 900px the sidebar becomes a slide-over drawer, a compact top bar appears, and a bottom navigation bar exposes Today, Todos, Schedule, Notes and More; desktop layout is unchanged at >= 900px.
+- **Shell** (`App.svelte`): sidebar (grouped sections), top bar (global search/command palette trigger, AI drawer toggle, notifications bell, network dot), main content area, AI drawer, toast host, modal host. On widths below 900px the sidebar becomes a slide-over drawer, a compact top bar appears, and a bottom navigation bar exposes Today, Planner, Todos, Schedule and More; desktop layout is unchanged at >= 900px. Weekly review nudges show a dismissible shell banner with a direct **Open weekly review** action.
 - **Navigation**: one active screen state, plus sub-route state per screen (for example Business tab, open project id, note id). Simple history stack for Back/Forward inside the app; deep links not needed in v1.
 - **State**: Svelte 5 runes in `lib/stores/`:
   - `app.svelte.ts` — theme, screen, current entity, server status, user profile.

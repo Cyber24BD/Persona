@@ -16,6 +16,7 @@ import (
 	"persona/internal/modules/habits"
 	"persona/internal/modules/journal"
 	"persona/internal/modules/notes"
+	"persona/internal/modules/planner"
 	"persona/internal/modules/projects"
 	"persona/internal/modules/schedule"
 	"persona/internal/modules/skills"
@@ -213,7 +214,7 @@ func s(props map[string]string, required ...string) json.RawMessage {
 }
 
 // BuildTools registers every module operation for AI chat (and MCP later).
-func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *notes.Service, sk *skills.Service, sc *schedule.Service, b *business.Service, wb *whiteboards.Service, cap *capture.Service, j *journal.Service, g *goals.Service, mem *ai.Service) *ai.Registry {
+func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *notes.Service, sk *skills.Service, sc *schedule.Service, b *business.Service, wb *whiteboards.Service, cap *capture.Service, j *journal.Service, g *goals.Service, mem *ai.Service, pl *planner.Service) *ai.Registry {
 	reg := ai.NewRegistry()
 	today := func() string { return time.Now().Format("2006-01-02") }
 
@@ -997,5 +998,7 @@ func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *not
 			}, "boardId", "fromNodeId", "toNodeId"),
 			wb.CreateEdge, undoDelete(wb.DeleteEdge))
 	}
+	// --- Daily planner ---
+	registerPlannerTools(reg, pl)
 	return reg
 }

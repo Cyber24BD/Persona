@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -26,21 +27,23 @@ type Settings struct {
 	ShowChallenges    bool      `json:"showChallenges"`
 	Autosave          bool      `json:"autosave"`
 	AutosaveSeconds   int       `json:"autosaveSeconds"`
+	ReminderEnabled   bool      `json:"reminderEnabled"`
+	ReminderTime      string    `json:"reminderTime"`
 }
 
 // DefaultSettings returns the built-in journal labels and behavior.
 func DefaultSettings() Settings {
 	return Settings{
-		MoodLabels:        [5]string{"Rough", "Low", "Okay", "Good", "Great"},
-		EnergyLabels:      [5]string{"Drained", "Low", "Steady", "Charged", "Energized"},
-		GratitudeLabel:    "Gratitude",
-		GratitudePrompt:   "Three things I'm grateful for…",
-		HighlightsLabel:   "Highlights",
-		HighlightsPrompt:  "What went well today?",
-		ChallengesLabel:   "Challenges & lessons",
-		ChallengesPrompt:  "What was hard? What did you learn?",
-		ReflectionLabel:   "Reflection",
-		ReflectionPrompt:  "Write freely in Markdown… What mattered today? What do you want to carry into tomorrow?",
+		MoodLabels:       [5]string{"Rough", "Low", "Okay", "Good", "Great"},
+		EnergyLabels:     [5]string{"Drained", "Low", "Steady", "Charged", "Energized"},
+		GratitudeLabel:   "Gratitude",
+		GratitudePrompt:  "Three things I'm grateful for…",
+		HighlightsLabel:  "Highlights",
+		HighlightsPrompt: "What went well today?",
+		ChallengesLabel:  "Challenges & lessons",
+		ChallengesPrompt: "What was hard? What did you learn?",
+		ReflectionLabel:  "Reflection",
+		ReflectionPrompt: "Write freely in Markdown… What mattered today? What do you want to carry into tomorrow?",
 		ReflectionPrompts: []string{
 			"What mattered most today?",
 			"What energized or drained me?",
@@ -52,6 +55,8 @@ func DefaultSettings() Settings {
 		ShowChallenges:  true,
 		Autosave:        true,
 		AutosaveSeconds: 3,
+		ReminderEnabled: false,
+		ReminderTime:    "20:00",
 	}
 }
 
@@ -74,6 +79,7 @@ func (s *Service) GetSettings() (Settings, error) {
 
 // SaveSettings validates and stores journal settings.
 func (s *Service) SaveSettings(in Settings) (Settings, error) {
+	prev, _ := s.GetSettings()
 	out := mergeSettings(DefaultSettings(), in)
 	if err := validateSettings(out); err != nil {
 		return Settings{}, err
@@ -84,6 +90,10 @@ func (s *Service) SaveSettings(in Settings) (Settings, error) {
 	}
 	if err := s.db.SetSetting(settingsKey, string(raw)); err != nil {
 		return Settings{}, err
+	}
+	// A changed reminder schedule should be eligible to fire again today.
+	if prev.ReminderEnabled != out.ReminderEnabled || prev.ReminderTime != out.ReminderTime {
+		_ = s.db.SetSetting(reminderFiredKey, "")
 	}
 	return out, nil
 }
@@ -119,6 +129,10 @@ func mergeSettings(base, saved Settings) Settings {
 	base.ShowEnergy = saved.ShowEnergy
 	base.ShowChallenges = saved.ShowChallenges
 	base.Autosave = saved.Autosave
+	base.ReminderEnabled = saved.ReminderEnabled
+	if trimmed := strings.TrimSpace(saved.ReminderTime); trimmed != "" {
+		base.ReminderTime = trimmed
+	}
 	if saved.AutosaveSeconds > 0 {
 		base.AutosaveSeconds = saved.AutosaveSeconds
 	}
@@ -186,6 +200,12 @@ func validateSettings(in Settings) error {
 	}
 	if in.AutosaveSeconds < 1 || in.AutosaveSeconds > 30 {
 		return errors.New("autosave delay must be between 1 and 30 seconds")
+	}
+	if in.ReminderTime == "" {
+		return errors.New("reminder time cannot be empty")
+	}
+	if t, err := time.Parse("15:04", in.ReminderTime); err != nil || len(in.ReminderTime) != 5 || t.Format("15:04") != in.ReminderTime {
+		return errors.New("reminder time must use HH:MM")
 	}
 	if len(in.ReflectionPrompts) == 0 || len(in.ReflectionPrompts) > 20 {
 		return errors.New("keep between 1 and 20 reflection prompts")

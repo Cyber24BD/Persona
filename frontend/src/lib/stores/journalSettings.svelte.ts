@@ -24,6 +24,8 @@ export function defaultJournalSettings(): Settings {
     showChallenges: true,
     autosave: true,
     autosaveSeconds: 3,
+    reminderEnabled: false,
+    reminderTime: "20:00",
   };
 }
 

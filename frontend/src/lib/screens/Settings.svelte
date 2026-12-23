@@ -3,6 +3,8 @@
   import PageHeader from "../components/PageHeader.svelte";
   import * as AppService from "../../../bindings/persona/appservice";
   import * as DesktopService from "../../../bindings/persona/desktopservice";
+  import * as JournalService from "../../../bindings/persona/journalservice";
+  import * as AnalysisService from "../../../bindings/persona/analysisservice";
   import type { DesktopStatus } from "../../../bindings/persona/models";
   import type { UpdateInfo } from "../../../bindings/persona/internal/app/models";
   import { app } from "../stores/app.svelte";
@@ -11,6 +13,7 @@
   import { toasts } from "../toast.svelte";
   import {
     ArrowRight,
+    BellRing,
     Check,
     ClipboardCopy,
     Database,
@@ -53,6 +56,7 @@
   let desktopError = $state("");
   let updateInfo = $state<UpdateInfo | null>(null);
   let updateBusy = $state(false);
+  let reminderState = $state({ loaded: false, journalEnabled: false, journalTime: "20:00", nudgeEnabled: false, nudgeDay: "saturday", nudgeTime: "17:00" });
 
   const shortcuts = [
     { keys: ["Ctrl", "Shift", "Space"], label: "Open Quick Capture from any screen (todo, event, habit or note in one sentence)" },
@@ -88,9 +92,38 @@
       } catch {
         desktop = null;
       }
+      await loadReminders();
     } catch (e) {
       error = errorMessage(e);
     }
+  }
+
+  async function loadReminders() {
+    let journalEnabled = false;
+    let journalTime = "20:00";
+    let nudgeEnabled = false;
+    let nudgeDay = "saturday";
+    let nudgeTime = "17:00";
+    try {
+      const js = await JournalService.GetSettings();
+      journalEnabled = Boolean(js?.reminderEnabled);
+      journalTime = js?.reminderTime || journalTime;
+    } catch {
+      // keep defaults
+    }
+    try {
+      const sch = await AnalysisService.GetSchedule();
+      nudgeEnabled = Boolean(sch?.weeklyNudgeEnabled);
+      nudgeDay = sch?.weeklyNudgeDay || nudgeDay;
+      nudgeTime = sch?.weeklyNudgeTime || nudgeTime;
+    } catch {
+      // keep defaults
+    }
+    reminderState = { loaded: true, journalEnabled, journalTime, nudgeEnabled, nudgeDay, nudgeTime };
+  }
+
+  function cap(s: string): string {
+    return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
   }
 
   async function saveGeneral() {
@@ -353,6 +386,46 @@
       <button class="rounded-lg border border-line bg-bg/40 px-3 py-2 text-left text-xs transition hover:border-linestrong" onclick={() => app.navigate("backup")}>
         <div class="flex items-center justify-between gap-2 font-medium text-ink">Backup & Data <ArrowRight size={12} class="text-muted" /></div>
         <div class="mt-0.5 text-[11px] text-muted">Folder, schedule, restore and export</div>
+      </button>
+    </div>
+  </div>
+
+  <!-- Reminders -->
+  <div class="card p-4 lg:col-span-2">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5">
+        <BellRing size={15} class="text-warn" />
+        <h3 class="text-[13px] font-semibold text-ink">Reminders &amp; nudges</h3>
+      </div>
+      <span class="chip-neutral">Native notifications + in-app alerts</span>
+    </div>
+    <p class="mt-1 text-xs leading-relaxed text-muted">
+      Habit, journal and weekly review reminders are checked while Persona is running. On desktop they appear as system notifications; on Android they post when Persona is in the background. Each reminder fires at most once per day.
+    </p>
+    <div class="mt-3 grid gap-2 sm:grid-cols-3">
+      <button type="button" class="rounded-lg border border-line bg-bg/40 px-3 py-2.5 text-left text-xs transition hover:border-linestrong" onclick={() => app.navigate("habits")}>
+        <div class="flex items-center justify-between gap-2 font-medium text-ink">
+          <span>Habit reminders</span><span class="chip-neutral !px-1.5 !py-0 !text-[10px]">Per habit</span>
+        </div>
+        <div class="mt-1 text-[11px] leading-snug text-muted">Set a time in each habit's edit form.</div>
+      </button>
+      <button type="button" class="rounded-lg border border-line bg-bg/40 px-3 py-2.5 text-left text-xs transition hover:border-linestrong" onclick={() => app.navigate("journal")}>
+        <div class="flex items-center justify-between gap-2 font-medium text-ink">
+          <span>Journal reminder</span>
+          <span class={reminderState.journalEnabled ? "chip-ok !px-1.5 !py-0 !text-[10px]" : "chip-neutral !px-1.5 !py-0 !text-[10px]"}>
+            {reminderState.loaded ? (reminderState.journalEnabled ? `On · ${reminderState.journalTime}` : "Off") : "…"}
+          </span>
+        </div>
+        <div class="mt-1 text-[11px] leading-snug text-muted">Shown in Journal → Settings.</div>
+      </button>
+      <button type="button" class="rounded-lg border border-line bg-bg/40 px-3 py-2.5 text-left text-xs transition hover:border-linestrong" onclick={() => app.navigate("updates")}>
+        <div class="flex items-center justify-between gap-2 font-medium text-ink">
+          <span>Weekly review nudge</span>
+          <span class={reminderState.nudgeEnabled ? "chip-ok !px-1.5 !py-0 !text-[10px]" : "chip-neutral !px-1.5 !py-0 !text-[10px]"}>
+            {reminderState.loaded ? (reminderState.nudgeEnabled ? `${cap(reminderState.nudgeDay)} · ${reminderState.nudgeTime}` : "Off") : "…"}
+          </span>
+        </div>
+        <div class="mt-1 text-[11px] leading-snug text-muted">Shown in Updates → Schedule.</div>
       </button>
     </div>
   </div>

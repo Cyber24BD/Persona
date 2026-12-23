@@ -6,18 +6,19 @@ import (
 
 	"persona/internal/ai"
 	"persona/internal/capture"
-	"persona/internal/secrets"
 	"persona/internal/modules"
 	"persona/internal/modules/business"
 	"persona/internal/modules/goals"
 	"persona/internal/modules/habits"
 	"persona/internal/modules/journal"
 	"persona/internal/modules/notes"
+	"persona/internal/modules/planner"
 	"persona/internal/modules/projects"
 	"persona/internal/modules/schedule"
 	"persona/internal/modules/skills"
 	"persona/internal/modules/todos"
 	"persona/internal/modules/whiteboards"
+	"persona/internal/secrets"
 	"persona/internal/store"
 )
 
@@ -41,16 +42,18 @@ func TestBuildToolsRegistersAllModules(t *testing.T) {
 	sc := schedule.NewService(st)
 	bz := business.NewService(st, dir)
 	wbs := whiteboards.NewService(st)
+	pl := planner.NewService(st)
+	pl.SetTaskDirectory(plannerTaskDirectory{svc: td})
 	reg := modules.NewRegistry(
 		projects.NewModule(p), todos.NewModule(td), habits.NewModule(hb), journal.NewModule(jr), goals.NewModule(gl), notes.NewModule(nt),
-		skills.NewModule(sk), schedule.NewModule(sc), business.NewModule(bz), whiteboards.NewModule(wbs),
+		skills.NewModule(sk), schedule.NewModule(sc), business.NewModule(bz), whiteboards.NewModule(wbs), planner.NewModule(pl),
 	)
 	if err := reg.ApplyMigrations(st); err != nil {
 		t.Fatal(err)
 	}
 	cap := capture.NewService(td, hb, nt, sc, gl)
 	aiSvc := ai.NewService(st, secrets.NewFallback(filepath.Join(dir, "tools-secrets.fallback")))
-	tools := BuildTools(p, td, hb, nt, sk, sc, bz, wbs, cap, jr, gl, aiSvc)
+	tools := BuildTools(p, td, hb, nt, sk, sc, bz, wbs, cap, jr, gl, aiSvc, pl)
 	list := tools.List()
 	if len(list) < 40 {
 		t.Fatalf("want at least 40 tools, got %d", len(list))
@@ -61,7 +64,7 @@ func TestBuildToolsRegistersAllModules(t *testing.T) {
 		perModule[tool.Module]++
 		kinds[string(tool.Kind)]++
 	}
-	for _, m := range []string{"projects", "todos", "habits", "journal", "goals", "notes", "skills", "schedule", "business", "whiteboards", "capture", "ai"} {
+	for _, m := range []string{"projects", "todos", "habits", "journal", "goals", "notes", "skills", "schedule", "business", "whiteboards", "planner", "capture", "ai"} {
 		if perModule[m] == 0 {
 			t.Errorf("module %s has no tools", m)
 		}

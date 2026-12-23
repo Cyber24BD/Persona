@@ -1,10 +1,12 @@
 package journal
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -12,18 +14,22 @@ import (
 )
 
 const (
-	dateLayout   = "2006-01-02"
-	maxTitleLen  = 200
-	maxFieldLen  = 4000
-	maxBodyLen   = 100000
-	maxTags      = 30
-	maxTagLen    = 60
-	moduleName   = "journal"
+	dateLayout  = "2006-01-02"
+	maxTitleLen = 200
+	maxFieldLen = 4000
+	maxBodyLen  = 100000
+	maxTags     = 30
+	maxTagLen   = 60
+	moduleName  = "journal"
 )
 
 // Service owns journal entries, validation, search, stats and tags.
 type Service struct {
 	db *store.Store
+
+	mu       sync.Mutex
+	cancel   context.CancelFunc
+	reminder func(Reminder)
 }
 
 // NewService creates a journal service over the shared store.

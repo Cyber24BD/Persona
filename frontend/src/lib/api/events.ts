@@ -10,6 +10,7 @@ export interface ReminderEvent {
   module: string;
   entityId: number;
   title: string;
+  message: string;
   dueDate: string;
   dueTime: string;
 }

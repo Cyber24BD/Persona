@@ -296,10 +296,22 @@ type Report struct {
 
 // ReportSettings controls the report scheduler.
 type ReportSettings struct {
-	DailyEnabled  bool   `json:"dailyEnabled"`
-	DailyTime     string `json:"dailyTime"`
-	WeeklyEnabled bool   `json:"weeklyEnabled"`
-	WeeklyTime    string `json:"weeklyTime"`
-	WeeklyDay     string `json:"weeklyDay"`
-	AutoAI        bool   `json:"autoAi"`
+	DailyEnabled       bool   `json:"dailyEnabled"`
+	DailyTime          string `json:"dailyTime"`
+	WeeklyEnabled      bool   `json:"weeklyEnabled"`
+	WeeklyTime         string `json:"weeklyTime"`
+	WeeklyDay          string `json:"weeklyDay"`
+	AutoAI             bool   `json:"autoAi"`
+	WeeklyNudgeEnabled bool   `json:"weeklyNudgeEnabled"`
+	WeeklyNudgeDay     string `json:"weeklyNudgeDay"`
+	WeeklyNudgeTime    string `json:"weeklyNudgeTime"`
+}
+
+// WeeklyReviewNudge is emitted when the scheduled weekly review reminder is
+// due and the current week's review has not been saved yet.
+type WeeklyReviewNudge struct {
+	WeekStart string `json:"weekStart"`
+	WeekEnd   string `json:"weekEnd"`
+	Day       string `json:"day"`
+	Time      string `json:"time"`
 }

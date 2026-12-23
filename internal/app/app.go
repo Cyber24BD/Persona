@@ -19,6 +19,7 @@ import (
 	"persona/internal/modules/habits"
 	"persona/internal/modules/journal"
 	"persona/internal/modules/notes"
+	"persona/internal/modules/planner"
 	"persona/internal/modules/projects"
 	"persona/internal/modules/schedule"
 	"persona/internal/modules/skills"
@@ -57,6 +58,7 @@ type Runtime struct {
 	Schedule    *schedule.Service
 	Business    *business.Service
 	Whiteboards *whiteboards.Service
+	Planner     *planner.Service
 	Secrets     *secrets.Store
 	AI          *ai.Service
 	MCP         *mcp.Service
@@ -101,6 +103,7 @@ func Start(cfg Config) (*Runtime, error) {
 	scheduleSvc := schedule.NewService(st)
 	businessSvc := business.NewService(st, paths.DataDir)
 	whiteboardsSvc := whiteboards.NewService(st)
+	plannerSvc := planner.NewService(st)
 	todosSvc.SetProjectDirectory(projectsSvc)
 	projectsSvc.SetCardStore(todosSvc)
 	notesSvc.SetTaskCreator(noteTaskCreator{svc: todosSvc})
@@ -112,12 +115,13 @@ func Start(cfg Config) (*Runtime, error) {
 		projects: projectsSvc, todos: todosSvc, habits: habitsSvc, notes: notesSvc,
 		skills: skillsSvc, schedule: scheduleSvc, business: businessSvc,
 	})
+	plannerSvc.SetTaskDirectory(plannerTaskDirectory{svc: todosSvc})
 
 	secretsStore := secrets.New(paths.Fallback)
 	aiSvc := ai.NewService(st, secretsStore)
 	aiSvc.SetNoteSource(aiNoteSource{svc: notesSvc})
 	captureSvc := capture.NewService(todosSvc, habitsSvc, notesSvc, scheduleSvc, goalsSvc)
-	aiSvc.SetRegistry(BuildTools(projectsSvc, todosSvc, habitsSvc, notesSvc, skillsSvc, scheduleSvc, businessSvc, whiteboardsSvc, captureSvc, journalSvc, goalsSvc, aiSvc))
+	aiSvc.SetRegistry(BuildTools(projectsSvc, todosSvc, habitsSvc, notesSvc, skillsSvc, scheduleSvc, businessSvc, whiteboardsSvc, captureSvc, journalSvc, goalsSvc, aiSvc, plannerSvc))
 	mcpSvc := mcp.NewService(st, secretsStore, aiSvc, Version)
 	analysisSvc := analysis.NewService(st, aiSvc, filepath.Join(paths.DataDir, "exports"))
 	rtCtx := context.Background()
@@ -154,6 +158,7 @@ func Start(cfg Config) (*Runtime, error) {
 		schedule.NewModule(scheduleSvc),
 		business.NewModule(businessSvc),
 		whiteboards.NewModule(whiteboardsSvc),
+		planner.NewModule(plannerSvc),
 		ai.NewModule(aiSvc),
 		mcp.NewModule(mcpSvc),
 		analysis.NewModule(analysisSvc),
@@ -209,6 +214,7 @@ func Start(cfg Config) (*Runtime, error) {
 		Schedule:    scheduleSvc,
 		Business:    businessSvc,
 		Whiteboards: whiteboardsSvc,
+		Planner:     plannerSvc,
 		Secrets:     secretsStore,
 		AI:          aiSvc,
 		MCP:         mcpSvc,

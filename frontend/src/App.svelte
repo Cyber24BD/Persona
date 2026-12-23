@@ -21,6 +21,7 @@
   import WeeklyReviewWizard from "./lib/components/WeeklyReviewWizard.svelte";
   import ModulePlaceholder from "./lib/components/ModulePlaceholder.svelte";
   import Today from "./lib/screens/Today.svelte";
+  import Planner from "./lib/screens/Planner.svelte";
   import Projects from "./lib/screens/Projects.svelte";
   import Todos from "./lib/screens/Todos.svelte";
   import Schedule from "./lib/screens/Schedule.svelte";
@@ -54,11 +55,12 @@
   let netOnline = $state(true);
   let mobileNavOpen = $state(false);
   let queuedWidgetAction = $state<string | null>(null);
+  let weeklyNudge = $state<{ title: string; message: string; dueDate: string } | null>(null);
   let lastUnlocked = false;
   let mainEl = $state<HTMLElement>();
   const current = $derived(screenById(app.screen));
   const whiteboardEditor = $derived(app.screen === "whiteboards" && app.whiteboardId != null);
-  const mobileTabs = (["today", "todos", "schedule", "notes"] as ScreenId[]).map((id) => screenById(id));
+  const mobileTabs = (["today", "planner", "todos", "schedule"] as ScreenId[]).map((id) => screenById(id));
 
   // Jump back to the top when the visible screen changes (route, project, habit or skill).
   $effect(() => {
@@ -78,6 +80,12 @@
       mobileNavOpen = false;
     }
   });
+
+  function openWeeklyNudge() {
+    weeklyNudge = null;
+    if (lock.status?.enabled && lock.status?.locked) return;
+    void analysis.openReview("");
+  }
 
   async function consumeSharedContent() {
     try {
@@ -170,7 +178,17 @@
     window.addEventListener("focus", onAndroidVisible);
     document.addEventListener("visibilitychange", onAndroidVisible);
     const offReminder = onReminder((e) => {
-      toasts.info(`Reminder: ${e.title}`);
+      const title = e.title || "Persona reminder";
+      if (e.module === "weekly_review") {
+        weeklyNudge = {
+          title,
+          message: e.message || "Reflect on this week and set your focus for next week.",
+          dueDate: e.dueDate,
+        };
+        toasts.info(title);
+        return;
+      }
+      toasts.info(e.message ? `${title}: ${e.message}` : title);
     });
     const offQuickCapture = onAppQuickCapture(() => {
       if (lock.status?.enabled && lock.status?.locked) return;
@@ -408,12 +426,34 @@
       </div>
     {/if}
 
+    {#if weeklyNudge}
+      <div class="border-b border-accent/25 bg-accentsoft/80" role="status">
+        <div class="mx-auto flex max-w-[1180px] flex-wrap items-center gap-3 px-4 py-2.5 min-[480px]:px-5 min-[900px]:px-7">
+          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface text-accent shadow-sm">
+            <Sparkles size={15} />
+          </span>
+          <div class="min-w-0 flex-1">
+            <div class="truncate text-[12.5px] font-semibold text-ink">{weeklyNudge.title}</div>
+            <div class="truncate text-[11px] text-muted">{weeklyNudge.message}{#if weeklyNudge.dueDate} · week ending {weeklyNudge.dueDate}{/if}</div>
+          </div>
+          <button class="btn-accent !h-8 shrink-0 !px-3 !text-xs" onclick={() => openWeeklyNudge()}>
+            Open weekly review
+          </button>
+          <button class="btn-ghost !h-8 !w-8 shrink-0 !px-0" aria-label="Dismiss weekly review reminder" onclick={() => (weeklyNudge = null)}>
+            <X size={15} />
+          </button>
+        </div>
+      </div>
+    {/if}
+
     {#if whiteboardEditor}
       <Whiteboards />
     {:else}
       <div class="mx-auto max-w-[1180px] px-4 py-5 pb-24 min-[480px]:px-5 min-[900px]:px-7 min-[900px]:py-7 min-[900px]:pb-7">
         {#if app.screen === "today"}
           <Today />
+        {:else if app.screen === "planner"}
+          <Planner />
         {:else if app.screen === "projects"}
           <Projects />
         {:else if app.screen === "todos"}

@@ -55,6 +55,7 @@ func (s *Service) runScheduled(now time.Time) {
 			_, _ = s.generateFor(kindWeekly, now, settings.AutoAI)
 		}
 	}
+	s.runWeeklyReviewNudge(now, settings)
 }
 
 func (s *Service) reportExists(kind, periodStart string) bool {

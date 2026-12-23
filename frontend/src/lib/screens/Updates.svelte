@@ -29,6 +29,9 @@
     weeklyTime: "18:00",
     weeklyDay: "sunday",
     autoAi: false,
+    weeklyNudgeEnabled: false,
+    weeklyNudgeDay: "saturday",
+    weeklyNudgeTime: "17:00",
   });
   let scheduleLoaded = $state(false);
   let saving = $state(false);
@@ -162,7 +165,7 @@
         <h3 class="text-[13px] font-semibold text-ink">Schedule</h3>
       </div>
       <p class="mt-1 text-xs leading-relaxed text-muted">
-        Reports are created while Persona is running. A missed report is created on the next launch after its time.
+        Reports and reminders are created while Persona is running. A missed item runs on the next launch after its time.
       </p>
       {#if scheduleLoaded}
         <div class="mt-3 space-y-3">
@@ -198,6 +201,29 @@
                 bind:value={schedule.weeklyTime}
                 disabled={!schedule.weeklyEnabled}
                 aria-label="Weekly report time"
+              />
+            </div>
+          </div>
+          <div class="rounded-lg border border-line bg-bg/40 p-3">
+            <label class="flex min-h-8 cursor-pointer items-start gap-2 text-[12.5px] font-medium text-ink">
+              <input type="checkbox" class="mt-1" aria-label="Enable weekly review reminder" bind:checked={schedule.weeklyNudgeEnabled} />
+              <span>
+                Weekly review reminder
+                <span class="block text-[11px] font-normal leading-relaxed text-muted">A notification and in-app nudge when this week's review is still empty.</span>
+              </span>
+            </label>
+            <div class="mt-1.5 flex flex-wrap items-center gap-2">
+              <select class="input !h-9 !w-auto text-xs capitalize" bind:value={schedule.weeklyNudgeDay} disabled={!schedule.weeklyNudgeEnabled} aria-label="Weekly review reminder day">
+                {#each days as d (d)}
+                  <option value={d} class="capitalize">{d}</option>
+                {/each}
+              </select>
+              <input
+                class="input !h-9 !w-auto text-xs"
+                type="time"
+                bind:value={schedule.weeklyNudgeTime}
+                disabled={!schedule.weeklyNudgeEnabled}
+                aria-label="Weekly review reminder time"
               />
             </div>
           </div>
