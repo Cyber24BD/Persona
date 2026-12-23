@@ -15,6 +15,7 @@ import (
 	"persona/internal/mcp"
 	"persona/internal/modules"
 	"persona/internal/modules/business"
+	"persona/internal/modules/goals"
 	"persona/internal/modules/habits"
 	"persona/internal/modules/journal"
 	"persona/internal/modules/notes"
@@ -50,6 +51,7 @@ type Runtime struct {
 	Todos       *todos.Service
 	Habits      *habits.Service
 	Journal     *journal.Service
+	Goals       *goals.Service
 	Notes       *notes.Service
 	Skills      *skills.Service
 	Schedule    *schedule.Service
@@ -93,6 +95,7 @@ func Start(cfg Config) (*Runtime, error) {
 	todosSvc := todos.NewService(st)
 	habitsSvc := habits.NewService(st)
 	journalSvc := journal.NewService(st)
+	goalsSvc := goals.NewService(st)
 	notesSvc := notes.NewService(st, paths.DataDir)
 	skillsSvc := skills.NewService(st, paths.DataDir)
 	scheduleSvc := schedule.NewService(st)
@@ -113,7 +116,7 @@ func Start(cfg Config) (*Runtime, error) {
 	secretsStore := secrets.New(paths.Fallback)
 	aiSvc := ai.NewService(st, secretsStore)
 	captureSvc := capture.NewService(todosSvc, habitsSvc, notesSvc, scheduleSvc)
-	aiSvc.SetRegistry(BuildTools(projectsSvc, todosSvc, habitsSvc, notesSvc, skillsSvc, scheduleSvc, businessSvc, whiteboardsSvc, captureSvc, journalSvc))
+	aiSvc.SetRegistry(BuildTools(projectsSvc, todosSvc, habitsSvc, notesSvc, skillsSvc, scheduleSvc, businessSvc, whiteboardsSvc, captureSvc, journalSvc, goalsSvc))
 	mcpSvc := mcp.NewService(st, secretsStore, aiSvc, Version)
 	analysisSvc := analysis.NewService(st, aiSvc, filepath.Join(paths.DataDir, "exports"))
 	rtCtx := context.Background()
@@ -144,6 +147,7 @@ func Start(cfg Config) (*Runtime, error) {
 		todos.NewModule(todosSvc),
 		habits.NewModule(habitsSvc),
 		journal.NewModule(journalSvc),
+		goals.NewModule(goalsSvc),
 		notes.NewModule(notesSvc),
 		skills.NewModule(skillsSvc),
 		schedule.NewModule(scheduleSvc),
@@ -198,6 +202,7 @@ func Start(cfg Config) (*Runtime, error) {
 		Todos:       todosSvc,
 		Habits:      habitsSvc,
 		Journal:     journalSvc,
+		Goals:       goalsSvc,
 		Notes:       notesSvc,
 		Skills:      skillsSvc,
 		Schedule:    scheduleSvc,

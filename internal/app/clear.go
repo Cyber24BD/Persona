@@ -104,6 +104,15 @@ func clearSpecs() []clearSpec {
 			modules:     []string{"journal"},
 		},
 		{
+			key:         "goals",
+			label:       "Goals & milestones",
+			description: "Goals, milestones, progress and their tags.",
+			tables:      []string{"goal_milestones", "goals"},
+			tagModules:  []string{"goals"},
+			activity:    []string{"goals"},
+			modules:     []string{"goals"},
+		},
+		{
 			key:         "notes",
 			label:       "Notes & notebooks",
 			description: "Notes, notebooks, links, brainstorm cards and their attachments.",

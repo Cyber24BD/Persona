@@ -485,7 +485,7 @@
       <h3 class="text-[13px] font-semibold text-bad">Danger zone</h3>
     </div>
     <p class="mt-1 text-xs leading-relaxed text-muted">
-      Clear all data opens a separate page where you choose exactly which data to delete: projects, tasks, habits, journal entries, notes, skills, schedule, business, whiteboards, AI chats, providers, MCP servers, reports, tags, logs, attachments, secrets (including the app lock PIN) or settings. Deleted data cannot be recovered.
+      Clear all data opens a separate page where you choose exactly which data to delete: projects, tasks, habits, journal entries, goals, notes, skills, schedule, business, whiteboards, AI chats, providers, MCP servers, reports, tags, logs, attachments, secrets (including the app lock PIN) or settings. Deleted data cannot be recovered.
     </p>
     <div class="mt-3 flex flex-wrap items-center gap-2">
       <button class="btn !h-9 border border-bad/25 bg-badsoft !px-3 !text-xs !text-bad hover:border-bad/50" onclick={() => app.navigate("cleardata")}>

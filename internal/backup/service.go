@@ -28,6 +28,7 @@ var moduleTables = map[string][]string{
 	"todos":       {"tasks", "task_checklist_items", "task_comments"},
 	"habits":      {"habits", "habit_logs", "habit_slips", "habit_urges"},
 	"journal":     {"journal_entries"},
+	"goals":       {"goals", "goal_milestones"},
 	"notes":       {"notebooks", "notes", "note_links", "brainstorm_cards"},
 	"skills":      {"skills", "skill_logs", "skill_goals", "skill_resources", "skill_certificates"},
 	"schedule":    {"calendar_books", "ics_subscriptions", "events", "event_links", "event_reminder_fires"},
@@ -39,7 +40,7 @@ var moduleTables = map[string][]string{
 }
 
 // ModuleOrders is the fixed module order used in row counts.
-var moduleOrder = []string{"core", "projects", "todos", "habits", "journal", "notes", "skills", "schedule", "business", "whiteboards", "ai", "mcp", "analysis"}
+var moduleOrder = []string{"core", "projects", "todos", "habits", "journal", "goals", "notes", "skills", "schedule", "business", "whiteboards", "ai", "mcp", "analysis"}
 
 // Service creates, validates, lists, prunes and restores backups and runs the
 // backup scheduler.

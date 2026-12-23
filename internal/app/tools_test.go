@@ -7,6 +7,7 @@ import (
 	"persona/internal/capture"
 	"persona/internal/modules"
 	"persona/internal/modules/business"
+	"persona/internal/modules/goals"
 	"persona/internal/modules/habits"
 	"persona/internal/modules/journal"
 	"persona/internal/modules/notes"
@@ -32,20 +33,21 @@ func TestBuildToolsRegistersAllModules(t *testing.T) {
 	td := todos.NewService(st)
 	hb := habits.NewService(st)
 	jr := journal.NewService(st)
+	gl := goals.NewService(st)
 	nt := notes.NewService(st, dir)
 	sk := skills.NewService(st, dir)
 	sc := schedule.NewService(st)
 	bz := business.NewService(st, dir)
 	wbs := whiteboards.NewService(st)
 	reg := modules.NewRegistry(
-		projects.NewModule(p), todos.NewModule(td), habits.NewModule(hb), journal.NewModule(jr), notes.NewModule(nt),
+		projects.NewModule(p), todos.NewModule(td), habits.NewModule(hb), journal.NewModule(jr), goals.NewModule(gl), notes.NewModule(nt),
 		skills.NewModule(sk), schedule.NewModule(sc), business.NewModule(bz), whiteboards.NewModule(wbs),
 	)
 	if err := reg.ApplyMigrations(st); err != nil {
 		t.Fatal(err)
 	}
 	cap := capture.NewService(td, hb, nt, sc)
-	tools := BuildTools(p, td, hb, nt, sk, sc, bz, wbs, cap, jr)
+	tools := BuildTools(p, td, hb, nt, sk, sc, bz, wbs, cap, jr, gl)
 	list := tools.List()
 	if len(list) < 40 {
 		t.Fatalf("want at least 40 tools, got %d", len(list))
@@ -56,7 +58,7 @@ func TestBuildToolsRegistersAllModules(t *testing.T) {
 		perModule[tool.Module]++
 		kinds[string(tool.Kind)]++
 	}
-	for _, m := range []string{"projects", "todos", "habits", "journal", "notes", "skills", "schedule", "business", "whiteboards", "capture"} {
+	for _, m := range []string{"projects", "todos", "habits", "journal", "goals", "notes", "skills", "schedule", "business", "whiteboards", "capture"} {
 		if perModule[m] == 0 {
 			t.Errorf("module %s has no tools", m)
 		}

@@ -14,6 +14,7 @@
     BookOpen,
     Flame,
     Briefcase,
+    Target,
     Loader2,
   } from "lucide-svelte";
   import * as AppService from "../../../bindings/persona/appservice";
@@ -46,6 +47,7 @@
     journal: { label: "Journal", icon: BookOpen, tone: toneTiles.rose },
     notes: { label: "Notes", icon: NotebookPen, tone: toneTiles.rose },
     habits: { label: "Habits", icon: Flame, tone: toneTiles.ok },
+    goals: { label: "Goals", icon: Target, tone: toneTiles.violet },
     business: { label: "Clients", icon: Briefcase, tone: toneTiles.warn },
   };
 
@@ -60,6 +62,7 @@
     }
     if (h.module === "todos") app.navigate("todos");
     else if (h.module === "journal") app.navigate("journal");
+    else if (h.module === "goals") app.navigate("goals");
     else if (h.module === "notes") app.navigate("notes");
     else if (h.module === "business") app.navigate("business");
     else app.navigate("today");

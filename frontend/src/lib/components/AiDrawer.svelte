@@ -36,6 +36,11 @@
       { label: "Check in on habits", prompt: "Show my habits for today and tell me which ones are still missing." },
       { label: "Streak review", prompt: "Summarize my habit streaks and weekly progress. What is slipping?" },
     ],
+    goals: [
+      { label: "Goal review", prompt: "Review my goals: progress, due dates, overdue items and milestones still open. Suggest the next concrete action for each active goal." },
+      { label: "Create a goal", prompt: "Help me turn this into a measurable goal with milestones: " },
+      { label: "Quarter plan", prompt: "Look at my active projects, habits and goals and draft 3 quarterly goals with milestones. Show them to me before saving." },
+    ],
     journal: [
       { label: "Write today's journal", prompt: "Write a short daily journal entry for today based on my tasks, habits, schedule and mood: title, gratitude, highlights, challenges and a reflection. Show it to me before saving." },
       { label: "Journal recap", prompt: "Summarize my journal entries from the last 7 days: mood trends, recurring themes and what lifted my energy." },

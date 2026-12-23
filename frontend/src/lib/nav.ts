@@ -3,6 +3,7 @@ import {
   FileClock,
   FolderKanban,
   ListChecks,
+  Target,
   CalendarDays,
   Presentation,
   Flame,
@@ -23,6 +24,7 @@ export type ScreenId =
   | "updates"
   | "projects"
   | "todos"
+  | "goals"
   | "schedule"
   | "whiteboards"
   | "habits"
@@ -120,6 +122,19 @@ export const navGroups: NavGroup[] = [
         subtitle: "Everything to do, with or without a project.",
         tone: "info",
         milestone: "M2",
+        ready: true,
+        coming: [],
+      },
+      {
+        id: "goals",
+        label: "Goals",
+        icon: Target,
+        section: "Plan",
+        eyebrow: "Plan",
+        title: "Goals",
+        subtitle: "Outcomes, milestones and progress across projects, habits and life.",
+        tone: "violet",
+        milestone: "M20",
         ready: true,
         coming: [],
       },

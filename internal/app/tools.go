@@ -12,6 +12,7 @@ import (
 	"persona/internal/ai"
 	"persona/internal/capture"
 	"persona/internal/modules/business"
+	"persona/internal/modules/goals"
 	"persona/internal/modules/habits"
 	"persona/internal/modules/journal"
 	"persona/internal/modules/notes"
@@ -201,7 +202,7 @@ func s(props map[string]string, required ...string) json.RawMessage {
 }
 
 // BuildTools registers every module operation for AI chat (and MCP later).
-func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *notes.Service, sk *skills.Service, sc *schedule.Service, b *business.Service, wb *whiteboards.Service, cap *capture.Service, j *journal.Service) *ai.Registry {
+func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *notes.Service, sk *skills.Service, sc *schedule.Service, b *business.Service, wb *whiteboards.Service, cap *capture.Service, j *journal.Service, g *goals.Service) *ai.Registry {
 	reg := ai.NewRegistry()
 	today := func() string { return time.Now().Format("2006-01-02") }
 
@@ -428,6 +429,63 @@ func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *not
 	})
 	addDelete(reg, "habits_delete", "habits", "Delete a habit and its check-ins, slips and urge logs. Always asks approval.", s(map[string]string{"id": tInteger}, "id"),
 		h.DeleteHabit, getHabit, h.CreateHabit)
+
+	// --- Goals ---
+	if g != nil {
+		addRead(reg, "goals_list", "goals", "List goals. status: current (default, excludes archived), all, active, completed, paused or archived. Optional category, period (year/quarter/month/custom), tag and search.", s(map[string]string{
+			"status": tString, "category": tString, "period": tString, "tag": tString, "search": tString,
+		}), func(ctx context.Context, raw json.RawMessage) (any, error) {
+			var f goals.GoalFilter
+			if err := decodeArgs(raw, &f); err != nil {
+				return nil, err
+			}
+			return g.ListGoals(f)
+		})
+		addRead(reg, "goals_get", "goals", "Get one goal with milestones, tags and derived progress.", s(map[string]string{"id": tInteger}, "id"),
+			func(ctx context.Context, raw json.RawMessage) (any, error) {
+				id := idFrom(raw)
+				if id <= 0 {
+					return nil, errors.New("id is required")
+				}
+				return g.GetGoal(id)
+			})
+		addRead(reg, "goals_summary", "goals", "Goal dashboard stats: totals by status, due soon (30 days), overdue, average progress and category breakdown.", s(map[string]string{"today": tString}),
+			func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in struct {
+					Today string `json:"today"`
+				}
+				if err := decodeArgs(raw, &in); err != nil {
+					return nil, err
+				}
+				if strings.TrimSpace(in.Today) == "" {
+					in.Today = today()
+				}
+				return g.Summary(in.Today)
+			})
+		getGoal := func(id int64) (goals.Goal, error) { return g.GetGoal(id) }
+		goalProps := map[string]string{
+			"title": tString, "descriptionMd": tString, "category": tString, "period": tString,
+			"startDate": tString, "targetDate": tString, "status": tString, "progress": tInteger, "color": tString, "tags": tTags,
+		}
+		addCreate(reg, "goals_create", "goals", "Create a goal. period: year, quarter, month or custom. status: active, completed, paused or archived. progress 0-100.", s(goalProps, "title"),
+			g.CreateGoal, undoDelete(g.DeleteGoal))
+		updateProps := map[string]string{"id": tInteger}
+		for k, v := range goalProps {
+			updateProps[k] = v
+		}
+		addUpdate(reg, "goals_update", "goals", "Update a goal. Send id plus only the fields to change.", s(updateProps, "id"), g.UpdateGoal, getGoal)
+		addUpdate(reg, "goals_set_progress", "goals", "Set manual goal progress 0-100. When a goal has milestones, progress is derived from completed milestones instead.", s(map[string]string{"id": tInteger, "progress": tInteger}, "id", "progress"), g.UpdateGoal, getGoal)
+		addDelete(reg, "goals_delete", "goals", "Delete a goal and its milestones. Always asks approval.", s(map[string]string{"id": tInteger}, "id"),
+			g.DeleteGoal, getGoal, g.CreateGoal)
+		addCreate(reg, "goals_add_milestone", "goals", "Add a milestone to a goal. Completing all milestones completes the goal.",
+			s(map[string]string{"goalId": tInteger, "title": tString, "done": tBool, "dueDate": tString, "position": tInteger}, "goalId", "title"),
+			g.AddMilestone, undoDelete(g.DeleteMilestone))
+		addUpdate(reg, "goals_update_milestone", "goals", "Update a milestone (title, done, dueDate, position). Send id plus only the fields to change.",
+			s(map[string]string{"id": tInteger, "goalId": tInteger, "title": tString, "done": tBool, "dueDate": tString, "position": tInteger}, "id"),
+			g.UpdateMilestone, g.GetMilestone)
+		addDelete(reg, "goals_delete_milestone", "goals", "Delete a milestone from a goal. Always asks approval.", s(map[string]string{"id": tInteger}, "id"),
+			g.DeleteMilestone, g.GetMilestone, g.AddMilestone)
+	}
 
 	// --- Journal ---
 	if j != nil {

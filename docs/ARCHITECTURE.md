@@ -111,6 +111,7 @@ Persona/
 │  │  ├─ todos/                  # tasks (project cards + todos), checklists, tags, activity
 │  │  ├─ habits/
 │  │  ├─ journal/                # daily entries, mood/energy, gratitude, highlights, reflection, stats, tags
+│  │  ├─ goals/                  # goals, milestones, derived progress, stats, tags
 │  │  ├─ skills/
 │  │  ├─ notes/                  # notebooks, notes, links, brainstorm cards, FTS, md import/export
 │  │  ├─ business/               # clients, deals, products, invoices, payments, money, time
@@ -286,6 +287,8 @@ Habits module:
 | `habit_urges` | id, habit_id FK, date, time, intensity (1–5), trigger, note, created_at |
 
 | `journal_entries` | id, entry_date UNIQUE, title, mood (0–5), energy (0–5), gratitude, highlights, challenges, reflection_md, created_at, updated_at |
+| `goals` | id, title, description_md, category, period (`year`/`quarter`/`month`/`custom`), start_date, target_date, status (`active`/`completed`/`paused`/`archived`), progress (0–100 manual), color, created_at, updated_at |
+| `goal_milestones` | id, goal_id FK, title, done, due_date, position |
 
 Skills module:
 
@@ -432,6 +435,7 @@ User message
 | schedule | `schedule_list_events`, `schedule_get_event`, `schedule_list_calendars` | `schedule_create_event`, `schedule_update_event`, `schedule_add_calendar`, `schedule_add_ics` | `schedule_delete_event`, `schedule_delete_calendar` |
 | capture | — | `capture_quick` (natural-language todo/event/habit/note creation with undo) | — |
 | journal | `journal_list_entries`, `journal_get_entry`, `journal_get_by_date`, `journal_summary` | `journal_save_entry` | `journal_delete_entry` |
+| goals | `goals_list`, `goals_get`, `goals_summary` | `goals_create`, `goals_update`, `goals_set_progress`, `goals_add_milestone`, `goals_update_milestone` | `goals_delete`, `goals_delete_milestone` |
 | analysis | `analysis_overview`, `analysis_trends`, `updates_list`, `updates_get` | `updates_generate` | `updates_delete` |
 | backup | `backup_list`, `backup_status` | `backup_now` | — |
 
@@ -450,7 +454,7 @@ The exact list is finalized per module in M2–M11. Every tool has a one-line de
 
 ### 9.2 Wails services
 
-One Wails service per module plus core services. Each lives in `internal/appservice/` and is re-exported from root `appservice_*.go` files (KeyRoute pattern). Names: `TodayService`, `ProjectsService`, `TodosService`, `HabitsService`, `JournalService`, `SkillsService`, `NotesService`, `BusinessService`, `ScheduleService`, `CaptureService`, `AIService`, `MCPService`, `AnalysisService`, `BackupService`, `SyncService`, `SecurityService`, `SettingsService`, `SystemService`.
+One Wails service per module plus core services. Each lives in `internal/appservice/` and is re-exported from root `appservice_*.go` files (KeyRoute pattern). Names: `TodayService`, `ProjectsService`, `TodosService`, `HabitsService`, `JournalService`, `GoalsService`, `SkillsService`, `NotesService`, `BusinessService`, `ScheduleService`, `CaptureService`, `AIService`, `MCPService`, `AnalysisService`, `BackupService`, `SyncService`, `SecurityService`, `SettingsService`, `SystemService`.
 
 Rules:
 

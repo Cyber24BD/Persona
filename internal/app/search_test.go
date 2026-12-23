@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"persona/internal/modules/business"
+	"persona/internal/modules/goals"
 	"persona/internal/modules/habits"
 	"persona/internal/modules/journal"
 	"persona/internal/modules/notes"
@@ -20,6 +21,9 @@ func TestSearchAllAcrossWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := rt.Journal.SaveEntry(journal.EntryInput{Date: "2026-12-23", Title: "Design reflection", Mood: 4}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rt.Goals.CreateGoal(goals.GoalInput{Title: "Design goal"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := rt.Notes.CreateNote(notes.NoteInput{Title: "Design notes", BodyMD: "Notes about design"}); err != nil {
@@ -43,7 +47,7 @@ func TestSearchAllAcrossWorkspace(t *testing.T) {
 		}
 		seen[h.Module] = true
 	}
-	for _, mod := range []string{"projects", "todos", "journal", "notes", "habits", "business"} {
+	for _, mod := range []string{"projects", "todos", "journal", "goals", "notes", "habits", "business"} {
 		if !seen[mod] {
 			t.Errorf("expected a %s hit, got %+v", mod, hits)
 		}

@@ -27,6 +27,7 @@
   import Skills from "./lib/screens/Skills.svelte";
   import Notes from "./lib/screens/Notes.svelte";
   import Journal from "./lib/screens/Journal.svelte";
+  import Goals from "./lib/screens/Goals.svelte";
   import Whiteboards from "./lib/screens/Whiteboards.svelte";
   import Business from "./lib/screens/Business.svelte";
   import Ai from "./lib/screens/Ai.svelte";
@@ -344,6 +345,8 @@
           <Habits />
         {:else if app.screen === "journal"}
           <Journal />
+        {:else if app.screen === "goals"}
+          <Goals />
         {:else if app.screen === "skills"}
           <Skills />
         {:else if app.screen === "notes"}

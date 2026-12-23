@@ -80,6 +80,8 @@ var tableOrder = []string{
 	"habits",
 	"habit_logs",
 	"journal_entries",
+	"goals",
+	"goal_milestones",
 	"notebooks",
 	"notes",
 	"note_links",
@@ -121,6 +123,7 @@ var polymorphicModules = map[string]string{
 	"todos":            "tasks",
 	"habits":           "habits",
 	"journal":          "journal_entries",
+	"goals":            "goals",
 	"notes":            "notes",
 	"skills":           "skills",
 	"schedule":         "events",
@@ -336,6 +339,17 @@ func buildSpecs() []*Spec {
 					return "", nil
 				}
 				return "journal|" + date, nil
+			},
+		},
+		{
+			Name:   "goals",
+			Module: "goals",
+		},
+		{
+			Name:   "goal_milestones",
+			Module: "goals",
+			Refs: []RefSpec{
+				{Column: "goal_id", Kind: RefForeignKey, Table: "goals", Required: true},
 			},
 		},
 		{

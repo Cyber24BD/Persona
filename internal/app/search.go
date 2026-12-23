@@ -5,6 +5,7 @@ import (
 	"unicode/utf8"
 
 	"persona/internal/modules/business"
+	"persona/internal/modules/goals"
 	"persona/internal/modules/journal"
 	"persona/internal/modules/projects"
 	"persona/internal/modules/todos"
@@ -113,6 +114,25 @@ func (rt *Runtime) SearchAll(query string, limit int) ([]SearchHit, error) {
 				if !add(SearchHit{Module: "journal", ID: e.ID, Title: title, Subtitle: sub, Date: e.Date}) {
 					break
 				}
+			}
+		}
+	}
+
+	if rt.Goals != nil {
+		if list, err := rt.Goals.ListGoals(goals.GoalFilter{Status: "all", Search: q}); err == nil {
+			n := 0
+			for _, g := range list {
+				if n >= perModule {
+					break
+				}
+				sub := "Goal · " + g.Status
+				if g.Category != "" {
+					sub += " · " + g.Category
+				}
+				if !add(SearchHit{Module: "goals", ID: g.ID, Title: g.Title, Subtitle: sub, Date: g.TargetDate}) {
+					break
+				}
+				n++
 			}
 		}
 	}

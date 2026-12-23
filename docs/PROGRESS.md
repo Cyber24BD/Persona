@@ -7,7 +7,7 @@ Last updated: 2026-12-23
 
 ## Current Status
 
-**Phase:** M19 Document exports complete — print-ready HTML invoice export (escaped, CSP-hardened, printable to PDF) and Journal Markdown export; M18 universal workspace search, M17 calendar `.ics` export + AI presets, M16 App lock, M15 Journal, M14 Quick Capture and all earlier milestones complete
+**Phase:** M20 Goals & OKR module complete — goals with periods, categories, colors, tags, milestone-driven progress/completion, manual progress, due/overdue stats, AI/MCP tools with undo, backup/sync/clear-data support, universal search and responsive UI; M19 exports, M18 universal search, M17 ICS/presets, M16 App lock, M15 Journal, M14 Quick Capture and all earlier milestones complete
 **Code written:** Yes (app shell, Projects + Kanban boards, Todos, Habits, Notes & Brainstorm, Skills, Schedule, Business, Whiteboards, AI workspace, MCP server + client, Analysis & Updates, Backup & Data, Cloud Sync, Settings, real Today data, Android native host + responsive mobile UI)
 
 ---
@@ -175,6 +175,13 @@ Last updated: 2026-12-23
 - [x] `journal.Service.ExportMarkdown` (newest first, mood/energy, tags, gratitude, highlights, challenges, Markdown reflection) + Wails `JournalService.ExportMarkdown` writes `exports/journal-YYYYMMDD-HHmmss.md`; Journal header **Export .md** button; service test
 - [x] Docs updated; checks: business/journal tests, full Go tests plain + `sqlite_fts5`, `go vet`, `npm run check`, `npm run build`
 
+### M20 — Goals & milestones module
+- [x] `internal/modules/goals`: `goals` + `goal_milestones` migration, validation (title, dates, periods, statuses, colors, tags), CRUD, milestone CRUD, derived progress from milestones (all done → completed; reopening → active), manual progress, due-soon/overdue/average/category summary, tags/activity; tests `service_test.go`
+- [x] `GoalsService` Wails adapter + Runtime/registry/main wiring; AI/MCP tools (`goals_list/get/summary/create/update/set_progress/delete/add_milestone/update_milestone/delete_milestone`) with undo; universal search includes goals
+- [x] Backup module tables/order, Cloud Sync specs (`goals`, `goal_milestones` FK, `goals` polymorphic tags), Clear data category, search test updated
+- [x] Frontend `Goals.svelte`: stat cards, search/status/category/period filters, responsive goal cards with progress bar/due/overdue label/tags, create/edit modal with period/color/progress/tags, detail modal with milestone add/toggle/delete + Markdown description + manual progress slider, delete confirmation; sidebar nav, command palette result icon-action, AI drawer quick actions
+- [x] Docs updated; checks: goals/app tests, full Go tests plain + `sqlite_fts5`, `go vet`, `npm run check`, `npm run build`
+
 ---
 
 ## Later Roadmap
@@ -277,6 +284,7 @@ Last updated: 2026-12-23
 | 2026-12-19 | Security audit: local HTTP/MCP server is disabled on Android via `LocalServerSupported() == false` + `server.Options.Disabled`; `/mcp` is not mounted, MCP status reports `Available=false` and hides URL/token, and UI shows an unavailable state. Desktop keeps `127.0.0.1:11436` and existing MCP behavior. |
 | 2026-12-19 | Mobile pixel-perfect pass: shared UI touch targets at least 32 px, mobile-visible hover actions, wrapping toasts with on-screen Dismiss, wrapping whiteboard editor header with labeled inspector controls, Notes library rows/actions, habit mood chips, project tag suggestions, inline inputs, and explicit aria labels; canvas content still scales with whiteboard zoom |
 | 2026-12-19 | SQLite single-connection deadlock fix: business money/time and whiteboards services hydrate related labels only after closing the primary `rows`, preventing nested queries from blocking on `SetMaxOpenConns(1)`; regression tests added for both modules |
+| 2026-12-23 | M20: Goals owns `goals` and `goal_milestones`; effective progress is derived from completed milestones when any exist (all done sets status completed, reopening re-activates), otherwise manual `progress` applies; completed status normalizes progress to 100; summary computes active/completed/paused/archived, 30-day due-soon, overdue, average active progress and category breakdown from ListGoals |
 | 2026-12-23 | M19: invoice HTML export escapes every user-controlled string, embeds CSP `default-src 'none'; style-src 'unsafe-inline'`, contains zero script tags or remote resources, uses print CSS and writes to the shared exports folder; journal Markdown export uses the module's own `ListEntries` (no cross-module SQL) and writes timestamped files |
 | 2026-12-23 | M18: universal search lives in the app layer and only calls module services (never cross-module SQL); results are capped per module (5) and overall (limit 20 default, 50 max), blank queries return an empty list immediately; command palette runs it with a 180ms debounce for 2+ characters and ignores stale responses via a request sequence |
 | 2026-12-23 | M17: ICS export builds RFC 5545 lines with CRLF, escapes `\\ ; , newline`, folds at 75 octets without splitting UTF-8 runes, writes all-day dates from local day boundaries, emits UTC times for timed events, includes RRULE/VALARM; `bookID=0` exports all local events while a book id exports that calendar including subscribed feeds |

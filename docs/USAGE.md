@@ -98,6 +98,13 @@ The first screen. It shows active projects, tasks due today and overdue tasks, t
 - Harm analysis shows total/today/30-day harm, average slip, 30-day daily harm chart, high-risk times of day (morning, afternoon, evening, night), triggers ranked by harm, heaviest day, time lost, clean-day rate and clean milestones.
 - Reminders show as an in-app notification at the set time while Persona is running.
 
+### Goals
+- Set goals with title, Markdown description, category, period (quarter, month, year or custom), start/target dates, status (active, paused, completed, archived), color and tags.
+- Open a goal to manage **milestones**: add with optional due dates, check/uncheck, delete. Progress is derived from completed milestones; completing all milestones completes the goal, and reopening one reactivates it. Goals without milestones use a manual progress slider.
+- Cards show status, period, category, progress bar, milestone counts, due/overdue label and tag preview. Filter and search by status, category, period, title, description or tags.
+- Stats: active goals, completed, average progress, due soon (next 30 days), overdue and category breakdown.
+- **AI/MCP**: `goals_list`, `goals_get`, `goals_summary`, `goals_create`, `goals_update`, `goals_set_progress`, `goals_delete`, `goals_add_milestone`, `goals_update_milestone`, `goals_delete_milestone` with snapshots and undo. Goals are included in universal search, backups, Cloud Sync and Clear data.
+
 ### Journal
 - One entry per day, saved for the date you pick (today by default). Pick **Mood** (1 Rough … 5 Great) and **Energy** (1–5), then add a title, gratitude, highlights, challenges, a Markdown reflection with preview, and tags.
 - The **month calendar** colors days by mood; click any past or today's day to read or edit it. Future days are locked.
