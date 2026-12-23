@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"persona/internal/app"
+	"persona/internal/modules/focus"
 	"persona/internal/modules/goals"
 	"persona/internal/modules/habits"
 	"persona/internal/modules/journal"
@@ -22,9 +23,22 @@ func NewTodayService(rt *app.Runtime) *TodayService {
 	return &TodayService{rt: rt}
 }
 
+// TodayFocus is the compact focus/Pomodoro summary on Today.
+type TodayFocus struct {
+	Date               string `json:"date"`
+	Minutes            int    `json:"minutes"`
+	Sessions           int    `json:"sessions"`
+	Completed          int    `json:"completed"`
+	Cancelled          int    `json:"cancelled"`
+	BestSessionMinutes int    `json:"bestSessionMinutes"`
+	CurrentStreakDays  int    `json:"currentStreakDays"`
+}
+
 // TodayView is the Today screen data.
 type TodayView struct {
 	Today             string                     `json:"today"`
+	FocusActive       *focus.FocusSession        `json:"focusActive"`
+	FocusToday        TodayFocus                 `json:"focusToday"`
 	ActiveProjects    int                        `json:"activeProjects"`
 	PausedProjects    int                        `json:"pausedProjects"`
 	DueToday          int                        `json:"dueToday"`
@@ -60,12 +74,12 @@ func (s *TodayService) GetToday(today string) (TodayView, error) {
 	if err != nil {
 		return TodayView{}, err
 	}
-	focus, err := s.rt.Todos.ListTasks(todos.TaskFilter{View: "today", Today: today})
+	focusTasks, err := s.rt.Todos.ListTasks(todos.TaskFilter{View: "today", Today: today})
 	if err != nil {
 		return TodayView{}, err
 	}
-	if focus == nil {
-		focus = []todos.Task{}
+	if focusTasks == nil {
+		focusTasks = []todos.Task{}
 	}
 	active, err := s.rt.Projects.ListProjects(projects.ProjectFilter{Status: "active"})
 	if err != nil {
@@ -136,15 +150,33 @@ func (s *TodayService) GetToday(today string) (TodayView, error) {
 			}
 		}
 	}
+	focusToday := TodayFocus{Date: today}
+	var focusActive *focus.FocusSession
+	if s.rt.Focus != nil {
+		if fs, err := s.rt.Focus.TodaySummary(today); err == nil {
+			focusToday = TodayFocus{
+				Date:               fs.Date,
+				Minutes:            fs.FocusMinutes,
+				Sessions:           fs.Sessions,
+				Completed:          fs.Completed,
+				Cancelled:          fs.Cancelled,
+				BestSessionMinutes: fs.BestSessionMinutes,
+				CurrentStreakDays:  fs.CurrentStreakDays,
+			}
+			focusActive = fs.Active
+		}
+	}
 	return TodayView{
 		Today:             today,
+		FocusActive:       focusActive,
+		FocusToday:        focusToday,
 		ActiveProjects:    byStatus["active"],
 		PausedProjects:    byStatus["paused"],
 		DueToday:          counts.DueToday,
 		Overdue:           counts.Overdue,
 		OpenTodos:         counts.Open,
 		CompletedToday:    counts.CompletedToday,
-		Focus:             focus,
+		Focus:             focusTasks,
 		Projects:          active,
 		BestStreak:        habitBoard.BestStreak,
 		Habits:            habitBoard.Entries,

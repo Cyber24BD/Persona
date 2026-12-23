@@ -22,6 +22,7 @@
   import ModulePlaceholder from "./lib/components/ModulePlaceholder.svelte";
   import Today from "./lib/screens/Today.svelte";
   import Planner from "./lib/screens/Planner.svelte";
+  import Focus from "./lib/screens/Focus.svelte";
   import Projects from "./lib/screens/Projects.svelte";
   import Todos from "./lib/screens/Todos.svelte";
   import Schedule from "./lib/screens/Schedule.svelte";
@@ -33,6 +34,7 @@
   import Whiteboards from "./lib/screens/Whiteboards.svelte";
   import Business from "./lib/screens/Business.svelte";
   import Ai from "./lib/screens/Ai.svelte";
+  import Automations from "./lib/screens/Automations.svelte";
   import Mcp from "./lib/screens/Mcp.svelte";
   import Analysis from "./lib/screens/Analysis.svelte";
   import Updates from "./lib/screens/Updates.svelte";
@@ -46,7 +48,7 @@
   import { mcp } from "./lib/stores/mcp.svelte";
   import { analysis } from "./lib/stores/analysis.svelte";
   import { cloudSync } from "./lib/backupsync/state.svelte";
-  import { onReminder, onAppQuickCapture, onUpdateAvailable, onAndroidShareReceived, onAndroidWidgetAction } from "./lib/api/events";
+  import { onReminder, onAppQuickCapture, onUpdateAvailable, onAndroidShareReceived, onAndroidWidgetAction, onAutomationResult } from "./lib/api/events";
   import * as AppService from "../bindings/persona/appservice";
   import { toasts } from "./lib/toast.svelte";
   import { navGroups, screenById, type ScreenId } from "./lib/nav";
@@ -202,6 +204,12 @@
     const offUpdate = onUpdateAvailable((info) => {
       toasts.info(`Update ${info.latestVersion} available — open Settings → Desktop & updates`);
     });
+    const offAutomation = onAutomationResult((e) => {
+      if (e.run.trigger !== "manual" || e.deliverNotification) return;
+      const name = e.automationName || e.run.automationName || "Automation";
+      if (e.run.status === "ok") toasts.success(`${name} finished`);
+      else if (e.run.status === "error") toasts.error(`${name}: ${e.run.error || "run failed"}`);
+    });
     const offAi = ai.attachEvents();
     void ai.init();
     const offMcp = mcp.attachEvents();
@@ -258,6 +266,7 @@
       offAndroidShare();
       offAndroidWidget();
       offUpdate();
+      offAutomation();
       offAi();
       offMcp();
       offAnalysis();
@@ -454,6 +463,8 @@
           <Today />
         {:else if app.screen === "planner"}
           <Planner />
+        {:else if app.screen === "focus"}
+          <Focus />
         {:else if app.screen === "projects"}
           <Projects />
         {:else if app.screen === "todos"}
@@ -476,6 +487,8 @@
           <Business />
         {:else if app.screen === "ai"}
           <Ai />
+        {:else if app.screen === "automations"}
+          <Automations />
         {:else if app.screen === "mcp"}
           <Mcp />
         {:else if app.screen === "analysis"}

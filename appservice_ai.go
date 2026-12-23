@@ -223,3 +223,91 @@ func (s *AIService) IndexNotes() (ai.IndexResult, error) {
 func (s *AIService) SearchNotesRAG(query string, limit int) (ai.RAGResult, error) {
 	return s.rt.AI.SearchNotesRAG(context.Background(), query, limit)
 }
+
+// --- Voice transcription ---
+
+// GetTranscriptionConfig returns the configured speech-to-text provider/model.
+func (s *AIService) GetTranscriptionConfig() (ai.TranscriptionConfig, error) {
+	return s.rt.AI.GetTranscriptionConfig()
+}
+
+// SetTranscriptionConfig stores the provider/model used by TranscribeAudio.
+func (s *AIService) SetTranscriptionConfig(providerID int64, model string) (ai.TranscriptionConfig, error) {
+	cfg, err := s.rt.AI.SetTranscriptionConfig(providerID, model)
+	if err != nil {
+		return ai.TranscriptionConfig{}, err
+	}
+	emit("ai:providers", map[string]any{"action": "transcription_config"})
+	return cfg, nil
+}
+
+// TranscribeAudio sends a recorded audio payload (plain base64 or data URL) to
+// the configured OpenAI-compatible /audio/transcriptions endpoint. Audio is
+// not stored by the backend.
+func (s *AIService) TranscribeAudio(audioBase64, mime, fileName string) (ai.TranscriptionResult, error) {
+	return s.rt.AI.TranscribeAudio(context.Background(), audioBase64, mime, fileName)
+}
+
+// --- Automations ---
+
+func (s *AIService) ListAutomations() ([]ai.Automation, error) {
+	return s.rt.AI.ListAutomations()
+}
+
+func (s *AIService) GetAutomation(id int64) (ai.Automation, error) {
+	return s.rt.AI.GetAutomation(id)
+}
+
+func (s *AIService) SaveAutomation(in ai.AutomationInput) (ai.Automation, error) {
+	action := "updated"
+	if in.ID == 0 {
+		action = "created"
+	}
+	a, err := s.rt.AI.SaveAutomation(in)
+	if err != nil {
+		return ai.Automation{}, err
+	}
+	emit("automation:changed", map[string]any{"action": action, "id": a.ID})
+	return a, nil
+}
+
+func (s *AIService) DeleteAutomation(id int64) error {
+	if err := s.rt.AI.DeleteAutomation(id); err != nil {
+		return err
+	}
+	emit("automation:changed", map[string]any{"action": "deleted", "id": id})
+	return nil
+}
+
+// RunAutomationNow runs one automation synchronously (up to two minutes) so
+// the UI can show a spinner. The run row is always saved; when the run ends in
+// error the finished run is still returned alongside the error so callers can
+// refresh run history.
+func (s *AIService) RunAutomationNow(id int64) (ai.AutomationRun, error) {
+	res, err := s.rt.AI.RunAutomation(context.Background(), id, "manual")
+	if res.Run.ID > 0 {
+		emit("automation:changed", map[string]any{
+			"action": "run", "id": id, "runId": res.Run.ID, "status": res.Run.Status,
+		})
+	}
+	if err != nil {
+		return res.Run, err
+	}
+	return res.Run, nil
+}
+
+func (s *AIService) ListAutomationRuns(automationID int64, limit int) ([]ai.AutomationRun, error) {
+	return s.rt.AI.ListAutomationRuns(automationID, limit)
+}
+
+func (s *AIService) ListVisibleAutomationResults(date string) ([]ai.AutomationResult, error) {
+	return s.rt.AI.ListVisibleAutomationResults(date)
+}
+
+func (s *AIService) AcknowledgeAutomationRun(id int64) error {
+	if err := s.rt.AI.AcknowledgeAutomationRun(id); err != nil {
+		return err
+	}
+	emit("automation:changed", map[string]any{"action": "acknowledged", "runId": id})
+	return nil
+}

@@ -10,6 +10,8 @@ import (
 
 	"persona/internal/analysis"
 	"persona/internal/app"
+	"persona/internal/modules/business"
+	"persona/internal/modules/focus"
 	"persona/internal/modules/habits"
 	"persona/internal/modules/journal"
 	"persona/internal/modules/schedule"
@@ -73,6 +75,24 @@ func main() {
 			DueDate: n.WeekEnd, DueTime: n.Time,
 		})
 	})
+	rt.Business.SetBillReminderHook(func(b business.BillReminder) {
+		emitReminder(ReminderEvent{
+			Module: "business", EntityID: b.RuleID, Title: b.Name, Message: b.Message,
+			DueDate: b.DueDate,
+		})
+	})
+	rt.Focus.SetReminderHook(func(ev focus.FocusEvent) {
+		emitReminder(ReminderEvent{
+			Module: "focus", EntityID: ev.SessionID, Title: ev.Title, Message: ev.Message,
+			DueDate: ev.DueDate, DueTime: ev.DueTime,
+		})
+		emitChanged("focus", ev.Type, ev.SessionID)
+		if ev.Type == focus.EventSessionComplete {
+			emitChanged("business", "logged", 0)
+			emitChanged("habits", "logged", 0)
+			emitChanged("planner", "done", 0)
+		}
+	})
 
 	rt.AI.SetEmit(func(name string, payload any) {
 		emit(name, payload)
@@ -80,6 +100,7 @@ func main() {
 	rt.AI.SetChangedHook(func(module, action string, id int64) {
 		emitChanged(module, action, id)
 	})
+	wireAutomationHooks(rt)
 	rt.Capture.SetChangedHook(func(module, action string, id int64) {
 		emitChanged(module, action, id)
 	})
@@ -118,6 +139,7 @@ func main() {
 			application.NewService(NewBusinessService(rt)),
 			application.NewService(NewWhiteboardService(rt)),
 			application.NewService(NewPlannerService(rt)),
+			application.NewService(NewFocusService(rt)),
 			application.NewService(NewTodayService(rt)),
 			application.NewService(NewAIService(rt)),
 			application.NewService(NewMCPService(rt)),

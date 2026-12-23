@@ -2,20 +2,43 @@ package journal
 
 // Entry is one day's journal entry.
 type Entry struct {
-	ID           int64    `json:"id"`
-	Date         string   `json:"date"`
-	Title        string   `json:"title"`
-	Mood         int      `json:"mood"`   // 0 unset, 1..5
-	Energy       int      `json:"energy"` // 0 unset, 1..5
-	Gratitude    string   `json:"gratitude"`
-	Highlights   string   `json:"highlights"`
-	Challenges   string   `json:"challenges"`
-	ReflectionMD string   `json:"reflectionMd"`
-	Tags         []string `json:"tags"`
-	WordCount    int      `json:"wordCount"`
-	Excerpt      string   `json:"excerpt"`
-	CreatedAt    string   `json:"createdAt"`
-	UpdatedAt    string   `json:"updatedAt"`
+	ID           int64        `json:"id"`
+	Date         string       `json:"date"`
+	Title        string       `json:"title"`
+	Mood         int          `json:"mood"`   // 0 unset, 1..5
+	Energy       int          `json:"energy"` // 0 unset, 1..5
+	Gratitude    string       `json:"gratitude"`
+	Highlights   string       `json:"highlights"`
+	Challenges   string       `json:"challenges"`
+	ReflectionMD string       `json:"reflectionMd"`
+	Tags         []string     `json:"tags"`
+	Attachments  []Attachment `json:"attachments"`
+	WordCount    int          `json:"wordCount"`
+	Excerpt      string       `json:"excerpt"`
+	CreatedAt    string       `json:"createdAt"`
+	UpdatedAt    string       `json:"updatedAt"`
+}
+
+// Attachment is one audio memo attached to a journal entry. Pending is true
+// when the local file is not available yet (for example a Cloud Sync
+// placeholder waiting to download on demand).
+type Attachment struct {
+	ID        int64  `json:"id"`
+	EntryID   int64  `json:"entryId"`
+	FileName  string `json:"fileName"`
+	Mime      string `json:"mime"`
+	SizeBytes int64  `json:"sizeBytes"`
+	CreatedAt string `json:"createdAt"`
+	Pending   bool   `json:"pending"`
+}
+
+// AttachmentData carries an audio memo's bytes for playback.
+type AttachmentData struct {
+	ID       int64  `json:"id"`
+	EntryID  int64  `json:"entryId"`
+	FileName string `json:"fileName"`
+	Mime     string `json:"mime"`
+	Base64   string `json:"base64"`
 }
 
 // EntryInput is the editable payload for saving a journal entry. SaveEntry

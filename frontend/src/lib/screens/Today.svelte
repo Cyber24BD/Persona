@@ -6,6 +6,9 @@
   import TaskModal from "../components/TaskModal.svelte";
   import HabitSlipModal from "../components/HabitSlipModal.svelte";
   import HabitUrgeModal from "../components/HabitUrgeModal.svelte";
+  import AutomationTodayBanner from "../components/AutomationTodayBanner.svelte";
+  import FocusTimerCard from "../components/FocusTimerCard.svelte";
+  import DependencyWarningsCard from "../components/DependencyWarningsCard.svelte";
   import * as TodayService from "../../../bindings/persona/todayservice";
   import * as TodosService from "../../../bindings/persona/todosservice";
   import * as ProjectsService from "../../../bindings/persona/projectsservice";
@@ -84,6 +87,8 @@
   let habitBusy = $state<number | null>(null);
   let habitSlipModal = $state<{ habit: Habit } | null>(null);
   let habitUrgeModal = $state<{ habit: Habit } | null>(null);
+  let loadSeq = 0;
+  let changeTimer: ReturnType<typeof setTimeout> | undefined;
 
   const focusGroups = $derived.by<FocusGroup[]>(() => {
     const out: FocusGroup[] = [];
@@ -109,27 +114,51 @@
     void loadLists();
     if (!app.status && !app.statusLoading) void app.loadStatus();
     const off = onChanged((e) => {
-      if (e.module === "todos" || e.module === "projects" || e.module === "habits" || e.module === "schedule" || e.module === "journal" || e.module === "goals" || e.module === "planner") {
-        void load(true);
-        void loadLists();
+      if (e.module === "todos" || e.module === "projects" || e.module === "habits" || e.module === "schedule" || e.module === "journal" || e.module === "goals" || e.module === "planner" || e.module === "focus") {
+        // A single focus completion emits focus, business, habits and planner
+        // events together; coalesce bursts into one reload.
+        scheduleReload();
       }
     });
-    return off;
+    return () => {
+      off();
+      loadSeq++;
+      if (changeTimer) clearTimeout(changeTimer);
+    };
   });
 
+  function scheduleReload() {
+    if (changeTimer) clearTimeout(changeTimer);
+    changeTimer = setTimeout(() => {
+      changeTimer = undefined;
+      void load(true);
+      void loadLists();
+    }, 160);
+  }
+
   async function load(silent = false) {
+    if (changeTimer) {
+      clearTimeout(changeTimer);
+      changeTimer = undefined;
+    }
+    const seq = ++loadSeq;
     if (silent) refreshing = true;
     else loading = true;
     error = "";
     today = todayISO();
     try {
-      view = await TodayService.GetToday(today);
+      const next = await TodayService.GetToday(today);
+      if (seq !== loadSeq) return;
+      view = next;
     } catch (e) {
+      if (seq !== loadSeq) return;
       error = errorMessage(e);
       if (!silent) view = null;
     } finally {
-      loading = false;
-      refreshing = false;
+      if (seq === loadSeq) {
+        loading = false;
+        refreshing = false;
+      }
     }
   }
 
@@ -263,6 +292,14 @@
     />
     <button class="btn-accent btn-sm" disabled={!quickTitle.trim() || quickBusy} onclick={quickAdd}>Add</button>
   </div>
+
+  <AutomationTodayBanner />
+
+  <!-- Focus / Pomodoro timer -->
+  <FocusTimerCard />
+
+  <!-- Blocked task / dependency warnings -->
+  <DependencyWarningsCard />
 
   <!-- KPI grid -->
   <section class="grid grid-cols-2 gap-4 lg:grid-cols-4">

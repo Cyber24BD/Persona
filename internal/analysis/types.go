@@ -192,6 +192,49 @@ type GoalsAnalysis struct {
 	CompletedByMonth []MonthlyCount `json:"completedByMonth"`
 }
 
+// FocusDayPoint is one day of completed focus minutes in the range.
+type FocusDayPoint struct {
+	Date      string `json:"date"`
+	Minutes   int    `json:"minutes"`
+	Sessions  int    `json:"sessions"`
+	Completed int    `json:"completed"`
+}
+
+// FocusTaskInsight is one task ranked by focus time in the range.
+type FocusTaskInsight struct {
+	TaskID   int64  `json:"taskId"`
+	Title    string `json:"title"`
+	Sessions int    `json:"sessions"`
+	Minutes  int    `json:"minutes"`
+}
+
+// FocusProjectInsight is one project ranked by focus time in the range.
+type FocusProjectInsight struct {
+	ProjectID int64  `json:"projectId"`
+	Name      string `json:"name"`
+	Color     string `json:"color"`
+	Sessions  int    `json:"sessions"`
+	Minutes   int    `json:"minutes"`
+}
+
+// FocusAnalysis summarizes focus/pomodoro sessions in the selected range.
+type FocusAnalysis struct {
+	TotalSessions     int                   `json:"totalSessions"`
+	CompletedSessions int                   `json:"completedSessions"`
+	CancelledSessions int                   `json:"cancelledSessions"`
+	FocusSeconds      int                   `json:"focusSeconds"`
+	FocusMinutes      int                   `json:"focusMinutes"`
+	AvgMinutes        float64               `json:"avgMinutes"`
+	CompletionRate    int                   `json:"completionRate"`
+	CurrentStreakDays int                   `json:"currentStreakDays"`
+	BestDay           string                `json:"bestDay"`
+	BestDayMinutes    int                   `json:"bestDayMinutes"`
+	TodayMinutes      int                   `json:"todayMinutes"`
+	Daily             []FocusDayPoint       `json:"daily"`
+	TopTasks          []FocusTaskInsight    `json:"topTasks"`
+	TopProjects       []FocusProjectInsight `json:"topProjects"`
+}
+
 // Analysis is the cross-module analysis payload for a date range.
 type Analysis struct {
 	Preset           string            `json:"preset"`
@@ -217,6 +260,8 @@ type Analysis struct {
 	TimeByProject    []ProjectTime     `json:"timeByProject"`
 	Journal          JournalAnalysis   `json:"journal"`
 	Goals            GoalsAnalysis     `json:"goals"`
+	SpendForecast    SpendForecast     `json:"spendForecast"`
+	Focus            FocusAnalysis     `json:"focus"`
 }
 
 // ReviewPrompt is one reflection question in the weekly review wizard.

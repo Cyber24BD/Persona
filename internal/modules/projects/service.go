@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"persona/internal/modules/todos"
 	"persona/internal/store"
 )
 
@@ -1255,4 +1256,23 @@ func (s *Service) ProjectMetas() (map[int64]string, map[int64]string, error) {
 		colors[id] = color
 	}
 	return names, colors, rows.Err()
+}
+
+// ProjectTimelineMeta returns the project metadata needed by the todos
+// timeline (name, status, dates and color).
+func (s *Service) ProjectTimelineMeta(projectID int64) (todos.ProjectTimelineMeta, error) {
+	if projectID <= 0 {
+		return todos.ProjectTimelineMeta{}, errors.New("project is required")
+	}
+	var m todos.ProjectTimelineMeta
+	err := s.db.DB().QueryRow(
+		`SELECT id, name, status, start_date, due_date, color FROM projects WHERE id = ?`, projectID,
+	).Scan(&m.ID, &m.Name, &m.Status, &m.StartDate, &m.DueDate, &m.Color)
+	if err == sql.ErrNoRows {
+		return todos.ProjectTimelineMeta{}, errors.New("project not found")
+	}
+	if err != nil {
+		return todos.ProjectTimelineMeta{}, err
+	}
+	return m, nil
 }

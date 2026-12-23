@@ -104,13 +104,18 @@ Persona/
 | Modules/DB/migrations | `internal/modules/**`, `internal/store/**` | yes | yes | yes | same CGO SQLite + `sqlite_fts5` via NDK |
 | Quick Capture | `internal/capture/**`, `frontend/src/lib/components/QuickCapture.svelte` | yes | yes | yes | same parser/service/UI; ⚡ mobile top-bar button (no hardware shortcut dependency); Android share sheet prefill writes `pending_share.json` and `AppService.ConsumeSharedContent` delivers it to Quick Capture |
 | Android share & home-screen widgets | `internal/app/widget.go`, `appservice.go`, `build/android/.../Persona*Widget*`, `PersonaNative`, `AndroidManifest.xml`, `frontend/src/App.svelte`, `QuickCapture.svelte` | n/a (desktop app shell) | n/a | yes | `ACTION_SEND`/`ACTION_SEND_MULTIPLE` text/plain + cold/locked queue; Today/Habits/Quick widgets with RemoteViews, adaptive rows, light/dark palette; headless JNI exports (`PersonaNative.widgetSnapshot/widgetAction`) reuse shared Go services/database; one-tap complete/toggle actions + app-pause/periodic refresh |
-| Journal | `internal/modules/journal/**`, `frontend/src/lib/screens/Journal.svelte` | yes | yes | yes | same module/service/UI; responsive editor + calendar + entry grid; Today card |
+| Journal | `internal/modules/journal/**`, `frontend/src/lib/screens/Journal.svelte` | yes | yes | yes | same module/service/UI; responsive editor + calendar + entry grid; Today card; audio memos via shared attachments (`attachments/journal/`), inline player and recorder |
+| Voice Quick Capture & audio memos | `internal/ai/transcribe.go`, `internal/modules/journal/attachments.go`, `frontend/src/lib/voice.ts`, `VoiceRecorder.svelte`, `AudioMemoPlayer.svelte`, `QuickCapture.svelte`, `Journal.svelte`, `Notes.svelte`, `Ai.svelte` | yes (MediaRecorder/upload → configured OpenAI-compatible `/audio/transcriptions`) | yes (same) | yes | Android Quick Capture uses native system `SpeechRecognizer` via origin-scoped WebMessage `personaVoice` bridge + `android:VoiceResult` event and runtime `RECORD_AUDIO` (no transcription provider needed); WebView microphone grant is limited to app-origin `RESOURCE_AUDIO_CAPTURE` for audio memos; desktop/web transcription uses configured provider/model |
+| Focus / Pomodoro sessions | `internal/modules/focus/**`, `internal/app/focus_adapters.go`, `appservice_focus.go`, `Focus.svelte`, `FocusTimerCard.svelte`, `Today.svelte`, `Planner*.svelte`, `Analysis.svelte` | yes | yes | yes | same module/ticker/UI while process is alive; completion auto-logs Business time + optional habit check-in + planner block done; reminders use shared `emitReminder` → desktop/Android notifications; Cloud Sync only terminal sessions |
+| Project timeline, Gantt & task dependencies | `internal/modules/todos/{dependencies,timeline}.go`, `appservice_todos.go`, `ProjectTimeline.svelte`, `TaskModal.svelte`, `ProjectDetail.svelte`, `DependencyWarningsCard.svelte`, `Today.svelte` | yes | yes | yes | same tasks `start_date`/`task_dependencies` schema, cycle/cross-project validation, critical path/warnings, project Timeline tab with horizontal scrolling Gantt and Today blocked-task card; AI/MCP tools shared |
 | Goals | `internal/modules/goals/**`, `frontend/src/lib/screens/Goals.svelte` | yes | yes | yes | same module/service/UI; responsive cards, filters, goal form modal and milestone detail modal |
 | Note graph | `internal/modules/notes/graph.go`, `frontend/src/lib/components/NoteGraphModal.svelte` | yes | yes | yes | same graph service + responsive SVG modal with touch/keyboard node selection |
 | AI memory + Notes RAG | `internal/ai/memory.go`, `internal/app/app.go` note adapter, `Ai.svelte` | yes | yes | yes | shared service/tools/UI; embeddings call configured OpenAI-compatible endpoint (no platform code) |
 | Desktop shell | `platform_desktop.go`, `platform_android.go`, `internal/app/update.go` | yes | yes | no (hidden; top-bar Quick Capture) | Wails v3 SystemTray/GlobalShortcut/Autostart on desktop; Android stubs return unsupported |
 | App lock PIN | `internal/app/lock.go`, `internal/secrets/**`, `frontend/src/lib/components/LockScreen.svelte` | yes | yes | yes | same PBKDF2 hash + Secrets (`Secure*` on Android) + lock screen with mobile keypad and idle auto-lock |
-| Universal search | `internal/app/search.go`, `appservice.go`, `CommandPalette.svelte` | yes | yes | yes | same read-only service search; command palette works with touch/keyboard on mobile |
+| Universal search | `internal/search/**`, `internal/app/search.go`, `appservice.go`, `CommandPalette.svelte` | yes | yes | yes | same ranked FTS5 index with LIKE fallback, lazy schema/triggers/backfill and restore rebuild (`Store.Epoch`/schema check); command palette filters, highlighted snippets and recent history work with touch/keyboard on mobile; `search_all` tool shared |
+| Business budgets, recurring bills & subscriptions | `internal/modules/business/{budgets,recurring_money,bills}.go`, `appservice_business.go`, `Business*Panel*.svelte`, `Analysis.svelte` | yes | yes | yes | same module/service/UI; reminders use shared `emitReminder` → desktop native notifications / Android background notifications; Analysis spend forecast shared |
+| AI automations | `internal/ai/{automations,automation_run}.go`, `appservice_ai.go`, `Automations.svelte`, `AutomationTodayBanner.svelte`, root `automation_hooks.go` | yes | yes | yes | same scheduler/tool-policy/run engine/UI while the app process is open; delivery uses shared reminders/notifications and journal draft hook; `automations_*` tools shared |
 | AI/MCP/analysis | `internal/ai`, `internal/mcp`, `internal/analysis` | yes | yes | yes | same |
 | Analysis deep insights + weekly review wizard | `internal/analysis/**`, `frontend/src/lib/screens/Analysis.svelte`, `frontend/src/lib/components/WeeklyReviewWizard.svelte` | yes | yes | yes | same shared engine/UI; `weekly_reviews` migration and analytics indexes run on Android too; AI draft uses the same provider config |
 | Local HTTP/MCP server | `internal/server`, `internal/mcp`, `main.go` | yes | yes | no (disabled; UI reports unavailable) | `internal/app/local_server_android.go` disables shared server; `/mcp` hidden; MCP status `Available=false`, URL/token hidden |
@@ -126,7 +131,7 @@ Persona/
 | Note graph enhancements | `internal/modules/notes/graph.go`, `frontend/src/lib/components/NoteGraphModal.svelte` | yes | yes | yes | same graph/UI: unresolved ghosts, entity links, filters, drag/zoom, neighbor lists, spatial-hash layout |
 | Svelte UI/screens | `frontend/src/**` | desktop layout | desktop layout | responsive mobile layout | shared media queries + mobile nav |
 | System back navigation | `frontend/src/lib/back.svelte.ts` | n/a (Escape/UI close) | n/a (Escape/UI close) | closes overlays, editors and detail views before exiting | `MainActivity` `OnBackPressedCallback` dispatches `persona:back` |
-| Reminders & nudge notifications | shared hooks + `persona:changed`/events; `journal/reminders.go`, `analysis/weekly_nudge.go` | in-app toast + native system notification | in-app toast + native system notification | in-app toast; local notification when backgrounded | `platform_desktop.go` (Wails notifications service), `platform_android.go` (`application.Android.Notify`) |
+| Reminders & nudge notifications | shared hooks + `persona:changed`/events; `journal/reminders.go`, `analysis/weekly_nudge.go`, `modules/business/bills.go`, `ai/automation_run.go`, `modules/focus/*` | in-app toast + native system notification | in-app toast + native system notification | in-app toast; local notification when backgrounded | `platform_desktop.go` (Wails notifications service), `platform_android.go` (`application.Android.Notify`); bill/subscription, automation and focus completion/break reminders use the same `reminder:fired` path |
 | Google Calendar & CalDAV two-way sync | `internal/modules/schedule/{accounts,sync,google,caldav}.go`, `appservice_schedule.go`, `CalendarManagerModal.svelte` | yes (OAuth loopback browser via Wails; OS keychain) | yes (OAuth loopback browser via Wails; Secret Service) | yes (same engine/UI; browser via hardened `ExternalLinks`; Android Keystore storage; loopback listener on 127.0.0.1:53682) | `platform_desktop.go` / `platform_android.go` `platformOpenURL`; shared `internal/secrets`; device-local account/mapping tables excluded from Cloud Sync |
 | Daily Planner | `internal/modules/planner/**`, `appservice_planner.go`, `Planner.svelte`, `PlannerBlockModal.svelte` | yes | yes | yes | same module/service/UI with touch-friendly timeline, time inputs in the block modal and bottom-sheet layout |
 
@@ -300,11 +305,13 @@ The launcher component is therefore `com.persona.app/com.wails.app.MainActivity`
 - In-app reminder events (`reminder:fired`) and all `persona:changed` / sync events work
   through Wails events as on desktop.
 - On Android, `platform_android.go` posts local notifications for fired reminders (habits, journal,
-  weekly review nudges, tasks and events) while the app is backgrounded (permission requested by
-  Wails on Android 13+ when needed); foregrounded reminders show the shared in-app toast and
-  weekly review nudges also show the shell banner. Shared reminder scanners (habits, journal,
-  analysis) run identically on Android; desktop uses the Wails notifications service instead.
-  Checks cover the same test suite on both targets.
+  weekly review nudges, tasks/events, recurring bills/subscriptions, AI automation deliveries and
+  focus completion/break reminders) while the app is backgrounded (permission requested by Wails
+  on Android 13+ when needed); foregrounded reminders show the shared in-app toast and
+  notifications, and weekly review nudges also show the shell banner. Shared reminder scanners
+  (habits, journal, analysis, business bill reminders, focus session ticker) and the AI automation
+  scheduler run identically on Android while the process is alive; desktop uses the Wails
+  notifications service instead. Checks cover the same test suite on both targets.
 - The shared local HTTP/MCP server is disabled on Android (`LocalServerSupported() == false`):
   `server.Options.Disabled` refuses to bind `127.0.0.1:11436`, `/mcp` is not mounted, and MCP
   `ServerStatus.Available` is false so the UI hides URL/token and explains that local clients
@@ -325,9 +332,21 @@ The launcher component is therefore `com.persona.app/com.wails.app.MainActivity`
   iframes and PDF previews are sandboxed with no-referrer policies; whiteboard embeds only
   accept public `https://` URLs and drop `allow-same-origin`, blocking loopback/private hosts.
 - Android permissions are limited to `INTERNET`, `ACCESS_NETWORK_STATE`, `VIBRATE`,
-  `POST_NOTIFICATIONS`, and the foreground-service permissions used by Cloud Sync. Camera,
-  location, biometric, file-provider and unused queries/bridge code were removed; logs avoid
-  tokens/URLs/payloads, and notification/service text is sanitized and length-bounded.
+  `POST_NOTIFICATIONS`, `RECORD_AUDIO` (for native voice capture and audio memos, requested at
+  runtime), and the foreground-service permissions used by Cloud Sync; the manifest also adds
+  an Android 11+ `<queries>` entry for `android.speech.RecognitionService`. Camera, location,
+  biometric, file-provider and unused queries/bridge code were removed; logs avoid
+  tokens/URLs/payloads/transcripts, and notification/service text is sanitized and length-bounded.
+- Native voice capture uses the origin-scoped WebMessage bridge: the document-start shim injects
+  `window.personaVoice.start()/cancel()`, which posts a size-capped `personaVoice` action
+  (`start`/`cancel` only) to `MainActivity`; `SpeechRecognizer` runs on the main thread, requests
+  `RECORD_AUDIO` if needed, maps errors to user-readable messages, cancels/destroys on
+  pause/destroy, caps transcript/error lengths, never logs transcripts, and emits
+  `android:VoiceResult` JSON (`result`/`partial`/`error`/`end`) through `bridge.emitEvent`.
+  `WebChromeClient.onPermissionRequest` grants only `RESOURCE_AUDIO_CAPTURE` for the app origin
+  `https://wails.localhost` (denying foreign origins, camera and every other resource); pending
+  requests are denied on destroy/exception. Native speech works without an AI transcription
+  provider; desktop/web recordings and uploads require the configured transcription provider/model.
 
 ### Lifecycle
 

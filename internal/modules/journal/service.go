@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -23,9 +24,15 @@ const (
 	moduleName  = "journal"
 )
 
+// ErrNotFound is returned when a journal entry does not exist.
+var ErrNotFound = errors.New("journal entry not found")
+
 // Service owns journal entries, validation, search, stats and tags.
 type Service struct {
 	db *store.Store
+
+	dataDir         string
+	fetchAttachment func(int64) error
 
 	mu       sync.Mutex
 	cancel   context.CancelFunc
@@ -54,6 +61,7 @@ func scanEntry(sc rowScanner) (Entry, error) {
 		return Entry{}, err
 	}
 	e.Tags = []string{}
+	e.Attachments = []Attachment{}
 	e.Excerpt = excerpt(e)
 	e.WordCount = wordCount(e)
 	return e, nil
@@ -77,16 +85,19 @@ func (s *Service) fillTags(e *Entry) error {
 
 func (s *Service) getRow(id int64) (Entry, error) {
 	if id <= 0 {
-		return Entry{}, errors.New("journal entry not found")
+		return Entry{}, ErrNotFound
 	}
 	e, err := scanEntry(s.db.DB().QueryRow(entrySelect+` WHERE id = ?`, id))
 	if err == sql.ErrNoRows {
-		return Entry{}, errors.New("journal entry not found")
+		return Entry{}, ErrNotFound
 	}
 	if err != nil {
 		return Entry{}, err
 	}
 	if err := s.fillTags(&e); err != nil {
+		return Entry{}, err
+	}
+	if err := s.fillAttachments(&e); err != nil {
 		return Entry{}, err
 	}
 	return e, nil
@@ -110,7 +121,7 @@ func (s *Service) GetEntryByDate(date string) (Entry, error) {
 	var id int64
 	err := s.db.DB().QueryRow(`SELECT id FROM journal_entries WHERE entry_date = ?`, date).Scan(&id)
 	if err == sql.ErrNoRows {
-		return Entry{}, errors.New("journal entry not found")
+		return Entry{}, ErrNotFound
 	}
 	if err != nil {
 		return Entry{}, err
@@ -182,14 +193,28 @@ func (s *Service) ListEntries(filter EntryFilter) ([]Entry, error) {
 		return nil, err
 	}
 	_ = rows.Close()
-	// Single-connection store: hydrate tags after closing the result set.
-	tagMap, err := store.EntityTagsForModule(s.db.DB(), moduleName)
+	// Single-connection store: hydrate only the tags and audio memo metadata
+	// of the returned entries, after closing the result set.
+	ids := make([]int64, 0, len(out))
+	for i := range out {
+		ids = append(ids, out[i].ID)
+	}
+	tagMap, err := store.EntityTagsForIDs(s.db.DB(), moduleName, ids)
 	if err != nil {
 		return nil, err
 	}
 	for i := range out {
 		if tags := tagMap[out[i].ID]; len(tags) > 0 {
 			out[i].Tags = tags
+		}
+	}
+	attMap, err := s.attachmentsForEntries(s.optionalAttachmentDir(), ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		if atts := attMap[out[i].ID]; len(atts) > 0 {
+			out[i].Attachments = atts
 		}
 	}
 	return out, nil
@@ -221,7 +246,7 @@ func (s *Service) SaveEntry(in EntryInput) (Entry, error) {
 	if in.ID > 0 {
 		err = tx.QueryRow(`SELECT entry_date FROM journal_entries WHERE id = ?`, in.ID).Scan(&existingDate)
 		if err == sql.ErrNoRows {
-			return Entry{}, errors.New("journal entry not found")
+			return Entry{}, ErrNotFound
 		}
 		if err != nil {
 			return Entry{}, err
@@ -286,7 +311,7 @@ func (s *Service) SaveEntry(in EntryInput) (Entry, error) {
 
 // DeleteEntry removes an entry and its tags and activity rows.
 func (s *Service) DeleteEntry(id int64) error {
-	if _, err := s.getRow(id); err != nil {
+	if err := s.entryExists(id); err != nil {
 		return err
 	}
 	tx, err := s.db.DB().Begin()
@@ -300,10 +325,23 @@ func (s *Service) DeleteEntry(id int64) error {
 	if _, err := tx.Exec(`DELETE FROM activity_log WHERE entity_module = 'journal' AND entity_id = ?`, id); err != nil {
 		return err
 	}
+	files, err := s.attachmentFilesForEntryTx(tx, id)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM attachments WHERE owner_module = ? AND owner_id = ?`, attachmentOwner, id); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(`DELETE FROM journal_entries WHERE id = ?`, id); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	for _, f := range files {
+		_ = os.Remove(f)
+	}
+	return nil
 }
 
 // Summary computes streak, averages and mood counts. day is the local date

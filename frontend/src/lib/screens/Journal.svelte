@@ -7,8 +7,11 @@
   import Modal from "../components/Modal.svelte";
   import ProjectTagInput from "../components/ProjectTagInput.svelte";
   import MarkdownView from "../components/MarkdownView.svelte";
+  import VoiceRecorder from "../components/VoiceRecorder.svelte";
+  import AudioMemoPlayer from "../components/AudioMemoPlayer.svelte";
   import * as JournalService from "../../../bindings/persona/journalservice";
-  import type { Entry, Settings, Summary } from "../../../bindings/persona/internal/modules/journal/models";
+  import type { Attachment, Entry, Settings, Summary } from "../../../bindings/persona/internal/modules/journal/models";
+  import type { AudioPayload } from "../voice";
   import { onChanged } from "../api/events";
   import { errorMessage } from "../format";
   import { toasts } from "../toast.svelte";
@@ -44,6 +47,7 @@
     Shuffle,
     RotateCcw,
     Bell,
+    Mic,
   } from "lucide-svelte";
 
   let today = $state(todayISO());
@@ -84,6 +88,11 @@
   let promptsDraft = $state("");
   let settingsBusy = $state(false);
   let settingsError = $state("");
+  let attachments = $state<Attachment[]>([]);
+  let deletingAttachment = $state<Attachment | null>(null);
+  let deleteAttachmentBusy = $state(false);
+  let memoRecorder = $state<any>();
+  let memoVoiceActive = $state(false);
 
   async function exportMarkdown() {
     if (exporting) return;
@@ -197,11 +206,14 @@
     challenges = e.challenges ?? "";
     reflectionMd = e.reflectionMd ?? "";
     tags = [...(e.tags ?? [])];
+    attachments = [...(e.attachments ?? [])];
     preview = false;
     savedAt = formatSavedTime(e.updatedAt);
   }
 
   function resetEditor(date: string) {
+    memoRecorder?.cancel();
+    memoVoiceActive = false;
     entryId = 0;
     selectedDate = date;
     title = "";
@@ -212,9 +224,78 @@
     challenges = "";
     reflectionMd = "";
     tags = [];
+    attachments = [];
     preview = false;
     savedAt = "";
     dirty = false;
+  }
+
+  // Audio memos belong to a saved entry, never to an unsaved draft. Recording
+  // is disabled for empty new entries; if the entry has content it is saved
+  // first automatically.
+  async function ensureEntrySaved(): Promise<number> {
+    if (entryId > 0) return entryId;
+    if (!hasContent()) {
+      error = "Write something or pick a mood before attaching an audio memo.";
+      toasts.error(error);
+      return 0;
+    }
+    const ok = await save(true);
+    return ok ? entryId : 0;
+  }
+
+  function setMemoVoiceActive(active: boolean) {
+    memoVoiceActive = active;
+  }
+
+  function loadJournalAttachment(id: number) {
+    return JournalService.GetAttachmentData(id);
+  }
+
+  async function handleAudioMemo(payload: AudioPayload) {
+    error = "";    try {
+      const id = await ensureEntrySaved();
+      if (!id) {
+        if (!error) error = "Could not save the entry before attaching the audio memo.";
+        return;
+      }
+      const added = await JournalService.AddAttachment(id, payload.fileName, payload.mime, payload.base64);
+      attachments = [...attachments, added];
+      toasts.success("Audio memo attached");
+      try {
+        attachments = (await JournalService.ListAttachments(id)) ?? [];
+      } catch {
+        // Keep the locally appended attachment if the list refresh fails.
+      }
+      void refresh(true);
+    } catch (e) {
+      error = errorMessage(e);
+      toasts.error(error);
+    }
+  }
+
+  async function confirmDeleteAttachment() {
+    if (!deletingAttachment || deleteAttachmentBusy) return;
+    const att = deletingAttachment;
+    deleteAttachmentBusy = true;
+    try {
+      await JournalService.DeleteAttachment(att.id);
+      attachments = attachments.filter((a) => a.id !== att.id);
+      deletingAttachment = null;
+      toasts.success("Audio memo removed");
+      if (entryId > 0) {
+        try {
+          attachments = (await JournalService.ListAttachments(entryId)) ?? [];
+        } catch {
+          // Keep the locally filtered list.
+        }
+        void refresh(true);
+      }
+    } catch (e) {
+      toasts.error(errorMessage(e));
+    } finally {
+      deleteAttachmentBusy = false;
+    }
   }
 
   function formatSavedTime(iso: string): string {
@@ -369,6 +450,10 @@
 
   async function selectDate(date: string) {
     if (!date || date > today) return;
+    if (memoVoiceActive) {
+      memoRecorder?.cancel();
+      memoVoiceActive = false;
+    }
     await loadEditor(date);
     monthCursor = date.slice(0, 7);
     await loadMonth();
@@ -446,6 +531,7 @@
       challenges,
       reflectionMd,
       tags: [...tags],
+      attachments: [...attachments],
       wordCount: 0,
       excerpt: "",
       createdAt: "",
@@ -794,6 +880,46 @@
             <span class="label">Tags</span>
             <ProjectTagInput bind:tags id="journal-tags" placeholder="Add a tag and press Enter… (calm, work, gratitude)" />
           </div>
+
+          <div>
+            <div class="mb-1.5 flex items-center justify-between gap-2">
+              <span class="label !mb-0 inline-flex items-center gap-1.5"><Mic size={12} class="text-rose" /> Audio memos</span>
+              {#if attachments.length > 0}<span class="chip-neutral">{attachments.length}</span>{/if}
+            </div>
+            <div class="rounded-[9px] border border-line bg-surface2/30 p-2.5">
+              <VoiceRecorder
+                transcribe={false}
+                prefix="journal-memo"
+                bind:this={memoRecorder}
+                disabled={editorLoading || saving || (!hasContent() && entryId <= 0)}
+                onAudio={handleAudioMemo}
+                onActiveChange={setMemoVoiceActive}
+              />
+              {#if !hasContent() && entryId <= 0}
+                <p class="mt-1.5 text-[11px] leading-snug text-muted">Save the entry first (write something or pick a mood) to attach audio memos.</p>
+              {:else if entryId <= 0}
+                <p class="mt-1.5 text-[11px] leading-snug text-muted">The entry is saved automatically before the audio memo is attached.</p>
+              {:else}
+                <p class="mt-1.5 text-[11px] leading-snug text-muted">Record or upload an audio memo (up to 25 MB) and it is stored with this day's entry.</p>
+              {/if}
+              {#if attachments.length > 0}
+                <div class="mt-2 flex flex-col gap-1.5">
+                  {#each attachments as att (att.id)}
+                    <AudioMemoPlayer
+                      id={att.id}
+                      fileName={att.fileName}
+                      mime={att.mime}
+                      sizeBytes={att.sizeBytes}
+                      pending={att.pending}
+                      load={loadJournalAttachment}
+                      onDelete={() => (deletingAttachment = att)}
+                      deleting={deleteAttachmentBusy}
+                    />
+                  {/each}
+                </div>
+              {/if}
+            </div>
+          </div>
         </div>
       {/if}
 
@@ -1116,10 +1242,23 @@
 {#if deleteTarget}
   <ConfirmDialog
     title="Delete journal entry?"
-    message={`This removes the entry for ${friendlyJournalDate(deleteTarget.date, today)} (${deleteTarget.title || "untitled"}). This cannot be undone.`}
+    message={`This removes the entry for ${friendlyJournalDate(deleteTarget.date, today)} (${deleteTarget.title || "untitled"}) and its audio memos. This cannot be undone.`}
     confirmLabel="Delete entry"
     busy={deleting}
     onconfirm={confirmDelete}
     onclose={() => (deleteTarget = null)}
+  />
+{/if}
+
+{#if deletingAttachment}
+  <ConfirmDialog
+    title="Remove audio memo?"
+    message={`Remove "${deletingAttachment.fileName}" from this journal entry? The stored audio file will be deleted.`}
+    confirmLabel="Remove memo"
+    busy={deleteAttachmentBusy}
+    onconfirm={() => void confirmDeleteAttachment()}
+    onclose={() => {
+      if (!deleteAttachmentBusy) deletingAttachment = null;
+    }}
   />
 {/if}

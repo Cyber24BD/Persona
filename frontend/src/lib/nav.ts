@@ -6,6 +6,7 @@ import {
   Target,
   CalendarDays,
   CalendarClock,
+  Timer,
   Presentation,
   Flame,
   GraduationCap,
@@ -13,6 +14,7 @@ import {
   NotebookPen,
   BookOpen,
   Sparkles,
+  Bot,
   Plug,
   ChartColumn,
   CloudUpload,
@@ -27,6 +29,7 @@ export type ScreenId =
   | "todos"
   | "goals"
   | "planner"
+  | "focus"
   | "schedule"
   | "whiteboards"
   | "habits"
@@ -35,6 +38,7 @@ export type ScreenId =
   | "business"
   | "notes"
   | "ai"
+  | "automations"
   | "mcp"
   | "analysis"
   | "backup"
@@ -154,6 +158,19 @@ export const navGroups: NavGroup[] = [
         coming: [],
       },
       {
+        id: "focus",
+        label: "Focus",
+        icon: Timer,
+        section: "Plan",
+        eyebrow: "Plan",
+        title: "Focus",
+        subtitle: "Pomodoro focus sessions, breaks, history and automatic time logging.",
+        tone: "violet",
+        milestone: "M36",
+        ready: true,
+        coming: [],
+      },
+      {
         id: "schedule",
         label: "Schedule",
         icon: CalendarDays,
@@ -269,6 +286,19 @@ export const navGroups: NavGroup[] = [
         subtitle: "Ask Persona to do anything. Changes wait for your OK.",
         tone: "accent",
         milestone: "M8",
+        ready: true,
+        coming: [],
+      },
+      {
+        id: "automations",
+        label: "Automations",
+        icon: Bot,
+        section: "Intelligence",
+        eyebrow: "Intelligence",
+        title: "Automations",
+        subtitle: "Scheduled AI jobs that run on their own and deliver results to you.",
+        tone: "violet",
+        milestone: "M35",
         ready: true,
         coming: [],
       },

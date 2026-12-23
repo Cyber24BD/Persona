@@ -67,6 +67,7 @@ var tableOrder = []string{
 	"settings",
 	"tags",
 	"money_categories",
+	"budgets",
 	"deal_stages",
 	"calendar_books",
 	"projects",
@@ -75,6 +76,7 @@ var tableOrder = []string{
 	"boards",
 	"board_columns",
 	"tasks",
+	"task_dependencies",
 	"task_checklist_items",
 	"task_comments",
 	"planner_blocks",
@@ -97,6 +99,7 @@ var tableOrder = []string{
 	"events",
 	"event_links",
 	"clients",
+	"recurring_money_rules",
 	"deals",
 	"products",
 	"invoices",
@@ -104,10 +107,13 @@ var tableOrder = []string{
 	"payments",
 	"money_entries",
 	"time_entries",
+	"focus_sessions",
 	"ai_providers",
 	"ai_models",
 	"ai_chat_sessions",
 	"ai_chat_messages",
+	"ai_automations",
+	"ai_automation_runs",
 	"mcp_servers",
 	"mcp_server_tools",
 	"reports",
@@ -213,6 +219,13 @@ func buildSpecs() []*Spec {
 			Natural: naturalLower("name"),
 		},
 		{
+			Name:   "budgets",
+			Module: "business",
+			Refs: []RefSpec{
+				{Column: "category_id", Kind: RefForeignKey, Table: "money_categories", Nullable: true},
+			},
+		},
+		{
 			Name:   "deal_stages",
 			Module: "business",
 			Seed: func(id int64, row map[string]any) (string, bool) {
@@ -289,6 +302,25 @@ func buildSpecs() []*Spec {
 				{Column: "project_id", Kind: RefForeignKey, Table: "projects", Nullable: true},
 				{Column: "board_id", Kind: RefForeignKey, Table: "boards", Nullable: true},
 				{Column: "column_id", Kind: RefForeignKey, Table: "board_columns", Nullable: true},
+			},
+		},
+		{
+			Name:   "task_dependencies",
+			Module: "todos",
+			Refs: []RefSpec{
+				{Column: "task_id", Kind: RefForeignKey, Table: "tasks", Required: true},
+				{Column: "depends_on_task_id", Kind: RefForeignKey, Table: "tasks", Required: true},
+			},
+			Natural: func(row map[string]any, resolve uidResolver) (string, error) {
+				taskUID, err := resolve("tasks", intVal(row["task_id"]))
+				if err != nil || taskUID == "" {
+					return "", err
+				}
+				depUID, err := resolve("tasks", intVal(row["depends_on_task_id"]))
+				if err != nil || depUID == "" {
+					return "", err
+				}
+				return taskUID + "|" + depUID, nil
 			},
 		},
 		{
@@ -488,6 +520,20 @@ func buildSpecs() []*Spec {
 			Module: "business",
 		},
 		{
+			Name:   "recurring_money_rules",
+			Module: "business",
+			LocalOnly: []string{
+				"reminder_fired_for",
+			},
+			InsertDefaults: map[string]any{
+				"reminder_fired_for": "",
+			},
+			Refs: []RefSpec{
+				{Column: "category_id", Kind: RefForeignKey, Table: "money_categories", Nullable: true},
+				{Column: "client_id", Kind: RefForeignKey, Table: "clients", Nullable: true},
+			},
+		},
+		{
 			Name:   "deals",
 			Module: "business",
 			Refs: []RefSpec{
@@ -529,6 +575,7 @@ func buildSpecs() []*Spec {
 				{Column: "client_id", Kind: RefForeignKey, Table: "clients", Nullable: true},
 				{Column: "project_id", Kind: RefForeignKey, Table: "projects"},
 				{Column: "receipt_id", Kind: RefForeignKey, Table: "attachments"},
+				{Column: "recurring_rule_id", Kind: RefForeignKey, Table: "recurring_money_rules"},
 			},
 		},
 		{
@@ -538,6 +585,31 @@ func buildSpecs() []*Spec {
 				{Column: "client_id", Kind: RefForeignKey, Table: "clients", Nullable: true},
 				{Column: "project_id", Kind: RefForeignKey, Table: "projects"},
 				{Column: "task_id", Kind: RefForeignKey, Table: "tasks"},
+			},
+		},
+		{
+			Name:   "focus_sessions",
+			Module: "focus",
+			// Only finished sessions replicate. A running/paused session copied
+			// to another device would be auto-completed by that device's ticker
+			// too, creating a duplicate Business time entry / habit check-in.
+			// The device that actually ran the timer owns those side effects;
+			// finished sessions carry their refs so history syncs safely.
+			CanSync: func(row map[string]any) bool {
+				return focusStateSyncable(strVal(row["state"]))
+			},
+			LocalOnly: []string{
+				"break_fired_at",
+			},
+			InsertDefaults: map[string]any{
+				"break_fired_at": "",
+			},
+			Refs: []RefSpec{
+				{Column: "task_id", Kind: RefForeignKey, Table: "tasks"},
+				{Column: "project_id", Kind: RefForeignKey, Table: "projects"},
+				{Column: "planner_block_id", Kind: RefForeignKey, Table: "planner_blocks"},
+				{Column: "habit_id", Kind: RefForeignKey, Table: "habits"},
+				{Column: "time_entry_id", Kind: RefForeignKey, Table: "time_entries"},
 			},
 		},
 		{
@@ -580,6 +652,20 @@ func buildSpecs() []*Spec {
 			Module: "ai",
 			Refs: []RefSpec{
 				{Column: "session_id", Kind: RefForeignKey, Table: "ai_chat_sessions", Required: true},
+			},
+		},
+		{
+			Name:   "ai_automations",
+			Module: "ai",
+			Refs: []RefSpec{
+				{Column: "provider_id", Kind: RefForeignKey, Table: "ai_providers"},
+			},
+		},
+		{
+			Name:   "ai_automation_runs",
+			Module: "ai",
+			Refs: []RefSpec{
+				{Column: "automation_id", Kind: RefForeignKey, Table: "ai_automations", Required: true},
 			},
 		},
 		{
@@ -685,6 +771,18 @@ func naturalLower(column string) func(map[string]any, uidResolver) (string, erro
 	}
 }
 
+// focusStateSyncable reports whether a focus session state may replicate.
+// Running/paused sessions stay device-local so another device's ticker cannot
+// complete the same session and duplicate time/habit/planner side effects.
+func focusStateSyncable(state string) bool {
+	switch strings.ToLower(strings.TrimSpace(state)) {
+	case "completed", "cancelled":
+		return true
+	default:
+		return false
+	}
+}
+
 func strVal(v any) string {
 	switch t := v.(type) {
 	case nil:
@@ -736,6 +834,13 @@ func isSyncableSettingKey(key string) bool {
 		return false
 	}
 	if k == "mcp_port" {
+		return false
+	}
+	// Provider selection settings hold local ai_providers row ids; those ids
+	// differ per device, so syncing the raw number could silently select the
+	// wrong provider on another device.
+	switch k {
+	case "ai_embedding_provider_id", "ai_transcription_provider_id":
 		return false
 	}
 	for _, bad := range []string{"token", "secret", "password", "api_key", "apikey", "private_key", "credential"} {

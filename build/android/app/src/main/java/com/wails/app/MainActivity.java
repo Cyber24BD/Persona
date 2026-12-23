@@ -1,11 +1,13 @@
 package com.wails.app;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -21,9 +23,13 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.os.StatFs;
 import android.provider.OpenableColumns;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.util.Log;
 import android.view.View;
 import android.webkit.ConsoleMessage;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebChromeClient.FileChooserParams;
@@ -86,6 +92,14 @@ public class MainActivity extends AppCompatActivity {
     private static final String BRIDGE_OBJECT_NAME = "wailsNative";
     private static final int FILE_PICKER_REQUEST = 7001;
     private static final int WEBVIEW_FILE_CHOOSER_REQUEST = 7004;
+    private static final int SPEECH_PERMISSION_REQUEST = 7005;
+    private static final int AUDIO_CAPTURE_PERMISSION_REQUEST = 7006;
+
+    // Android native speech recognition (Quick Capture voice input).
+    private static final String VOICE_RESULT_EVENT = "android:VoiceResult";
+    private static final int MAX_VOICE_TRANSCRIPT_CHARS = 10000;
+    private static final int MAX_VOICE_ENVELOPE_CHARS = 4096;
+    private static final int MAX_VOICE_ERROR_CHARS = 300;
 
     // Shared Android content / widget routing
     static final String EXTRA_PERSONA_ACTION = "persona_action";
@@ -136,6 +150,16 @@ public class MainActivity extends AppCompatActivity {
     // In-flight callback for an HTML <input type="file"> chooser opened by the
     // WebView's WebChromeClient (null when idle).
     private ValueCallback<Uri[]> webViewFileChooserCallback;
+
+    // Speech recognition state (always touched on the main thread).
+    private SpeechRecognizer speechRecognizer;
+    private boolean speechActive = false;
+    private boolean pendingVoiceStart = false;
+    private boolean activityDestroyed = false;
+
+    // Pending WebView microphone permission request waiting for the app's
+    // RECORD_AUDIO runtime permission decision.
+    private PermissionRequest pendingAudioPermissionRequest;
 
     // System-event sources (battery/power, screen lock, network). Registered in
     // onStart, torn down in onStop. Each forwards a "system:*" event to JS via
@@ -644,9 +668,70 @@ public class MainActivity extends AppCompatActivity {
                 }
                 return true;
             }
+
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                if (request == null) {
+                    return;
+                }
+                mainHandler.post(() -> handleWebPermissionRequest(request));
+            }
         });
 
         installSecureBridge();
+    }
+
+    /**
+     * Grant WebView microphone capture only to the bundled app origin. Other
+     * origins and all non-audio resources (camera, etc.) are denied. The app's
+     * own RECORD_AUDIO runtime permission must be granted first.
+     */
+    private void handleWebPermissionRequest(@Nullable PermissionRequest request) {
+        if (request == null) {
+            return;
+        }
+        if (activityDestroyed || isFinishing() || isDestroyed()) {
+            try { request.deny(); } catch (Exception ignored) { }
+            return;
+        }
+        Uri origin = request.getOrigin();
+        if (origin == null || !isWailsOriginUri(origin)) {
+            try { request.deny(); } catch (Exception ignored) { }
+            return;
+        }
+        String[] resources = request.getResources();
+        boolean wantsAudio = false;
+        if (resources != null) {
+            for (String resource : resources) {
+                if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) {
+                    wantsAudio = true;
+                    break;
+                }
+            }
+        }
+        if (!wantsAudio) {
+            try { request.deny(); } catch (Exception ignored) { }
+            return;
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED) {
+            try {
+                request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+            } catch (Exception ignored) {
+                try { request.deny(); } catch (Exception ignored2) { }
+            }
+            return;
+        }
+        if (pendingAudioPermissionRequest != null) {
+            try { pendingAudioPermissionRequest.deny(); } catch (Exception ignored) { }
+        }
+        pendingAudioPermissionRequest = request;
+        try {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, AUDIO_CAPTURE_PERMISSION_REQUEST);
+        } catch (Exception e) {
+            pendingAudioPermissionRequest = null;
+            try { request.deny(); } catch (Exception ignored) { }
+        }
     }
 
     /**
@@ -707,7 +792,16 @@ public class MainActivity extends AppCompatActivity {
         try {
             JSONObject envelope = new JSONObject(raw);
             parsedType = envelope.optString("type", "");
-            if ("runtime".equals(parsedType)) {
+            if ("personaVoice".equals(parsedType)) {
+                if (raw.length() > MAX_VOICE_ENVELOPE_CHARS) {
+                    return;
+                }
+                String action = envelope.optString("action", "");
+                if (!"start".equals(action) && !"cancel".equals(action)) {
+                    return;
+                }
+                parsedPayload = action;
+            } else if ("runtime".equals(parsedType)) {
                 parsedId = envelope.optString("id", "");
                 parsedPayload = envelope.optString("payload", "");
                 if (parsedId.isEmpty() || parsedId.length() > MAX_BRIDGE_ID_CHARS) {
@@ -734,6 +828,10 @@ public class MainActivity extends AppCompatActivity {
         final String id = parsedId;
         final String payload = parsedPayload;
         final JavaScriptReplyProxy reply = replyProxy;
+        if ("personaVoice".equals(type)) {
+            mainHandler.post(() -> handleVoiceAction(payload));
+            return;
+        }
         if (bridgeExecutor == null || bridgeExecutor.isShutdown()) {
             if ("runtime".equals(type)) {
                 postReply(reply, id, null, "native bridge unavailable");
@@ -877,7 +975,235 @@ public class MainActivity extends AppCompatActivity {
                 "    platform: function () { return 'android'; },",
                 "    isDebug: function () { return DEBUG; }",
                 "  };",
+                "  window.personaVoice = {",
+                "    supported: true,",
+                "    start: function () { post({ type: 'personaVoice', action: 'start' }); },",
+                "    cancel: function () { post({ type: 'personaVoice', action: 'cancel' }); }",
+                "  };",
                 "})();");
+    }
+
+    // ---- Android native speech recognition --------------------------------
+
+    private void handleVoiceAction(String action) {
+        if ("cancel".equals(action)) {
+            pendingVoiceStart = false;
+            cancelSpeech(true);
+            return;
+        }
+        if (!"start".equals(action)) {
+            return;
+        }
+        if (activityDestroyed || isFinishing() || isDestroyed()) {
+            emitVoiceEvent("error", "", "The app is closing");
+            return;
+        }
+        if (speechActive || pendingVoiceStart) {
+            emitVoiceEvent("error", "", "Voice recognition is already listening");
+            return;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            emitVoiceEvent("error", "", "Speech recognition is not available on this device");
+            return;
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            pendingVoiceStart = true;
+            try {
+                requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, SPEECH_PERMISSION_REQUEST);
+            } catch (Exception e) {
+                pendingVoiceStart = false;
+                emitVoiceEvent("error", "", "Microphone permission is required for voice input");
+            }
+            return;
+        }
+        startSpeechRecognizer();
+    }
+
+    private void startSpeechRecognizer() {
+        if (activityDestroyed || isFinishing() || isDestroyed()) {
+            emitVoiceEvent("error", "", "The app is closing");
+            return;
+        }
+        cleanupSpeechRecognizer();
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            emitVoiceEvent("error", "", "Speech recognition is not available on this device");
+            return;
+        }
+        final SpeechRecognizer recognizer;
+        try {
+            recognizer = SpeechRecognizer.createSpeechRecognizer(this);
+        } catch (Exception e) {
+            emitVoiceEvent("error", "", "Could not start speech recognition");
+            return;
+        }
+        if (recognizer == null) {
+            emitVoiceEvent("error", "", "Could not start speech recognition");
+            return;
+        }
+        speechRecognizer = recognizer;
+        speechActive = true;
+        recognizer.setRecognitionListener(new RecognitionListener() {
+            private boolean isCurrent() {
+                return speechActive && speechRecognizer == recognizer && !activityDestroyed;
+            }
+
+            @Override public void onReadyForSpeech(Bundle params) { }
+            @Override public void onBeginningOfSpeech() { }
+            @Override public void onRmsChanged(float rmsdB) { }
+            @Override public void onBufferReceived(byte[] buffer) { }
+            @Override public void onEndOfSpeech() { }
+
+            @Override public void onError(int error) {
+                if (!isCurrent()) return;
+                finishSpeechError(speechErrorMessage(error));
+            }
+
+            @Override public void onResults(Bundle results) {
+                if (!isCurrent()) return;
+                String transcript = firstSpeechResult(results);
+                if (transcript.isEmpty()) {
+                    finishSpeechError("No speech was recognized. Try again.");
+                    return;
+                }
+                cleanupSpeechRecognizer();
+                // Never log transcript content.
+                emitVoiceEvent("result", transcript, "");
+                emitVoiceEvent("end", transcript, "");
+            }
+
+            @Override public void onPartialResults(Bundle partialResults) {
+                if (!isCurrent()) return;
+                String transcript = firstSpeechResult(partialResults);
+                if (!transcript.isEmpty()) {
+                    emitVoiceEvent("partial", transcript, "");
+                }
+            }
+
+            @Override public void onEvent(int eventType, Bundle params) { }
+        });
+
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        String language = Locale.getDefault().toLanguageTag();
+        if (language != null && !language.isEmpty()) {
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
+        }
+        intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+        try {
+            recognizer.startListening(intent);
+        } catch (Exception e) {
+            finishSpeechError("Could not start speech recognition");
+        }
+    }
+
+    private void finishSpeechError(String message) {
+        cleanupSpeechRecognizer();
+        emitVoiceEvent("error", "", message);
+        emitVoiceEvent("end", "", "");
+    }
+
+    private void cleanupSpeechRecognizer() {
+        speechActive = false;
+        SpeechRecognizer recognizer = speechRecognizer;
+        speechRecognizer = null;
+        if (recognizer != null) {
+            try { recognizer.cancel(); } catch (Exception ignored) { }
+            try { recognizer.destroy(); } catch (Exception ignored) { }
+        }
+    }
+
+    private void cancelSpeech(boolean emitEnd) {
+        boolean hadSession = speechActive || speechRecognizer != null;
+        cleanupSpeechRecognizer();
+        if (hadSession && emitEnd) {
+            emitVoiceEvent("end", "", "");
+        }
+    }
+
+    private void emitVoiceEvent(String status, String transcript, String error) {
+        if (bridge == null || activityDestroyed) {
+            return;
+        }
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("status", status);
+            payload.put("transcript", sanitizeVoiceTranscript(transcript));
+            payload.put("error", clampVoiceError(error));
+            bridge.emitEvent(VOICE_RESULT_EVENT, payload.toString());
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static String sanitizeVoiceTranscript(@Nullable String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String text = raw.replace("\u0000", "").trim();
+        if (text.length() > MAX_VOICE_TRANSCRIPT_CHARS) {
+            text = text.substring(0, MAX_VOICE_TRANSCRIPT_CHARS);
+        }
+        return text;
+    }
+
+    private static String clampVoiceError(@Nullable String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String text = raw.replace("\u0000", "").trim();
+        if (text.length() > MAX_VOICE_ERROR_CHARS) {
+            text = text.substring(0, MAX_VOICE_ERROR_CHARS);
+        }
+        return text;
+    }
+
+    private static String firstSpeechResult(@Nullable Bundle results) {
+        if (results == null) {
+            return "";
+        }
+        ArrayList<String> list = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+        if (list == null) {
+            return "";
+        }
+        for (String item : list) {
+            if (item != null && !item.trim().isEmpty()) {
+                return sanitizeVoiceTranscript(item);
+            }
+        }
+        return "";
+    }
+
+    private static String speechErrorMessage(int error) {
+        switch (error) {
+            case SpeechRecognizer.ERROR_AUDIO:
+                return "Microphone audio error. Check the microphone and try again.";
+            case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:
+                return "Microphone permission is required for voice input.";
+            case SpeechRecognizer.ERROR_NETWORK:
+            case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:
+                return "Speech recognition needs a network connection on this device.";
+            case SpeechRecognizer.ERROR_NO_MATCH:
+                return "No speech was recognized. Try again.";
+            case SpeechRecognizer.ERROR_RECOGNIZER_BUSY:
+                return "Speech recognition is busy. Try again in a moment.";
+            case SpeechRecognizer.ERROR_SERVER:
+                return "The speech recognition service returned an error.";
+            case SpeechRecognizer.ERROR_SERVER_DISCONNECTED:
+                return "The speech recognition service disconnected. Try again.";
+            case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:
+                return "No speech was detected. Try again.";
+            case SpeechRecognizer.ERROR_TOO_MANY_REQUESTS:
+                return "Too many speech requests. Wait a moment and try again.";
+            case SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED:
+                return "The device speech service does not support this language.";
+            case SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE:
+                return "The device speech language is unavailable.";
+            case SpeechRecognizer.ERROR_CLIENT:
+            default:
+                return "Speech recognition stopped. Try again.";
+        }
     }
 
     private void loadApplication() {
@@ -1073,6 +1399,44 @@ public class MainActivity extends AppCompatActivity {
         } catch (Exception e) {
             pendingFilePickerCallbackID = -1;
             bridge.filePickerDone(callbackID);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == SPEECH_PERMISSION_REQUEST) {
+            if (!pendingVoiceStart) {
+                return;
+            }
+            pendingVoiceStart = false;
+            boolean granted = grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (granted) {
+                startSpeechRecognizer();
+            } else {
+                emitVoiceEvent("error", "", "Microphone permission is required for voice input");
+                emitVoiceEvent("end", "", "");
+            }
+            return;
+        }
+        if (requestCode == AUDIO_CAPTURE_PERMISSION_REQUEST) {
+            PermissionRequest pending = pendingAudioPermissionRequest;
+            pendingAudioPermissionRequest = null;
+            if (pending == null) {
+                return;
+            }
+            boolean granted = grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            try {
+                if (granted) {
+                    pending.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                } else {
+                    pending.deny();
+                }
+            } catch (Exception ignored) {
+                try { pending.deny(); } catch (Exception ignored2) { }
+            }
         }
     }
 
@@ -1564,6 +1928,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onPause() {
         super.onPause();
         activityResumed = false;
+        cancelSpeech(true);
         if (bridge != null) {
             bridge.onPause();
         }
@@ -1593,6 +1958,16 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        activityDestroyed = true;
+        pendingVoiceStart = false;
+        cancelSpeech(false);
+        if (pendingAudioPermissionRequest != null) {
+            try {
+                pendingAudioPermissionRequest.deny();
+            } catch (Exception ignored) {
+            }
+            pendingAudioPermissionRequest = null;
+        }
         if (webViewFileChooserCallback != null) {
             try {
                 webViewFileChooserCallback.onReceiveValue(null);

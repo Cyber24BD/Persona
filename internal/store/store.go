@@ -69,6 +69,15 @@ func Open(path string) (*Store, error) {
 // DB exposes the underlying handle for migrations and module stores.
 func (s *Store) DB() *sql.DB { return s.db }
 
+// Epoch returns the reopen/restore generation of the store. It changes whenever
+// ReplaceDatabase swaps in a new database handle and never touches SQL.
+func (s *Store) Epoch() uint64 {
+	if s == nil {
+		return 0
+	}
+	return s.epoch.Load()
+}
+
 // Path returns the database file path.
 func (s *Store) Path() string { return s.path }
 

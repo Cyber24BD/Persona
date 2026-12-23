@@ -4,8 +4,11 @@
   import { analysis } from "../stores/analysis.svelte";
   import { formatMoney, formatNumber } from "../format";
   import type { HeatCell, GoalInsight } from "../../../bindings/persona/internal/analysis/models";
+  import { formatDay } from "../tasks";
+  import { formatDurationMin } from "../planner";
   import {
     Briefcase,
+    Timer,
     BookOpen,
     CalendarCheck,
     CalendarRange,
@@ -23,6 +26,9 @@
     TrendingUp,
     Wallet,
     Zap,
+    Repeat,
+    CreditCard,
+    CalendarDays,
   } from "lucide-svelte";
   import { moodEmoji, moodLabel, moodChipClass } from "../journal";
 
@@ -57,6 +63,53 @@
   const correlations = $derived(data?.correlations ?? []);
   const habitTrend = $derived(data?.habitTrend ?? []);
   const habitForecast = $derived(data?.habitForecast ?? []);
+  const forecast = $derived(data?.spendForecast ?? null);
+  const focus = $derived(data?.focus ?? null);
+  const focusDaily = $derived((focus?.daily ?? []).slice(-45));
+  const focusMax = $derived(Math.max(1, ...focusDaily.map((p) => p.minutes)));
+  const focusTopTasks = $derived(focus?.topTasks ?? []);
+  const focusTopProjects = $derived(focus?.topProjects ?? []);
+  const forecastBudgets = $derived(forecast?.budgets ?? []);
+  const forecastBills = $derived(forecast?.upcomingBills ?? []);
+  let forecastBudgetLimit = $state(8);
+  const visibleForecastBudgets = $derived(forecastBudgets.slice(0, forecastBudgetLimit));
+  const remainingForecastBudgets = $derived(Math.max(0, forecastBudgets.length - visibleForecastBudgets.length));
+
+  function forecastStatusChip(status: string): string {
+    if (status === "over") return "chip-bad";
+    if (status === "warning") return "chip-warn";
+    return "chip-ok";
+  }
+
+  function forecastStatusLabel(status: string): string {
+    if (status === "over") return "Over budget";
+    if (status === "warning") return "Near limit";
+    return "On track";
+  }
+
+  function forecastBarClass(status: string): string {
+    if (status === "over") return "bg-bad";
+    if (status === "warning") return "bg-warn";
+    return "bg-ok";
+  }
+
+  function forecastPct(value: number): string {
+    const rounded = Math.round((Number(value) || 0) * 10) / 10;
+    return `${rounded % 1 === 0 ? rounded.toFixed(0) : rounded.toFixed(1)}%`;
+  }
+
+  function forecastDays(days: number): string {
+    const d = Number(days) || 0;
+    if (d <= 0) return "Today";
+    if (d === 1) return "Tomorrow";
+    return `In ${d}d`;
+  }
+
+  function forecastMonthLabel(month: string): string {
+    const [y, m] = month.split("-").map(Number);
+    if (!y || !m) return month;
+    return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  }
 
   const journalChart = $derived.by(() => {
     const actual = (journal?.moodTrend ?? []).slice(-45).map((p) => ({
@@ -159,6 +212,10 @@
   function barPct(value: number, max: number): string {
     if (value <= 0 || max <= 0) return "0%";
     return `${Math.max(4, Math.round((value / max) * 100))}%`;
+  }
+
+  function focusBarPct(minutes: number): string {
+    return barPct(minutes, focusMax);
   }
 
   const timeTotal = $derived(timeByProject.reduce((sum, p) => sum + p.minutes, 0));
@@ -359,6 +416,293 @@
       </div>
     </div>
   </div>
+
+  <!-- Spend forecast: budgets, pacing, upcoming bills and subscriptions -->
+  {#if forecast}
+    <div class="card mb-4 p-4">
+      <div class="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 class="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
+            <Wallet size={14} class="text-warn" /> Spend forecast
+          </h3>
+          <p class="mt-0.5 text-xs text-muted">
+            {forecastMonthLabel(forecast.month)} budgets, a pace-based month-end projection and bills due in the next 30 days.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center justify-end gap-1.5">
+          <span class="chip-neutral">Day {forecast.daysElapsed} of {forecast.daysInMonth}</span>
+          <span class="chip {forecastStatusChip(forecast.overallStatus)}">{forecastStatusLabel(forecast.overallStatus)} · {forecastPct(forecast.overallPercent)} used</span>
+        </div>
+      </div>
+
+      <div class="mt-3 grid grid-cols-2 gap-2 text-[11.5px] sm:grid-cols-4">
+        <div class="min-w-0 rounded-lg border border-line bg-bg/40 px-2.5 py-2">
+          <div class="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Spent this month</div>
+          <div class="num mt-0.5 min-w-0 truncate text-[16px] font-semibold text-ink sm:text-[17px]" title={formatMoney(forecast.monthToDateExpense, currency)}>{formatMoney(forecast.monthToDateExpense, currency)}</div>
+          <div class="mt-0.5 text-[10px] text-muted">{forecast.daysLeft} days left</div>
+        </div>
+        <div class="min-w-0 rounded-lg border border-line bg-bg/40 px-2.5 py-2">
+          <div class="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Daily pace</div>
+          <div class="num mt-0.5 min-w-0 truncate text-[16px] font-semibold text-ink sm:text-[17px]" title={formatMoney(forecast.dailyPace, currency)}>{formatMoney(forecast.dailyPace, currency)}</div>
+          <div class="mt-0.5 text-[10px] text-muted">per day so far</div>
+        </div>
+        <div class="min-w-0 rounded-lg border border-line bg-bg/40 px-2.5 py-2">
+          <div class="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Projected month-end</div>
+          <div class="num mt-0.5 min-w-0 truncate text-[16px] font-semibold sm:text-[17px] {forecast.totalBudgeted > 0 && forecast.projectedMonthEnd > forecast.totalBudgeted ? 'text-bad' : 'text-ink'}" title={formatMoney(forecast.projectedMonthEnd, currency)}>
+            {formatMoney(forecast.projectedMonthEnd, currency)}
+          </div>
+          <div class="mt-0.5 break-words text-[10px] text-muted">
+            {#if forecast.totalBudgeted > 0}
+              vs {formatMoney(forecast.totalBudgeted, currency)} budgeted
+            {:else}
+              pace-based estimate
+            {/if}
+          </div>
+        </div>
+        <div class="min-w-0 rounded-lg border border-line bg-bg/40 px-2.5 py-2">
+          <div class="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Budget remaining</div>
+          <div class="num mt-0.5 min-w-0 truncate text-[16px] font-semibold sm:text-[17px] {(forecast.totalRemaining ?? 0) < 0 ? 'text-bad' : 'text-ok'}" title={formatMoney(forecast.totalRemaining, currency)}>
+            {formatMoney(forecast.totalRemaining, currency)}
+          </div>
+          <div class="mt-0.5 break-words text-[10px] text-muted">
+            {formatMoney(forecast.totalSpent, currency)} of {formatMoney(forecast.totalBudgeted, currency)}
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-4 grid gap-4 lg:grid-cols-2">
+        <!-- Budget bars -->
+        <div class="min-w-0">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="flex items-center gap-1.5 text-[12px] font-semibold text-ink"><Target size={13} class="text-accent" /> Budgets</h4>
+            <span class="text-[10.5px] text-muted">{forecastBudgets.length} enabled</span>
+          </div>
+          {#if forecastBudgets.length === 0}
+            <p class="mt-2 rounded-lg border border-line bg-bg/30 px-3 py-3 text-[11.5px] leading-relaxed text-muted">
+              No budgets yet. Create monthly, weekly or yearly budgets on the Business → Budgets tab to track limits here.
+            </p>
+          {:else}
+            <div class="mt-2.5 space-y-2.5">
+              {#each visibleForecastBudgets as b (b.budgetId)}
+                <div>
+                  <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[12px]">
+                    <span class="flex min-w-0 max-w-full flex-1 items-center gap-1.5">
+                      <span class="h-2 w-2 shrink-0 rounded-full" style={`background:${b.categoryColor || (b.categoryId > 0 ? "#64748b" : "#4f46e5")}`}></span>
+                      <span class="min-w-0 truncate font-medium text-ink">{b.name || "Overall budget"}</span>
+                      <span class="shrink-0 text-[10.5px] text-muted">{b.period}</span>
+                      <span class="chip {forecastStatusChip(b.status)} !text-[10px]">{forecastStatusLabel(b.status)}</span>
+                    </span>
+                    <span class="num min-w-0 max-w-full truncate text-[11px] text-muted">
+                      {formatMoney(b.spent, currency)} / {formatMoney(b.amount, currency)}
+                    </span>
+                  </div>
+                  <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface2">
+                    <div class="h-full rounded-full {forecastBarClass(b.status)}" style={`width:${Math.max(0, Math.min(100, b.percent))}%`}></div>
+                  </div>
+                  <div class="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10.5px] text-muted">
+                    <span class="num">{forecastPct(b.percent)} used</span>
+                    <span class="num">
+                      {#if b.remaining < 0}
+                        <span class="text-bad">{formatMoney(Math.abs(b.remaining), currency)} over</span>
+                      {:else}
+                        {formatMoney(b.remaining, currency)} left
+                      {/if}
+                    </span>
+                  </div>
+                </div>
+              {/each}
+              {#if remainingForecastBudgets > 0}
+                <button class="btn-secondary btn-sm w-full !justify-center" onclick={() => (forecastBudgetLimit += 8)}>
+                  Show more budgets ({remainingForecastBudgets} remaining)
+                </button>
+              {/if}
+            </div>
+          {/if}
+        </div>
+
+        <!-- Upcoming bills and subscriptions -->
+        <div class="min-w-0 space-y-3">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="flex items-center gap-1.5 text-[12px] font-semibold text-ink"><CalendarDays size={13} class="text-info" /> Upcoming bills · next 30 days</h4>
+              <span class="num text-[11px] font-medium text-ink2">{formatMoney(forecast.upcomingBillsTotal, currency)}</span>
+            </div>
+            {#if forecastBills.length === 0}
+              <p class="mt-2 rounded-lg border border-line bg-bg/30 px-3 py-3 text-[11.5px] leading-relaxed text-muted">
+                No recurring bills due in the next 30 days. Add bills and subscriptions on the Business → Bills &amp; subs tab.
+              </p>
+            {:else}
+              <div class="mt-2 space-y-1.5">
+                {#each forecastBills.slice(0, 6) as b (b.ruleId + "-" + b.dueDate)}
+                  <div class="flex items-center justify-between gap-2 rounded-lg border border-line bg-bg/40 px-2.5 py-1.5 text-[11.5px]">
+                    <span class="flex min-w-0 flex-1 items-center gap-1.5">
+                      <span class="w-[54px] shrink-0 text-[10.5px] text-muted">{formatDay(b.dueDate)}</span>
+                      <span class="min-w-0 truncate font-medium text-ink">{b.name}</span>
+                      {#if b.isSubscription}
+                        <Repeat size={11} class="shrink-0 text-violet" aria-label="Subscription" />
+                      {/if}
+                      {#if b.kind === "income"}
+                        <span class="chip-ok !text-[10px]">Income</span>
+                      {/if}
+                    </span>
+                    <span class="flex shrink-0 items-center gap-1.5">
+                      <span class="text-[10px] text-muted">{forecastDays(b.daysUntil)}</span>
+                      <span class="num text-[11.5px] font-semibold {b.kind === 'income' ? 'text-ok' : 'text-ink'}">
+                        {b.kind === "income" ? "+" : ""}{formatMoney(b.amount, currency)}
+                      </span>
+                    </span>
+                  </div>
+                {/each}
+                {#if forecastBills.length > 6}
+                  <div class="text-[10.5px] text-muted">+ {forecastBills.length - 6} more occurrence{forecastBills.length - 6 === 1 ? "" : "s"} in the next 30 days</div>
+                {/if}
+              </div>
+            {/if}
+          </div>
+
+          <div class="rounded-lg border border-line bg-bg/30 px-3 py-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="flex items-center gap-1.5 text-[12px] font-semibold text-ink">
+                <CreditCard size={13} class="text-violet" /> Subscriptions
+                <span class="chip-neutral !text-[10px]">{forecast.subscriptionCount} active</span>
+              </span>
+              <span class="num min-w-0 max-w-full break-words text-right text-[11.5px] font-semibold text-ink">
+                {formatMoney(forecast.subscriptionMonthly, currency)}<span class="text-[10px] font-normal text-muted">/mo</span>
+                <span class="mx-1 text-muted">·</span>
+                {formatMoney(forecast.subscriptionYearly, currency)}<span class="text-[10px] font-normal text-muted">/yr</span>
+              </span>
+            </div>
+            {#if forecast.nextRenewal}
+              <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted">
+                <RefreshCw size={10} />
+                Next renewal: <span class="min-w-0 break-words font-medium text-ink2">{forecast.nextRenewalName}</span> · {formatDay(forecast.nextRenewal)}
+                · {forecastDays(forecast.nextRenewalDays)}
+              </div>
+            {:else if forecast.subscriptionCount === 0}
+              <div class="mt-1.5 text-[10.5px] text-muted">Mark recurring rules as subscriptions on the Business screen to see normalized monthly and yearly costs.</div>
+            {/if}
+          </div>
+        </div>
+      </div>
+    </div>
+  {/if}
+
+  <!-- Focus / Pomodoro sessions -->
+  {#if focus}
+    <section class="card mb-4 p-4">
+      <div class="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 class="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
+            <Timer size={14} class="text-violet" /> Focus sessions
+          </h3>
+          <p class="mt-0.5 text-xs text-muted">Completed Pomodoro sessions in this range, daily focus minutes and where your attention went.</p>
+        </div>
+        <div class="flex flex-wrap items-center justify-end gap-1.5">
+          <span class="chip-neutral"><Clock size={11} /> {formatDurationMin(focus.focusMinutes)} focused</span>
+          {#if focus.completedSessions > 0}
+            <span class="chip-ok">{focus.completionRate}% completion</span>
+          {/if}
+          {#if focus.currentStreakDays > 0}
+            <span class="chip-violet">{focus.currentStreakDays}-day streak</span>
+          {/if}
+        </div>
+      </div>
+
+      <div class="mt-3 grid grid-cols-2 gap-2 text-[11.5px] sm:grid-cols-4">
+        <div class="min-w-0 rounded-lg border border-line bg-bg/40 px-2.5 py-2">
+          <div class="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Focus time</div>
+          <div class="num mt-0.5 min-w-0 truncate text-[16px] font-semibold text-ink sm:text-[17px]">{formatDurationMin(focus.focusMinutes)}</div>
+          <div class="mt-0.5 truncate text-[10px] text-muted">avg {focus.avgMinutes.toFixed(1)} min / session</div>
+        </div>
+        <div class="min-w-0 rounded-lg border border-line bg-bg/40 px-2.5 py-2">
+          <div class="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Sessions</div>
+          <div class="num mt-0.5 min-w-0 truncate text-[16px] font-semibold text-ink sm:text-[17px]">
+            {focus.completedSessions}<span class="text-[11px] font-normal text-muted"> / {focus.totalSessions}</span>
+          </div>
+          <div class="mt-0.5 truncate text-[10px] text-muted">{focus.completedSessions} completed · {focus.cancelledSessions} cancelled</div>
+        </div>
+        <div class="min-w-0 rounded-lg border border-line bg-bg/40 px-2.5 py-2">
+          <div class="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Best day</div>
+          <div class="num mt-0.5 min-w-0 truncate text-[16px] font-semibold text-ink sm:text-[17px]">{formatDurationMin(focus.bestDayMinutes)}</div>
+          <div class="mt-0.5 truncate text-[10px] text-muted">{focus.bestDay ? formatDay(focus.bestDay) : "No completed focus yet"}</div>
+        </div>
+        <div class="min-w-0 rounded-lg border border-line bg-bg/40 px-2.5 py-2">
+          <div class="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Today</div>
+          <div class="num mt-0.5 min-w-0 truncate text-[16px] font-semibold text-ink sm:text-[17px]">{formatDurationMin(focus.todayMinutes)}</div>
+          <div class="mt-0.5 truncate text-[10px] text-muted">
+            {focus.currentStreakDays > 0 ? `${focus.currentStreakDays}-day focus streak` : "Start a session today"}
+          </div>
+        </div>
+      </div>
+
+      {#if focus.totalSessions === 0}
+        <p class="mt-3 rounded-lg border border-line bg-bg/30 px-3 py-3 text-[11.5px] leading-relaxed text-muted">
+          No focus sessions in this range. Start one from Focus, Today, a planner block or a task.
+        </p>
+      {:else}
+        <div class="mt-4 grid gap-4 lg:grid-cols-2">
+          <div class="min-w-0">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="flex items-center gap-1.5 text-[12px] font-semibold text-ink"><TrendingUp size={13} class="text-violet" /> Daily focus minutes</h4>
+              <span class="text-[10.5px] text-muted">{focusDaily.length} day{focusDaily.length === 1 ? "" : "s"}</span>
+            </div>
+            {#if focus.focusMinutes <= 0}
+              <p class="mt-2 rounded-lg border border-line bg-bg/30 px-3 py-3 text-[11.5px] text-muted">No completed focus time in this range yet.</p>
+            {:else}
+              <div class="mt-3 flex h-28 min-w-0 items-end gap-[2px] border-b border-line sm:gap-[3px]" role="img" aria-label="Daily focus minutes">
+                {#each focusDaily as p (p.date)}
+                  <div class="group flex h-full min-w-0 flex-1 items-end" title={`${p.date}: ${p.minutes} min · ${p.completed}/${p.sessions} completed`}>
+                    <div class="w-full rounded-t-[3px] transition-all {p.minutes > 0 ? 'bg-violet' : 'bg-surface2'}" style="height:{p.minutes > 0 ? focusBarPct(p.minutes) : '2px'}"></div>
+                  </div>
+                {/each}
+              </div>
+              <div class="mt-1 flex justify-between gap-2 text-[10px] text-muted">
+                <span class="truncate">{focusDaily[0]?.date ?? ""}</span>
+                <span class="truncate">{focusDaily[focusDaily.length - 1]?.date ?? ""}</span>
+              </div>
+            {/if}
+          </div>
+
+          <div class="min-w-0 space-y-3">
+            <div>
+              <h4 class="flex items-center gap-1.5 text-[12px] font-semibold text-ink"><ListChecks size={13} class="text-info" /> Top focus tasks</h4>
+              {#if focusTopTasks.length === 0}
+                <p class="mt-2 rounded-lg border border-line bg-bg/30 px-3 py-2.5 text-[11.5px] text-muted">Link tasks to focus sessions to see where focus time goes.</p>
+              {:else}
+                <div class="mt-2 space-y-2">
+                  {#each focusTopTasks as t (t.taskId)}
+                    <div>
+                      <div class="flex items-center justify-between gap-2 text-[11.5px]">
+                        <span class="min-w-0 truncate font-medium text-ink" title={t.title}>{t.title}</span>
+                        <span class="num shrink-0 text-[11px] text-muted">{formatDurationMin(t.minutes)} · {t.sessions}×</span>
+                      </div>
+                      <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-surface2">
+                        <div class="h-full rounded-full bg-violet" style="width:{barPct(t.minutes, Math.max(1, focusTopTasks[0].minutes))}"></div>
+                      </div>
+                    </div>
+                  {/each}
+                </div>
+              {/if}
+            </div>
+            {#if focusTopProjects.length > 0}
+              <div>
+                <h4 class="flex items-center gap-1.5 text-[12px] font-semibold text-ink"><FolderKanban size={13} class="text-accent" /> Top focus projects</h4>
+                <div class="mt-2 flex flex-wrap gap-1.5">
+                  {#each focusTopProjects as p (p.projectId)}
+                    <span class="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-md border border-line bg-bg/40 px-2 py-1 text-[11px]" title={p.name}>
+                      <span class="h-2 w-2 shrink-0 rounded-full" style="background:{p.color || '#4f46e5'}"></span>
+                      <span class="min-w-0 truncate font-medium text-ink2">{p.name}</span>
+                      <span class="num shrink-0 text-muted">{formatDurationMin(p.minutes)} · {p.sessions}×</span>
+                    </span>
+                  {/each}
+                </div>
+              </div>
+            {/if}
+          </div>
+        </div>
+      {/if}
+    </section>
+  {/if}
 
   <!-- Journal mood & goals insights -->
   <div class="mb-4 grid gap-4 lg:grid-cols-2">

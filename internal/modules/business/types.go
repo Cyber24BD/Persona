@@ -168,45 +168,45 @@ type PaymentInput struct {
 
 // Invoice is one invoice with its lines, payments and computed totals.
 type Invoice struct {
-	ID         int64         `json:"id"`
-	Number     string        `json:"number"`
-	ClientID   int64         `json:"clientId"`
-	ClientName string        `json:"clientName"`
-	IssueDate  string        `json:"issueDate"`
-	DueDate    string        `json:"dueDate"`
-	Status     string        `json:"status"` // draft | sent | partially_paid | paid | overdue | void
-	TaxPct     float64       `json:"taxPct"`
-	Discount   float64       `json:"discount"`
-	NotesMD    string        `json:"notesMd"`
-	Subtotal   float64       `json:"subtotal"`
-	Total      float64       `json:"total"`
-	Paid       float64       `json:"paid"`
-	Balance    float64       `json:"balance"`
-	Items      []InvoiceItem `json:"items"`
-	Payments   []Payment     `json:"payments"`
-	Recurrence string        `json:"recurrence"` // "" | weekly | monthly | quarterly | yearly
-	RecurrenceNext    string `json:"recurrenceNext"`
-	RecurrenceEnd     string `json:"recurrenceEnd"`
-	RecurrenceParentID int64 `json:"recurrenceParentId"`
-	CreatedAt  string        `json:"createdAt"`
-	UpdatedAt  string        `json:"updatedAt"`
+	ID                 int64         `json:"id"`
+	Number             string        `json:"number"`
+	ClientID           int64         `json:"clientId"`
+	ClientName         string        `json:"clientName"`
+	IssueDate          string        `json:"issueDate"`
+	DueDate            string        `json:"dueDate"`
+	Status             string        `json:"status"` // draft | sent | partially_paid | paid | overdue | void
+	TaxPct             float64       `json:"taxPct"`
+	Discount           float64       `json:"discount"`
+	NotesMD            string        `json:"notesMd"`
+	Subtotal           float64       `json:"subtotal"`
+	Total              float64       `json:"total"`
+	Paid               float64       `json:"paid"`
+	Balance            float64       `json:"balance"`
+	Items              []InvoiceItem `json:"items"`
+	Payments           []Payment     `json:"payments"`
+	Recurrence         string        `json:"recurrence"` // "" | weekly | monthly | quarterly | yearly
+	RecurrenceNext     string        `json:"recurrenceNext"`
+	RecurrenceEnd      string        `json:"recurrenceEnd"`
+	RecurrenceParentID int64         `json:"recurrenceParentId"`
+	CreatedAt          string        `json:"createdAt"`
+	UpdatedAt          string        `json:"updatedAt"`
 }
 
 // InvoiceInput is the editable payload for an invoice.
 type InvoiceInput struct {
-	ID        int64              `json:"id"`
-	ClientID  int64              `json:"clientId"`
-	IssueDate string             `json:"issueDate"`
-	DueDate   string             `json:"dueDate"`
-	Status    string             `json:"status"` // draft | sent | void
-	TaxPct    float64            `json:"taxPct"`
-	Discount  float64            `json:"discount"`
-	NotesMD   string             `json:"notesMd"`
-	Items     []InvoiceItemInput `json:"items"`
-	Recurrence string            `json:"recurrence"`
-	RecurrenceNext string        `json:"recurrenceNext"`
-	RecurrenceEnd string         `json:"recurrenceEnd"`
-	RecurrenceParentID int64     `json:"recurrenceParentId"`
+	ID                 int64              `json:"id"`
+	ClientID           int64              `json:"clientId"`
+	IssueDate          string             `json:"issueDate"`
+	DueDate            string             `json:"dueDate"`
+	Status             string             `json:"status"` // draft | sent | void
+	TaxPct             float64            `json:"taxPct"`
+	Discount           float64            `json:"discount"`
+	NotesMD            string             `json:"notesMd"`
+	Items              []InvoiceItemInput `json:"items"`
+	Recurrence         string             `json:"recurrence"`
+	RecurrenceNext     string             `json:"recurrenceNext"`
+	RecurrenceEnd      string             `json:"recurrenceEnd"`
+	RecurrenceParentID int64              `json:"recurrenceParentId"`
 }
 
 // InvoiceFilter selects invoices for the list.
@@ -250,21 +250,23 @@ type MoneyEntry struct {
 	ReceiptMime     string  `json:"receiptMime"`
 	ReceiptSize     int64   `json:"receiptSize"`
 	ReceiptPending  bool    `json:"receiptPending"`
+	RecurringRuleID int64   `json:"recurringRuleId"`
 	CreatedAt       string  `json:"createdAt"`
 	UpdatedAt       string  `json:"updatedAt"`
 }
 
 // MoneyEntryInput is the editable payload for a money entry.
 type MoneyEntryInput struct {
-	ID           int64   `json:"id"`
-	Date         string  `json:"date"`
-	Kind         string  `json:"kind"`
-	Amount       float64 `json:"amount"`
-	CategoryID   int64   `json:"categoryId"`
-	ClientID     int64   `json:"clientId"`
-	ProjectID    int64   `json:"projectId"`
-	AccountLabel string  `json:"accountLabel"`
-	NotesMD      string  `json:"notesMd"`
+	ID              int64   `json:"id"`
+	Date            string  `json:"date"`
+	Kind            string  `json:"kind"`
+	Amount          float64 `json:"amount"`
+	CategoryID      int64   `json:"categoryId"`
+	ClientID        int64   `json:"clientId"`
+	ProjectID       int64   `json:"projectId"`
+	AccountLabel    string  `json:"accountLabel"`
+	NotesMD         string  `json:"notesMd"`
+	RecurringRuleID int64   `json:"recurringRuleId"`
 }
 
 // MoneyFilter selects money entries.

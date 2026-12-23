@@ -28,7 +28,7 @@ All screens except AI chat and ICS calendar sync work fully offline.
 | Keys | Action |
 |---|---|
 | `Ctrl+Shift+Space` | Open Quick Capture on any screen (one sentence → todo, event, habit or note) |
-| `Ctrl+K` | Open the command palette (jump to a screen or toggle the theme) |
+| `Ctrl+K` | Open the command palette (jump to a screen, run actions, or full-text search the workspace) |
 | `/` | Open the command palette when you are not typing in a field |
 | `Ctrl+J` | Open or close the quick AI drawer on any screen |
 | `Ctrl+Shift+L` | Lock Persona now (when app lock is enabled) |
@@ -36,11 +36,11 @@ All screens except AI chat and ICS calendar sync work fully offline.
 | `Enter` | Run the selected command |
 | `Esc` | Close a modal, dialog, drawer or the command palette |
 
-The command palette lists every screen and action, and searches your workspace as you type (projects, todos, journal entries, notes, habits and clients) — pick a result to open a project, habit or module. Type to filter.
+The command palette lists every screen and action, and searches your workspace as you type with ranked FTS5 results (projects, todos, journal entries, goals, notes, habits, clients and invoices; LIKE fallback if built without FTS5). Use the module filter chips (All, Projects, Todos, Journal, Goals, Notes, Habits, Business) to narrow results, read highlighted snippets, and click recent searches to rerun them. Pick a result to open a project, habit or module. Type to filter.
 
 ## Quick Capture
 
-Quick Capture is the fastest way to put something into Persona. Press `Ctrl+Shift+Space`, click **⚡ Capture** in the top bar, or use the ⚡ button on Android, then type one sentence. A live preview shows exactly what will be created before you press `Enter`. Everything runs on-device and works offline; AI chat and MCP clients can also call the same `capture_quick` tool.
+Quick Capture is the fastest way to put something into Persona. Press `Ctrl+Shift+Space`, click **⚡ Capture** in the top bar, or use the ⚡ button on Android, then type or **speak** one sentence. A live preview shows exactly what will be created before you press `Enter`. Use the **phone/mic** button to capture by voice: on Android it uses the system speech recognizer (works without an AI transcription provider); on desktop/web it records with your microphone (or lets you upload an audio file), sends it to your configured OpenAI-compatible `/audio/transcriptions` provider, and appends the transcript to the capture text. Everything else runs on-device and works offline; AI chat and MCP clients can also call the same `capture_quick` tool.
 
 Examples:
 
@@ -79,10 +79,19 @@ Syntax cheat sheet:
 - Header chips show planned time, free time and completed blocks; the sidebar shows where the time goes by block type. Today's **Daily plan** card previews up to six blocks and links to the full planner.
 - Blocks are stored in `planner_blocks`, included in backups/Cloud Sync and can be managed by AI/MCP tools (`planner_list_day`, `planner_open_tasks`, `planner_create_block`, `planner_update_block`, `planner_delete_block`, `planner_set_done`).
 
+## Focus & Pomodoro sessions
+- Open **Focus** in the sidebar (or start from **Today**, a **Planner** block's **Start focus** button, or the timer icon on an open task in Todos). Pick a preset (25/50/90 minutes) or custom focus length, an optional break (0/5/10/15 minutes or saved default), a label, and optionally link an open task, today's planner block, or a build habit.
+- While a session is running, a live countdown ring appears on Focus, Today and Planner with **Pause/Resume**, **Finish** (complete early counts the focused time) and **Cancel**. Only one session can be active at a time. Closing/reopening the app keeps the session state; the background scanner auto-completes it when the planned time is reached (accumulated time is capped at the planned length) and emits a completion notification plus a break-start reminder, then a break-end reminder when the break is over.
+- Completing a session with at least one minute of focus logs a Business **time entry** automatically (one per session, idempotent; failures are recorded on the session without losing the session). If you linked a build habit, completion logs a check-in for today (duration habits add the focused minutes, count habits add one, check/weekly habits are marked done without overwriting an existing note/mood; quit/avoid habits show a non-fatal message). Completing a linked planner block marks the block done too.
+- Focus sessions are stored in `focus_sessions` and included in backups and Clear data; Cloud Sync only replicates terminal (`completed`/`cancelled`) sessions so another device cannot auto-complete and duplicate time/habit side effects. Settings store default planned/break minutes (`focus_planned_min`, `focus_break_min`). AI/MCP tools: `focus_list_sessions`, `focus_get_session`, `focus_active_session`, `focus_today_summary`, `focus_stats`, `focus_get_settings`, `focus_start_session`, `focus_pause_session`, `focus_resume_session`, `focus_complete_session`, `focus_cancel_session`, `focus_update_settings`.
+
 ## Reminders & nudges
 - **Habits**: set a reminder time in a habit's edit form. When due, Persona alerts you once that day unless the habit is already done/logged.
 - **Journal**: open Journal → Settings and enable **Daily journal reminder** with a time (default 20:00). It fires once when the time passes if today's entry is still empty; writing an entry skips it. Changing the reminder time resets today's fired marker but an existing entry still suppresses it.
 - **Weekly review**: open Updates → Schedule and enable **Weekly review reminder**, pick a weekday and time. If that week's review has not been saved, Persona shows a native/in-app notification and an accent banner in the app with **Open weekly review** (opens the review wizard). It fires once per day and is skipped when the week is already reviewed.
+- **Bills & subscriptions**: active recurring money rules with a reminder window show an upcoming-bill reminder once per due occurrence (before auto-posting on the due day), with the rule name, amount and due date.
+- **AI automations**: scheduled automations with notification delivery show a concise summary of the run result (or the error) as a toast/native notification.
+- **Focus**: focus-session completion and break start/end reminders show as in-app toasts and desktop/Android notifications (break start includes the break length; break end announces focus is ready again).
 - **Delivery**: in-app toasts while the app is foregrounded; on desktop, native system notifications (Windows Toast, Linux D-Bus, macOS Notification Center) through Wails notifications; on Android, local notifications while backgrounded. Reminders run while Persona is running and are not replayed after the app is closed.
 
 ## App lock (PIN)
@@ -97,19 +106,20 @@ Syntax cheat sheet:
 ## Screens
 
 ### Today
-The first screen. It shows active projects, tasks due today and overdue tasks, the habit checklist, today's events, a Goals snapshot (active/due soon and top 3 goals with progress), a Daily journal card, and shortcuts to create a task, note or event. Tick a task or check a habit right on the screen. **Smart capture** opens Quick Capture from the header.
+The first screen. It shows active projects, tasks due today and overdue tasks, the habit checklist, today's events, a Goals snapshot (active/due soon and top 3 goals with progress), a Daily journal card, any unacknowledged AI automation results for today (dismiss or open Automations), a Focus timer/quick-start card with today's focus minutes, a Blocked tasks card (tasks waiting on open dependencies, linking to the project), and shortcuts to create a task, note or event. Tick a task or check a habit right on the screen. **Smart capture** opens Quick Capture from the header.
 
 ### Projects & Kanban
 - Create a project with name, description, color, status, dates and optional client.
 - Each project has boards with editable columns (add, rename, reorder, delete, WIP limit, done column).
 - Cards are tasks. Drag cards between columns or use the keyboard move actions in the card menu.
-- Open a project to switch between the board and the list view. Archive projects to hide them without deleting data.
+- Open a project to switch between **Board**, **List**, **Timeline** and **About** views. Archive projects to hide them without deleting data.
+- **Timeline (Gantt)**: open a task and set its **Start date** and Due date; add **Dependencies** (Blocked by / Blocks) from the Task details modal. Dependencies must be between tasks in the same project (or standalone tasks), cannot self-reference or form cycles, and blocks cross-project moves until removed. The Timeline tab plots task bars across the project window with day/week zoom, a Today marker, dependency arrows (critical edges accented, violations dashed), critical-path highlighting, projected start/end dates, and warnings for dependency date violations, projected lateness, overdue tasks, missing dates and a late project. Click a bar to open the task. Blocked open tasks also appear on Today. AI/MCP tools: `project_timeline`, `tasks_list_dependencies`, `tasks_list_blocked`, `tasks_add_dependency`, `tasks_remove_dependency`, `tasks_set_dates` (with undo for dependency/date writes).
 
 ### Todos
 - One list for project cards and standalone todos.
 - Views: Today, Upcoming (next 7 days), Inbox (no date), All and Completed. Filter by project, tag or priority.
-- Quick add: type a title and press Enter. Open a task for notes, due date and time, reminder, priority, repeat, checklist items and comments.
-- Overdue tasks are highlighted. Completing a repeating task creates the next occurrence.
+- Quick add: type a title and press Enter. Open a task for notes, start date and due date/time, reminder, priority, repeat, dependencies, checklist items and comments. Open tasks also have a quick **Focus** timer button.
+- Overdue tasks are highlighted. Completing a repeating task creates the next occurrence (start/due dates shift together when both are set).
 
 ### Habits
 - Habit types: check, count (with unit and target), duration (minutes) and weekly frequency; build or quit/avoid.
@@ -134,6 +144,7 @@ The first screen. It shows active projects, tasks due today and overdue tasks, t
 - **Interactive editor**: completion ring in the header shows how complete the day is; autosave shows “Unsaved · autosaving…” then “Saved HH:MM”; `Ctrl+S` saves, `Alt+←/→` changes day; reflection prompt bar supports **Shuffle** and **Insert** (adds the prompt as a Markdown quote); mood/energy tiles animate on hover/selection; word count updates live.
 - The **month calendar** colors days by mood; click any past or today's day to read or edit it. Future days are locked. Clicking a bar in **Mood distribution** filters the entries timeline by that mood (click again or clear to reset).
 - **Entries** timeline shows recent entries with search, mood filtering, tags, word counts and delete. Unsaved edits auto-save (when enabled) and always save when you switch days.
+- **Audio memos**: use the recorder or upload an audio file in the entry's **Audio memos** section (webm/ogg/wav/m4a/mp4/mp3, up to 25 MB). Memos are attached to the saved entry (draft content is saved first), play inline, download, and can be deleted with confirmation. On Android you can record via the WebView microphone permission; on desktop via your browser microphone or audio upload.
 - **Stats**: total entries, current and best streak (today still open does not break a streak), average mood, average energy, entries this month and mood distribution.
 - **Today** shows a Daily journal card with today's mood/energy or a prompt to write, and opens the Journal screen.
 - **Export .md** in the Journal header writes all entries (newest first, with mood/energy, tags, gratitude, highlights, challenges and reflections) to `exports/journal-YYYYMMDD-HHmmss.md`.
@@ -161,7 +172,7 @@ The first screen. It shows active projects, tasks due today and overdue tasks, t
   - settings allow enabling automatic background sync (enabled vaults sync every 5 minutes while Persona is running), renaming, removing a vault (notes and vault files are kept), and show last sync time, scanned/pulled/updated/pushed/deleted/renamed/conflict/skipped counts and errors. Manual **Sync now** always works.
   - On Android, use **Import folder** for a one-way copy of Markdown files (frontmatter tags are imported too); native folder-path sync is desktop-only.
 - **Graph** opens the note knowledge graph: active notes are nodes (colored by note/notebook color, pinned ring, small violet marker for Obsidian notes), resolved wiki links are solid arrows, entity links to notes are dotted, and unresolved wiki targets appear as dashed ghost nodes. Select a node to highlight its neighbors, inspect outgoing links and backlinks (clickable to walk the graph), notebook, tags, source, incoming/outgoing/degree counts and updated date; create a missing note directly from a ghost node; toggle **Focus neighbors**; filter by title/tag/notebook; show/hide unresolved nodes and unlinked notes; drag nodes; zoom; open the note; stats show notes, links, backlinks, unresolved targets, isolated notes and the top hub. The layout uses spatial-hash repulsion so large graphs stay responsive, and supports keyboard selection.
-- Attach files to a note, import `.md` files and export a single note or all notes.
+- Attach files to a note, including **audio memos** recorded or uploaded from the note footer (audio attachments get an inline player; non-audio attachments keep the file preview/download flow). Import `.md` files and export a single note or all notes.
 - Brainstorm notes open a board of idea cards. Convert a card into a note, task, project or skill.
 
 ### Business
@@ -175,7 +186,9 @@ Tabs inside one screen:
 - **Invoice export**: open an invoice and click **Export HTML** to write a self-contained, print-ready `exports/invoice-<number>.html` (escaped user fields, no scripts or remote resources, CSP restricted to inline styles, A4 print CSS). Open it in any browser and print to PDF.
 - **CSV export**: Invoices and Money tabs each have a **CSV** button that writes the currently filtered rows to `exports/invoices-YYYYMMDD-HHmmss.csv` or `exports/money-YYYYMMDD-HHmmss.csv` (UTF-8 BOM, RFC 4180 quoting/escaping, amounts to 2 decimals, current currency code, category/client/project/account labels).
 - **Money**: income and expense entries with categories and optional receipts.
-- **Time**: start/stop timer or manual entries with billable flags, hourly rate and invoiced state.
+- **Budgets**: create overall or category budgets for monthly, weekly or yearly periods. The panel shows a month selector, each budget's limit, spent, remaining and percent progress with ok/warning/over status, plus overall totals. Progress uses expense entries in each budget's period; duplicate category+period budgets are rejected. AI/MCP tools: `budgets_list`, `budgets_get`, `budgets_create`, `budgets_update`, `budgets_delete`, `budgets_status`.
+- **Bills & subscriptions**: recurring money rules (weekly, monthly, quarterly, yearly) with next/end dates, optional auto-post, subscription flag and reminder days. Due auto-post rules create money entries automatically (with `recurring_rule_id`) and catch up safely on next launch; **Run now** triggers posting immediately. The panel lists upcoming bills with a days-until timeline and a subscription summary with normalized monthly/yearly totals and next renewal. Marking a rule as a subscription surfaces it in the tracker and Analysis. AI/MCP tools: `recurring_rules_list`, `recurring_rules_get`, `recurring_rules_create`, `recurring_rules_update`, `recurring_rules_delete`, `upcoming_bills_list`, `subscriptions_summary`.
+- **Time**: start/stop timer or manual entries with billable flags, hourly rate and invoiced state. Completed Focus/Pomodoro sessions with at least one minute automatically add a time entry here (using the linked task/project and session label).
 
 The base currency comes from Settings.
 
@@ -213,13 +226,20 @@ The base currency comes from Settings.
 ### AI Chat
 - **Providers**: add an OpenAI-compatible provider with name, base URL, API key and default model. Quick presets in the Add provider dialog fill **Ollama** (`http://127.0.0.1:11434/v1`) and **LM Studio** (`http://127.0.0.1:1234/v1`) for local models with no API key, plus OpenAI, OpenRouter, Groq, DeepSeek, xAI and Together endpoints. Fetch models from `GET {base}/models`. Test the connection. Use the KeyRoute preset for `http://127.0.0.1:11435/v1`.
 - **Chat**: pick a model, send a message and watch the streamed answer. Stop a message or regenerate the last answer. Delete old sessions.
-- **Tools**: the AI can read and change data in every module through the shared tool registry.
+- **Tools**: the AI can read and change data in every module through the shared tool registry. `search_all` runs unified ranked full-text search across all modules.
   - Read tools run at once.
   - Create and update tools ask for approval, unless "Auto-approve this chat" is on.
   - Delete tools always ask, even with auto-approve on.
 - **Audit & undo**: every write or delete is stored in the audit log with before and after snapshots. Undo an action from the Activity tab or the chat panel.
 - **AI memory**: persistent facts/preferences saved in local SQLite (`ai_memories`) are injected into every chat system prompt; pin memories to sort first. Manage from **AI Chat → Providers → AI memory** or with `ai_memory_list/add/update/delete` tools.
 - **Notes RAG**: configure an embedding provider (default enabled provider or a specific one) and embedding model in **AI Chat → Providers → Notes RAG** (for example `text-embedding-3-small` or local Ollama `nomic-embed-text`). Click **Index notes** to embed active notes into `note_embeddings` (unchanged notes skipped, stale removed). AI chat and `notes_semantic_search` retrieve notes by cosine similarity; when not configured or not indexed it falls back to keyword search with a warning. Use **Search notes** in the card to test results, and **Settings → Desktop & updates** for desktop shell controls.
+- **Voice & transcription**: in **AI Chat → Providers → Voice & transcription** pick a provider and transcription model (for example `whisper-1`, `gpt-4o-transcribe` or a local whisper model) and Save. Desktop/web voice capture and audio uploads use `POST {base}/audio/transcriptions` on that OpenAI-compatible provider (25 MB audio limit, 90-second timeout; API key stays in the keychain and is redacted from errors). Android Quick Capture uses the device's native speech recognizer and needs no transcription provider. Audio files are not stored unless you explicitly save an audio memo.
+- **Automations**: open **Intelligence → Automations** to schedule AI jobs you do not want to run by hand. Each automation has a name, prompt, schedule (`daily`, `weekdays`, `weekly` with weekday, or `monthly` with day of month, clamped to the month length), local time, provider/model (defaults to your first enabled provider/default model), and a tool policy:
+  - `read_only` exposes only read tools to the model and blocks write/delete tool calls.
+  - `auto_approve` lets the model run write tools automatically (audited and undoable) but **delete tools are always denied** in automations.
+  - Delivery can go to native/in-app notifications, the **Today** results banner, and/or today's **Journal** entry as an appended `## <automation name>` draft section. Journal drafts never overwrite your existing reflection, title, mood, energy, gratitude, highlights, challenges or tags; if your reflection is full the run records a delivery warning instead.
+  - Use **Run now** to test immediately, expand recent runs to read the result or error, and dismiss Today results to acknowledge them. Scheduler scans every 30 seconds while Persona is running; missed earlier days are not replayed. Deleting an automation removes its run history; cancelling an active run hides it from Today/notifications/journal.
+  - AI/MCP tools: `automations_list`, `automations_get`, `automations_create`, `automations_update`, `automations_delete`, `automations_run_now`, `automations_runs`.
 
 API keys are stored in the OS keychain and never go to the database, logs or backups.
 
@@ -235,6 +255,8 @@ Pick a date range: last 7, 30 or 90 days, this month, this year, all time or cus
 - **Journal & mood**: written days, average mood/energy, share of days covered, weekly mood/energy slope chips and a 7-day linear mood forecast shown as faded bars next to logged entries.
 - **Goals progress**: active/done/due-soon/overdue tiles plus a pace chip per goal (`on track`, `behind`, `at risk`, `overdue`, `paused`, `no deadline`, `done`), milestone counts, days left, required %/week, projected completion date and completed-by-month chips.
 - **Habits**: weekly completion chart with a 4-week forecast, daily heatmap, best streak, avoid-habit slip-day totals, per-habit trend in percentage points per week, forecast rate next week, current/best streaks and progress bars. Avoid habits count `habit_slips` (and legacy zero logs) so clean-day rates and streaks are accurate; weekly-target habits are evaluated by week.
+- **Spend forecast**: current-month budget progress bars (ok/warning/over), month-to-date expense, daily pace, projected month-end spend, next-30-day upcoming bills, subscription monthly/yearly totals and next renewal, plus budget/bill insights.
+- **Focus sessions**: completed focus time and session counts for the range, completion rate (completed vs cancelled), average session, best day, today's minutes, current focus streak, daily focus bars, and top tasks/projects by focused minutes.
 - **Patterns & correlations**: pairwise Pearson correlations between mood, energy, habit completion, tasks completed, tracked time and skill practice over up to the last 180 days of the selected range. Requires at least five overlapping days; shows `r`, strength, direction and an example sentence. Correlation is not causation.
 - **Weekly review wizard** (Analysis header or Updates → Generate now): step through **Snapshot** (week navigation, previous-week deltas, automatic highlights, habits/goals/pattern previews), **Reflect** (1–5 star rating, wins, challenges, lessons), **Plan** (next focus, habit plan, goal plan, gratitude, optional **AI draft** from your default provider) and **Preview & save** (Markdown preview; saving creates/updates the weekly report and stores answers in `weekly_reviews`; export Markdown or open Updates).
 - **Performance**: analysis results are cached per range and database write version (any write invalidates automatically); habit analytics load only active habits' date/value data, use binary-search range counts and no longer iterate every calendar day; analytics covering indexes live in the owning module migrations; SQLite uses a 16 MB cache, memory temp store and 128 MB mmap.
@@ -265,7 +287,7 @@ See [Cloud Sync](CLOUD_SYNC.md) for provider setup SQL/rules, security details a
 - Keyboard shortcuts table.
 - **Desktop & updates (Windows/Linux)**: tray icon (Show, Quick Capture, Quit), global `Ctrl+Shift+Space` Quick Capture hotkey, **Start Persona on login** toggle (Wails autostart), and **Check for updates** against GitHub Releases with release notes + browser download/release buttons. A startup check shows a toast when a newer version exists. Android hides these desktop-only controls and reports the desktop shell unavailable.
 - About: version and module list.
-- **Danger zone → Clear all data**: opens a dedicated page listing every data group (projects, tasks, habits, notes, skills, schedule, business, whiteboards, AI chats, providers, MCP servers, analysis reports, tags, activity logs, attachments, stored secrets and settings) with a live item count for each. Tick the groups you want to remove, click **Clear selected data** and confirm. Everything chosen is deleted in one transaction, including related links, attachment files and stored secrets; everything else is left untouched. A backup is offered first because the action cannot be undone.
+- **Danger zone → Clear all data**: opens a dedicated page listing every data group (projects, tasks incl. dependencies, planner, focus sessions, habits, journal incl. audio memos, goals, notes, skills, schedule, business incl. budgets/recurring rules, whiteboards, AI chats, AI automations & run history, AI providers, MCP servers, analysis reports, tags, activity logs, attachments, stored secrets and settings) with a live item count for each. Tick the groups you want to remove, click **Clear selected data** and confirm. Everything chosen is deleted in one transaction, including related links, attachment files and stored secrets; everything else is left untouched. A backup is offered first because the action cannot be undone.
 
 ## Backup and restore tips
 

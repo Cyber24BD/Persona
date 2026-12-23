@@ -56,6 +56,38 @@ func (s *JournalService) DeleteEntry(id int64) error {
 	return nil
 }
 
+// --- Audio memos ---
+
+// AddAttachment stores an audio memo attached to a journal entry.
+// contentBase64 is plain base64 or a data URL.
+func (s *JournalService) AddAttachment(entryID int64, fileName, mime, contentBase64 string) (journal.Attachment, error) {
+	a, err := s.rt.Journal.AddAttachment(entryID, fileName, mime, contentBase64)
+	if err != nil {
+		return journal.Attachment{}, err
+	}
+	emitJournalChanged("attachment_added", entryID)
+	return a, nil
+}
+
+// ListAttachments returns the audio memos attached to one entry.
+func (s *JournalService) ListAttachments(entryID int64) ([]journal.Attachment, error) {
+	return s.rt.Journal.ListAttachments(entryID)
+}
+
+// GetAttachmentData returns an audio memo's bytes as base64 for playback.
+func (s *JournalService) GetAttachmentData(id int64) (journal.AttachmentData, error) {
+	return s.rt.Journal.GetAttachmentData(id)
+}
+
+// DeleteAttachment removes an audio memo row and its stored file.
+func (s *JournalService) DeleteAttachment(id int64) error {
+	if err := s.rt.Journal.DeleteAttachment(id); err != nil {
+		return err
+	}
+	emitJournalChanged("attachment_deleted", id)
+	return nil
+}
+
 // Summary returns journal streaks, averages and mood counts.
 func (s *JournalService) Summary(date string) (journal.Summary, error) {
 	return s.rt.Journal.Summary(date)

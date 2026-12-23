@@ -10,6 +10,7 @@ import (
 	"persona/internal/ai"
 	"persona/internal/modules"
 	"persona/internal/modules/business"
+	"persona/internal/modules/focus"
 	"persona/internal/modules/goals"
 	"persona/internal/modules/habits"
 	"persona/internal/modules/journal"
@@ -38,6 +39,7 @@ func setup(t *testing.T) (*Service, *store.Store, string, string) {
 	projectsSvc := projects.NewService(st)
 	todosSvc := todos.NewService(st)
 	habitsSvc := habits.NewService(st)
+	focusSvc := focus.NewService(st)
 	skillsSvc := skills.NewService(st, dir)
 	businessSvc := business.NewService(st, dir)
 	journalSvc := journal.NewService(st)
@@ -49,6 +51,7 @@ func setup(t *testing.T) (*Service, *store.Store, string, string) {
 		projects.NewModule(projectsSvc),
 		todos.NewModule(todosSvc),
 		habits.NewModule(habitsSvc),
+		focus.NewModule(focusSvc),
 		skills.NewModule(skillsSvc),
 		business.NewModule(businessSvc),
 		journal.NewModule(journalSvc),

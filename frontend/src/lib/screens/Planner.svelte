@@ -2,6 +2,7 @@
   import { onMount, tick } from "svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import PlannerBlockModal from "../components/PlannerBlockModal.svelte";
+  import FocusTimerCard from "../components/FocusTimerCard.svelte";
   import * as PlannerService from "../../../bindings/persona/plannerservice";
   import type { Block, BlockInput, DayPlan, TaskBrief } from "../../../bindings/persona/internal/modules/planner/models";
   import { app } from "../stores/app.svelte";
@@ -130,7 +131,7 @@
   onMount(() => {
     void load(false, true);
     const off = onChanged((e) => {
-      if (e.module === "planner" || e.module === "todos" || e.module === "projects") {
+      if (e.module === "planner" || e.module === "todos" || e.module === "projects" || e.module === "focus") {
         void load(true);
       }
     });
@@ -628,7 +629,10 @@
     </section>
 
     <!-- Sidebar -->
-    <aside class="space-y-4">
+    <aside class="min-w-0 space-y-4">
+      <!-- Focus timer -->
+      <FocusTimerCard compact />
+
       <!-- Unscheduled tasks -->
       <section class="card p-4">
         <div class="flex items-center justify-between gap-2">

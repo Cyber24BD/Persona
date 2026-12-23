@@ -1,8 +1,11 @@
 package app
 
 import (
+	"context"
+	"encoding/json"
 	"testing"
 
+	"persona/internal/ai"
 	"persona/internal/modules/business"
 	"persona/internal/modules/goals"
 	"persona/internal/modules/habits"
@@ -10,6 +13,7 @@ import (
 	"persona/internal/modules/notes"
 	"persona/internal/modules/projects"
 	"persona/internal/modules/todos"
+	"persona/internal/search"
 )
 
 func TestSearchAllAcrossWorkspace(t *testing.T) {
@@ -66,5 +70,50 @@ func TestSearchAllAcrossWorkspace(t *testing.T) {
 	}
 	if none, err := rt.SearchAll("zzzz-no-match", 20); err != nil || len(none) != 0 {
 		t.Fatalf("no-match search = %+v, err = %v", none, err)
+	}
+
+	// Snippets are populated and module filtering narrows workspace results.
+	if len(hits) > 0 && hits[0].Snippet == "" {
+		t.Fatalf("expected a snippet on %+v", hits[0])
+	}
+	filtered, err := rt.SearchAllFiltered("design", "business", 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(filtered) != 1 || filtered[0].Module != "business" || filtered[0].Title != "Acme Design Studio" {
+		t.Fatalf("business filter = %+v", filtered)
+	}
+	for _, mod := range []string{"projects", "todos", "journal", "goals", "notes", "habits"} {
+		list, err := rt.SearchAllFiltered("design", mod, 20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(list) != 1 || list[0].Module != mod {
+			t.Errorf("module filter %s = %+v", mod, list)
+		}
+	}
+}
+
+func TestRegisterSearchTools(t *testing.T) {
+	rt := newClearRuntime(t)
+	if _, err := rt.Projects.CreateProject(projects.ProjectInput{Name: "Search tool project"}); err != nil {
+		t.Fatal(err)
+	}
+	reg := ai.NewRegistry()
+	registerSearchTools(reg, search.New(rt.Store))
+	tool, ok := reg.Get("search_all")
+	if !ok {
+		t.Fatal("search_all tool was not registered")
+	}
+	if tool.Kind != ai.KindRead || tool.Module != "search" {
+		t.Fatalf("unexpected tool metadata: %+v", tool)
+	}
+	res, err := tool.Handler(context.Background(), json.RawMessage(`{"query":"Search tool","module":"projects","limit":5}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hits, ok := res.([]search.Hit)
+	if !ok || len(hits) != 1 || hits[0].Module != "projects" || hits[0].Title != "Search tool project" {
+		t.Fatalf("tool result = %#v", res)
 	}
 }

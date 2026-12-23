@@ -30,6 +30,21 @@ type Service struct {
 	mu      sync.Mutex
 	pending map[string]chan bool
 	runs    map[int64]context.CancelFunc
+
+	autoRuns  map[int64]activeAutomationRun
+	autoBusy  map[int64]bool
+	hookMu    sync.RWMutex
+	autoHook  func(AutomationResult)
+	journalFn func(date, title, body string) error
+
+	autoSchedMu     sync.Mutex
+	autoSchedCancel context.CancelFunc
+	autoSchedDone   chan struct{}
+}
+
+type activeAutomationRun struct {
+	automationID int64
+	cancel       context.CancelFunc
 }
 
 // NewService builds the AI service. Call SetRegistry before starting chats.
@@ -40,6 +55,8 @@ func NewService(st *store.Store, sec *secrets.Store) *Service {
 		registry: NewRegistry(),
 		pending:  map[string]chan bool{},
 		runs:     map[int64]context.CancelFunc{},
+		autoRuns: map[int64]activeAutomationRun{},
+		autoBusy: map[int64]bool{},
 	}
 }
 

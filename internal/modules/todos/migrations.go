@@ -64,4 +64,22 @@ CREATE INDEX IF NOT EXISTS idx_tasks_created_range ON tasks(archived_at, created
 CREATE INDEX IF NOT EXISTS idx_tasks_open_due ON tasks(status, archived_at, due_date);
 `,
 	},
+	{
+		Version: 3,
+		Name:    "todos: task start dates and dependencies",
+		SQL: `
+ALTER TABLE tasks ADD COLUMN start_date TEXT NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS task_dependencies (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  depends_on_task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL,
+  UNIQUE(task_id, depends_on_task_id),
+  CHECK (task_id != depends_on_task_id)
+);
+CREATE INDEX IF NOT EXISTS idx_task_dependencies_task ON task_dependencies(task_id);
+CREATE INDEX IF NOT EXISTS idx_task_dependencies_depends ON task_dependencies(depends_on_task_id);
+CREATE INDEX IF NOT EXISTS idx_tasks_project_archived ON tasks(project_id, archived_at);
+`,
+	},
 }

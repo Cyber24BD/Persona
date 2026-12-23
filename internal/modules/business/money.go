@@ -106,7 +106,7 @@ func (s *Service) DeleteMoneyCategory(id int64) error {
 
 const moneySelect = `SELECT m.id, m.date, m.kind, m.amount, COALESCE(m.category_id, 0), COALESCE(cat.name, ''),
 	COALESCE(cat.color, ''), COALESCE(m.client_id, 0), COALESCE(cl.name, ''), m.project_id, m.account_label,
-	m.notes_md, m.receipt_id, m.created_at, m.updated_at,
+	m.notes_md, m.receipt_id, m.created_at, m.updated_at, m.recurring_rule_id,
 	COALESCE(a.file_name, ''), COALESCE(a.mime, ''), COALESCE(a.size_bytes, 0), COALESCE(a.stored_name, '')
 	FROM money_entries m
 	LEFT JOIN money_categories cat ON cat.id = m.category_id
@@ -118,7 +118,7 @@ func (s *Service) scanMoneyEntry(sc interface{ Scan(dest ...any) error }) (Money
 	var stored string
 	err := sc.Scan(&m.ID, &m.Date, &m.Kind, &m.Amount, &m.CategoryID, &m.CategoryName,
 		&m.CategoryColor, &m.ClientID, &m.ClientName, &m.ProjectID, &m.AccountLabel,
-		&m.NotesMD, &m.ReceiptID, &m.CreatedAt, &m.UpdatedAt,
+		&m.NotesMD, &m.ReceiptID, &m.CreatedAt, &m.UpdatedAt, &m.RecurringRuleID,
 		&m.ReceiptFileName, &m.ReceiptMime, &m.ReceiptSize, &stored)
 	if err != nil {
 		return m, err
@@ -254,9 +254,10 @@ func (s *Service) CreateMoneyEntry(in MoneyEntryInput) (MoneyEntry, error) {
 	}
 	defer func() { _ = tx.Rollback() }()
 	res, err := tx.Exec(
-		`INSERT INTO money_entries(date, kind, amount, category_id, client_id, project_id, account_label, notes_md, created_at, updated_at)
-		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		in.Date, in.Kind, in.Amount, nullID(in.CategoryID), nullID(in.ClientID), in.ProjectID, in.AccountLabel, in.NotesMD, now, now,
+		`INSERT INTO money_entries(date, kind, amount, category_id, client_id, project_id, account_label, notes_md, recurring_rule_id, created_at, updated_at)
+		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		in.Date, in.Kind, in.Amount, nullID(in.CategoryID), nullID(in.ClientID), in.ProjectID, in.AccountLabel, in.NotesMD,
+		nonNegativeID(in.RecurringRuleID), now, now,
 	)
 	if err != nil {
 		return MoneyEntry{}, err
@@ -279,10 +280,11 @@ func (s *Service) UpdateMoneyEntry(in MoneyEntryInput) (MoneyEntry, error) {
 	if in.ID <= 0 {
 		return MoneyEntry{}, errors.New("money entry is required")
 	}
-	if _, err := s.GetMoneyEntry(in.ID); err != nil {
+	cur, err := s.GetMoneyEntry(in.ID)
+	if err != nil {
 		return MoneyEntry{}, err
 	}
-	in, err := normalizeMoneyInput(in)
+	in, err = normalizeMoneyInput(in)
 	if err != nil {
 		return MoneyEntry{}, err
 	}
@@ -294,10 +296,15 @@ func (s *Service) UpdateMoneyEntry(in MoneyEntryInput) (MoneyEntry, error) {
 	if err := s.checkClient(in.ClientID); err != nil {
 		return MoneyEntry{}, err
 	}
+	ruleID := cur.RecurringRuleID
+	if in.RecurringRuleID > 0 {
+		ruleID = in.RecurringRuleID
+	}
 	if _, err := s.db.DB().Exec(
 		`UPDATE money_entries SET date = ?, kind = ?, amount = ?, category_id = ?, client_id = ?, project_id = ?,
-		 account_label = ?, notes_md = ?, updated_at = ? WHERE id = ?`,
-		in.Date, in.Kind, in.Amount, nullID(in.CategoryID), nullID(in.ClientID), in.ProjectID, in.AccountLabel, in.NotesMD, nowRFC(), in.ID,
+		 account_label = ?, notes_md = ?, recurring_rule_id = ?, updated_at = ? WHERE id = ?`,
+		in.Date, in.Kind, in.Amount, nullID(in.CategoryID), nullID(in.ClientID), in.ProjectID, in.AccountLabel, in.NotesMD,
+		nonNegativeID(ruleID), nowRFC(), in.ID,
 	); err != nil {
 		return MoneyEntry{}, err
 	}

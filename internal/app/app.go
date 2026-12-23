@@ -15,6 +15,7 @@ import (
 	"persona/internal/mcp"
 	"persona/internal/modules"
 	"persona/internal/modules/business"
+	"persona/internal/modules/focus"
 	"persona/internal/modules/goals"
 	"persona/internal/modules/habits"
 	"persona/internal/modules/journal"
@@ -59,6 +60,7 @@ type Runtime struct {
 	Business    *business.Service
 	Whiteboards *whiteboards.Service
 	Planner     *planner.Service
+	Focus       *focus.Service
 	Secrets     *secrets.Store
 	AI          *ai.Service
 	MCP         *mcp.Service
@@ -98,6 +100,7 @@ func Start(cfg Config) (*Runtime, error) {
 	todosSvc := todos.NewService(st)
 	habitsSvc := habits.NewService(st)
 	journalSvc := journal.NewService(st)
+	journalSvc.SetDataDir(paths.DataDir)
 	goalsSvc := goals.NewService(st)
 	notesSvc := notes.NewService(st, paths.DataDir)
 	skillsSvc := skills.NewService(st, paths.DataDir)
@@ -106,6 +109,11 @@ func Start(cfg Config) (*Runtime, error) {
 	businessSvc := business.NewService(st, paths.DataDir)
 	whiteboardsSvc := whiteboards.NewService(st)
 	plannerSvc := planner.NewService(st)
+	focusSvc := focus.NewService(st)
+	focusSvc.SetTaskDirectory(NewFocusTaskAdapter(todosSvc))
+	focusSvc.SetPlannerDirectory(NewFocusPlannerAdapter(plannerSvc))
+	focusSvc.SetTimeLogger(NewFocusTimeAdapter(businessSvc))
+	focusSvc.SetHabitLogger(NewFocusHabitAdapter(habitsSvc))
 	todosSvc.SetProjectDirectory(projectsSvc)
 	projectsSvc.SetCardStore(todosSvc)
 	notesSvc.SetTaskCreator(noteTaskCreator{svc: todosSvc})
@@ -122,7 +130,12 @@ func Start(cfg Config) (*Runtime, error) {
 	aiSvc := ai.NewService(st, secretsStore)
 	aiSvc.SetNoteSource(aiNoteSource{svc: notesSvc})
 	captureSvc := capture.NewService(todosSvc, habitsSvc, notesSvc, scheduleSvc, goalsSvc)
-	aiSvc.SetRegistry(BuildTools(projectsSvc, todosSvc, habitsSvc, notesSvc, skillsSvc, scheduleSvc, businessSvc, whiteboardsSvc, captureSvc, journalSvc, goalsSvc, aiSvc, plannerSvc))
+	toolReg := BuildTools(projectsSvc, todosSvc, habitsSvc, notesSvc, skillsSvc, scheduleSvc, businessSvc, whiteboardsSvc, captureSvc, journalSvc, goalsSvc, aiSvc, plannerSvc)
+	registerSearchTools(toolReg, searchServiceFor(st))
+	registerBudgetTools(toolReg, businessSvc)
+	registerFocusTools(toolReg, focusSvc)
+	registerTimelineTools(toolReg, todosSvc)
+	aiSvc.SetRegistry(toolReg)
 	mcpSvc := mcp.NewService(st, secretsStore, aiSvc, Version)
 	analysisSvc := analysis.NewService(st, aiSvc, filepath.Join(paths.DataDir, "exports"))
 	rtCtx := context.Background()
@@ -147,6 +160,9 @@ func Start(cfg Config) (*Runtime, error) {
 	businessSvc.SetAttachmentFetcher(func(id int64) error {
 		return backupSyncSvc.EnsureAttachmentLocal(context.Background(), id)
 	})
+	journalSvc.SetAttachmentFetcher(func(id int64) error {
+		return backupSyncSvc.EnsureAttachmentLocal(context.Background(), id)
+	})
 
 	registry := modules.NewRegistry(
 		projects.NewModule(projectsSvc),
@@ -160,6 +176,7 @@ func Start(cfg Config) (*Runtime, error) {
 		business.NewModule(businessSvc),
 		whiteboards.NewModule(whiteboardsSvc),
 		planner.NewModule(plannerSvc),
+		focus.NewModule(focusSvc),
 		ai.NewModule(aiSvc),
 		mcp.NewModule(mcpSvc),
 		analysis.NewModule(analysisSvc),
@@ -216,6 +233,7 @@ func Start(cfg Config) (*Runtime, error) {
 		Business:    businessSvc,
 		Whiteboards: whiteboardsSvc,
 		Planner:     plannerSvc,
+		Focus:       focusSvc,
 		Secrets:     secretsStore,
 		AI:          aiSvc,
 		MCP:         mcpSvc,

@@ -181,6 +181,18 @@ func (s *Service) earliestDate(fallback string) string {
 			best = v
 		}
 	}
+	// focus_sessions.created_at is indexed; MIN(created_at) is answered from
+	// the index instead of scanning/substr()-ing every session row.
+	var focusRaw *string
+	if err := s.db.DB().QueryRow(`SELECT MIN(created_at) FROM focus_sessions`).Scan(&focusRaw); err == nil && focusRaw != nil {
+		v := strings.TrimSpace(*focusRaw)
+		if len(v) > 10 {
+			v = v[:10]
+		}
+		if v != "" && (best == "" || v < best) {
+			best = v
+		}
+	}
 	if best == "" || best > fallback {
 		return fallback
 	}
@@ -238,6 +250,8 @@ func (s *Service) computeAnalysis(preset, from, to, today string) (Analysis, err
 		TimeByProject: []ProjectTime{},
 		Journal:       JournalAnalysis{MoodTrend: []JournalDayPoint{}, MoodForecast: []ForecastPoint{}, EnergyForecast: []ForecastPoint{}},
 		Goals:         GoalsAnalysis{TopGoals: []GoalInsight{}, CompletedByMonth: []MonthlyCount{}},
+		SpendForecast: SpendForecast{Budgets: []ForecastBudget{}, UpcomingBills: []ForecastBill{}},
+		Focus:         FocusAnalysis{Daily: []FocusDayPoint{}, TopTasks: []FocusTaskInsight{}, TopProjects: []FocusProjectInsight{}},
 	}
 	hr, err := s.habitAnalysis(from, to, today)
 	if err != nil {
@@ -281,6 +295,12 @@ func (s *Service) computeAnalysis(preset, from, to, today string) (Analysis, err
 		return Analysis{}, err
 	}
 	if out.Goals, err = s.goalsAnalysis(from, to, today); err != nil {
+		return Analysis{}, err
+	}
+	if out.SpendForecast, err = s.spendForecast(today); err != nil {
+		return Analysis{}, err
+	}
+	if out.Focus, err = s.focusAnalysis(from, to, today); err != nil {
 		return Analysis{}, err
 	}
 	if out.Correlations, err = s.correlations(from, to, today, &hr, out.Journal); err != nil {

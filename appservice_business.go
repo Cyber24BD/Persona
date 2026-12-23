@@ -454,3 +454,106 @@ func (s *BusinessService) SetTimeEntryInvoiced(id int64, invoiced bool) (busines
 func (s *BusinessService) RunningTimer() (*business.TimeEntry, error) {
 	return s.rt.Business.RunningTimer()
 }
+
+// --- Budgets ---
+
+func (s *BusinessService) ListBudgets() ([]business.Budget, error) {
+	return s.rt.Business.ListBudgets()
+}
+
+func (s *BusinessService) GetBudget(id int64) (business.Budget, error) {
+	return s.rt.Business.GetBudget(id)
+}
+
+func (s *BusinessService) CreateBudget(in business.BudgetInput) (business.Budget, error) {
+	b, err := s.rt.Business.CreateBudget(in)
+	if err != nil {
+		return business.Budget{}, err
+	}
+	emitBusinessChanged("budget_created", b.ID)
+	return b, nil
+}
+
+func (s *BusinessService) UpdateBudget(in business.BudgetInput) (business.Budget, error) {
+	b, err := s.rt.Business.UpdateBudget(in)
+	if err != nil {
+		return business.Budget{}, err
+	}
+	emitBusinessChanged("budget_updated", b.ID)
+	return b, nil
+}
+
+func (s *BusinessService) DeleteBudget(id int64) error {
+	if err := s.rt.Business.DeleteBudget(id); err != nil {
+		return err
+	}
+	emitBusinessChanged("budget_deleted", id)
+	return nil
+}
+
+// BudgetStatus returns enabled budget progress and totals for a month
+// ("YYYY-MM", empty means the current local month).
+func (s *BusinessService) BudgetStatus(month string) (business.BudgetSummary, error) {
+	return s.rt.Business.BudgetStatus(month)
+}
+
+// --- Recurring money, bills and subscriptions ---
+
+func (s *BusinessService) ListRecurringRules(filter business.RecurringRuleFilter) ([]business.RecurringRule, error) {
+	return s.rt.Business.ListRules(filter)
+}
+
+func (s *BusinessService) GetRecurringRule(id int64) (business.RecurringRule, error) {
+	return s.rt.Business.GetRule(id)
+}
+
+func (s *BusinessService) CreateRecurringRule(in business.RecurringRuleInput) (business.RecurringRule, error) {
+	r, err := s.rt.Business.CreateRule(in)
+	if err != nil {
+		return business.RecurringRule{}, err
+	}
+	emitBusinessChanged("recurring_rule_created", r.ID)
+	return r, nil
+}
+
+func (s *BusinessService) UpdateRecurringRule(in business.RecurringRuleInput) (business.RecurringRule, error) {
+	r, err := s.rt.Business.UpdateRule(in)
+	if err != nil {
+		return business.RecurringRule{}, err
+	}
+	emitBusinessChanged("recurring_rule_updated", r.ID)
+	return r, nil
+}
+
+func (s *BusinessService) DeleteRecurringRule(id int64) error {
+	if err := s.rt.Business.DeleteRule(id); err != nil {
+		return err
+	}
+	emitBusinessChanged("recurring_rule_deleted", id)
+	return nil
+}
+
+// RunRecurringNow posts all due recurring money occurrences up to today and
+// returns how many money entries were created.
+func (s *BusinessService) RunRecurringNow() (int, error) {
+	n, err := s.rt.Business.GenerateRecurringMoney("")
+	if err != nil {
+		return n, err
+	}
+	if n > 0 {
+		emitBusinessChanged("recurring_posted", 0)
+	}
+	return n, nil
+}
+
+// UpcomingBills expands active recurring rules into occurrences in the next
+// days window (default 30).
+func (s *BusinessService) UpcomingBills(days int) ([]business.UpcomingBill, error) {
+	return s.rt.Business.UpcomingBills(days)
+}
+
+// SubscriptionSummary totals active subscription rules with normalized monthly
+// and yearly costs.
+func (s *BusinessService) SubscriptionSummary() (business.SubscriptionSummary, error) {
+	return s.rt.Business.SubscriptionSummary()
+}

@@ -152,6 +152,26 @@ export function onAndroidWidgetAction(cb: (e: AndroidWidgetActionEvent) => void)
   });
 }
 
+export type AndroidVoiceStatus = "result" | "partial" | "error" | "end";
+
+export interface AndroidVoiceResultEvent {
+  status: AndroidVoiceStatus;
+  transcript: string;
+  error: string;
+}
+
+/** Fires for Android native speech recognition results, partials, errors and end. */
+export function onAndroidVoiceResult(cb: (e: AndroidVoiceResultEvent) => void): () => void {
+  return onAiEvent<AndroidVoiceResultEvent>("android:VoiceResult", (raw) => {
+    if (!raw || typeof raw !== "object") return;
+    const status = (raw as { status?: unknown }).status;
+    if (status !== "result" && status !== "partial" && status !== "error" && status !== "end") return;
+    const transcript = typeof (raw as { transcript?: unknown }).transcript === "string" ? (raw as { transcript: string }).transcript : "";
+    const error = typeof (raw as { error?: unknown }).error === "string" ? (raw as { error: string }).error : "";
+    cb({ status, transcript, error });
+  });
+}
+
 // onUpdateAvailable fires when the startup update check finds a newer release.
 export function onUpdateAvailable(cb: (info: UpdateAvailableEvent) => void): () => void {
   return onAiEvent<UpdateAvailableEvent>("app:update-available", (info) => {
@@ -162,6 +182,55 @@ export function onUpdateAvailable(cb: (info: UpdateAvailableEvent) => void): () 
 // onAnalysisSignal fires when reports or the report schedule change.
 export function onAnalysisSignal(name: "analysis:reports", cb: () => void): () => void {
   return onAiEvent<unknown>(name, () => cb());
+}
+
+// --- AI automations ---
+
+export interface AutomationRunEventRun {
+  id: number;
+  automationId: number;
+  automationName: string;
+  trigger: string;
+  status: string;
+  outputMd: string;
+  error: string;
+  toolCalls: number;
+  runDate: string;
+  startedAt: string;
+  finishedAt: string;
+  acknowledged: boolean;
+}
+
+export interface AutomationResultEvent {
+  run: AutomationRunEventRun;
+  automationId: number;
+  automationName: string;
+  deliverNotification: boolean;
+  deliverToday: boolean;
+  deliverJournal: boolean;
+  acknowledged: boolean;
+}
+
+export interface AutomationChangedEvent {
+  action: string;
+  id?: number;
+  runId?: number;
+  status?: string;
+}
+
+// onAutomationChanged fires after automation CRUD, manual runs and acknowledges.
+export function onAutomationChanged(cb: (e: AutomationChangedEvent) => void): () => void {
+  return onAiEvent<AutomationChangedEvent>("automation:changed", (e) => {
+    if (e && typeof e.action === "string") cb(e);
+  });
+}
+
+// onAutomationResult fires when any scheduled or manual automation run finishes
+// (ok or error), emitted by the AI service through the app event emitter.
+export function onAutomationResult(cb: (e: AutomationResultEvent) => void): () => void {
+  return onAiEvent<AutomationResultEvent>("automation:result", (e) => {
+    if (e && e.run && typeof e.run.id === "number") cb(e);
+  });
 }
 
 // --- Cloud Sync events ---

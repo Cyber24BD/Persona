@@ -17,14 +17,21 @@
     History,
     Target,
     Share2,
+    Mic,
+    Square,
+    Loader2,
   } from "lucide-svelte";
   import * as CaptureService from "../../../bindings/persona/captureservice";
   import { Kind as CaptureKind, type Parsed } from "../../../bindings/persona/internal/capture/models";
   import { app } from "../stores/app.svelte";
+  import { ai } from "../stores/ai.svelte";
   import { toasts } from "../toast.svelte";
   import { errorMessage } from "../format";
   import { registerBackHandler } from "../back.svelte";
   import type { IconComponent } from "../nav";
+  import VoiceRecorder from "./VoiceRecorder.svelte";
+  import { onAndroidVoiceResult } from "../api/events";
+  import { cancelAndroidVoice, isAndroidNativeVoice, startAndroidVoice } from "../voice";
 
   const examples: { text: string; label: string }[] = [
     { text: "Pay rent tomorrow at 9am #finance !high", label: "Task with date, tag and priority" },
@@ -51,6 +58,15 @@
   let inputEl = $state<HTMLTextAreaElement | undefined>();
   let history = $state<RecentCapture[]>(loadHistory());
   let previewSeq = 0;
+
+  // Voice input state: Android native SpeechRecognizer or web MediaRecorder +
+  // configured transcription endpoint.
+  let nativeVoice = $state(false);
+  let androidListening = $state(false);
+  let androidPartial = $state("");
+  let webVoiceActive = $state(false);
+  let recorderEl = $state<any>();
+  const voiceBusy = $derived(androidListening || webVoiceActive);
 
   const kindMeta = $derived.by(() => {
     switch (preview?.kind) {
@@ -270,12 +286,78 @@
     inputEl.style.height = `${Math.min(inputEl.scrollHeight, 150)}px`;
   }
 
+  function appendTranscript(raw: string) {
+    const text = (raw ?? "").replace(/\u0000/g, "").trim();
+    if (!text) return;
+    const current = query;
+    if (!current.trim()) {
+      query = text;
+    } else if (/\s$/.test(current)) {
+      query = current + text;
+    } else {
+      query = current + " " + text;
+    }
+    error = "";
+    tick().then(() => {
+      resizeInput();
+      inputEl?.focus();
+      const len = inputEl?.value.length ?? 0;
+      inputEl?.setSelectionRange(len, len);
+    });
+  }
+
+  function handleVoiceTranscript(text: string) {
+    appendTranscript(text);
+  }
+
+  function setWebVoiceActive(active: boolean) {
+    webVoiceActive = active;
+  }
+
+  function toggleAndroidVoice() {
+    if (saving || webVoiceActive) return;
+    error = "";
+    if (androidListening) {
+      cancelAndroidVoice();
+      androidListening = false;
+      androidPartial = "";
+      return;
+    }
+    if (!startAndroidVoice()) {
+      error = "Voice input is not available on this device.";
+      return;
+    }
+    androidListening = true;
+    androidPartial = "";
+  }
+
+  function cancelVoice() {
+    if (webVoiceActive) {
+      recorderEl?.cancel();
+      webVoiceActive = false;
+    }
+    if (androidListening) {
+      cancelAndroidVoice();
+      androidListening = false;
+      androidPartial = "";
+    }
+  }
+
+  function openAiProviders() {
+    cancelVoice();
+    ai.tab = "providers";
+    app.navigate("ai");
+  }
+
   function close() {
     if (saving) return;
+    cancelVoice();
     app.quickCaptureOpen = false;
     app.quickCaptureDraft = "";
     app.quickCaptureSource = "quick";
     error = "";
+    androidPartial = "";
+    androidListening = false;
   }
 
   function fillExample(text: string) {
@@ -291,7 +373,7 @@
 
   async function submit() {
     const text = query.trim();
-    if (!text || saving) return;
+    if (!text || saving || voiceBusy) return;
     saving = true;
     error = "";
     try {
@@ -321,12 +403,23 @@
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
+      if (androidListening) {
+        cancelAndroidVoice();
+        androidListening = false;
+        androidPartial = "";
+        return;
+      }
+      if (webVoiceActive) {
+        recorderEl?.cancel();
+        webVoiceActive = false;
+        return;
+      }
       close();
       return;
     }
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      void submit();
+      if (!voiceBusy) void submit();
     }
   }
 
@@ -362,6 +455,7 @@
     const open = app.quickCaptureOpen;
     const nonce = app.quickCaptureNonce;
     if (open) {
+      untrack(() => cancelVoice());
       const draft = untrack(() => app.quickCaptureDraft);
       const source = untrack(() => app.quickCaptureSource);
       query = draft || "";
@@ -371,6 +465,7 @@
       preview = null;
       previewBusy = false;
       error = "";
+      androidPartial = "";
       history = loadHistory();
       previewSeq++;
       tick().then(() => {
@@ -379,17 +474,48 @@
         const len = inputEl?.value.length ?? 0;
         inputEl?.setSelectionRange(len, len);
       });
+    } else {
+      untrack(() => cancelVoice());
     }
     void nonce;
   });
 
   onMount(() => {
+    nativeVoice = isAndroidNativeVoice();
+    const offVoice = onAndroidVoiceResult((e) => {
+      if (!app.quickCaptureOpen) return;
+      if (e.status === "partial") {
+        if (androidListening) androidPartial = e.transcript;
+        return;
+      }
+      if (e.status === "result") {
+        androidListening = false;
+        androidPartial = "";
+        appendTranscript(e.transcript);
+        return;
+      }
+      if (e.status === "error") {
+        androidListening = false;
+        androidPartial = "";
+        const msg = e.error || "Speech recognition failed. Try again.";
+        error = msg;
+        toasts.error(msg);
+        return;
+      }
+      if (e.status === "end") {
+        androidListening = false;
+        androidPartial = "";
+      }
+    });
     const off = registerBackHandler(() => {
       if (!app.quickCaptureOpen) return false;
       close();
       return true;
     }, 60);
-    return () => off();
+    return () => {
+      off();
+      offVoice();
+    };
   });
 </script>
 
@@ -412,9 +538,9 @@
     >
       <div class="h-1 w-full bg-gradient-to-r from-accent via-violet to-teal"></div>
 
-      <div class="flex items-start gap-3 px-4 pb-2 pt-3.5 sm:px-5">
+      <div class="flex items-start gap-2 px-3 pb-2 pt-3.5 sm:gap-3 sm:px-5">
         <span
-          class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-gradient-to-br from-accent to-violet text-white shadow-sm"
+          class="mt-0.5 hidden h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-gradient-to-br from-accent to-violet text-white shadow-sm min-[360px]:flex"
         >
           <Zap size={17} />
         </span>
@@ -439,6 +565,48 @@
             spellcheck="false"
             autocomplete="off"
           ></textarea>
+          <div class="mt-1.5 flex flex-wrap items-center gap-2">
+            {#if nativeVoice}
+              <button
+                type="button"
+                class="btn-secondary btn-sm {androidListening ? '!border-bad/40 !bg-badsoft !text-bad' : ''}"
+                onclick={toggleAndroidVoice}
+                disabled={saving}
+                aria-pressed={androidListening}
+                title={androidListening ? "Cancel voice input" : "Voice input (Android speech recognition)"}
+                aria-label={androidListening ? "Cancel voice input" : "Start voice input"}
+              >
+                {#if androidListening}
+                  <Loader2 size={13} class="animate-spin" />
+                  Listening…
+                {:else}
+                  <Mic size={13} />
+                  Voice
+                {/if}
+              </button>
+              {#if androidListening}
+                <span class="inline-flex min-w-0 max-w-full items-center gap-1.5 text-[11px] text-muted sm:max-w-[260px]" role="status" aria-live="polite">
+                  <span class="h-2 w-2 shrink-0 animate-pulse rounded-full bg-bad"></span>
+                  <span class="min-w-0 truncate">{androidPartial || "Speak now…"}</span>
+                </span>
+                <button type="button" class="btn-ghost !h-8 shrink-0 !px-2 !text-[11px]" onclick={toggleAndroidVoice} title="Cancel voice input">
+                  <Square size={11} /> Cancel
+                </button>
+              {:else}
+                <span class="text-[10.5px] text-muted">On-device speech · inserts into the text above</span>
+              {/if}
+            {:else}
+              <VoiceRecorder
+                transcribe={true}
+                compact
+                bind:this={recorderEl}
+                disabled={saving}
+                onTranscript={handleVoiceTranscript}
+                onActiveChange={setWebVoiceActive}
+                onConfigure={openAiProviders}
+              />
+            {/if}
+          </div>
         </div>
         <button class="icon-btn -mr-1 -mt-1 !h-8 !w-8 shrink-0" aria-label="Close quick capture" onclick={close}>
           <X size={16} />
@@ -446,7 +614,7 @@
       </div>
 
       {#if query.trim()}
-        <div class="mx-4 mb-3 overflow-hidden rounded-[12px] border border-line bg-surface2/50 sm:mx-5">
+        <div class="mx-3 mb-3 overflow-hidden rounded-[12px] border border-line bg-surface2/50 sm:mx-5">
           {#if preview}
             {@const KindIcon = kindMeta.icon}
             <div class="flex flex-wrap items-start gap-2 px-3 py-2.5">
@@ -497,7 +665,7 @@
           {/if}
         </div>
       {:else}
-        <div class="mx-4 mb-3 sm:mx-5">
+        <div class="mx-3 mb-3 sm:mx-5">
           <div class="mb-1.5 flex items-center gap-1.5 px-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
             <Sparkles size={11} class="text-accent" /> Try one of these
           </div>
@@ -537,13 +705,13 @@
       {/if}
 
       {#if error}
-        <div class="mx-4 mb-3 flex items-start gap-2 rounded-[9px] border border-bad/30 bg-badsoft px-3 py-2 text-[12px] text-bad sm:mx-5">
+        <div class="mx-3 mb-3 flex items-start gap-2 rounded-[9px] border border-bad/30 bg-badsoft px-3 py-2 text-[12px] text-bad sm:mx-5">
           <AlertTriangle size={13} class="mt-0.5 shrink-0" />
           <span class="min-w-0 flex-1">{error}</span>
         </div>
       {/if}
 
-      <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface2/30 px-4 py-2.5 sm:px-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface2/30 px-3 py-2.5 sm:px-5">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
           <span class="inline-flex items-center gap-1"><span class="kbd">Enter</span> capture</span>
           <span class="hidden items-center gap-1 sm:inline-flex"><span class="kbd">Shift Enter</span> new line</span>
@@ -557,7 +725,7 @@
             type="button"
             class="btn-accent btn-sm"
             onclick={submit}
-            disabled={!query.trim() || saving || !preview || !(preview.title || preview.bodyMd)}
+            disabled={!query.trim() || saving || voiceBusy || !preview || !(preview.title || preview.bodyMd)}
           >
             <CornerDownLeft size={13} />
             {saving ? "Capturing…" : "Capture"}

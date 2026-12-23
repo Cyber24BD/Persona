@@ -816,10 +816,7 @@ func (s *Service) listAttachments(noteID int64) ([]Attachment, error) {
 		if err := rows.Scan(&a.ID, &a.NoteID, &a.FileName, &stored, &a.Mime, &a.SizeBytes, &a.CreatedAt); err != nil {
 			return nil, err
 		}
-		path := ""
-		if strings.TrimSpace(stored) != "" {
-			path = filepath.Join(s.attachmentNoteDir(), stored)
-		}
+		path := noteAttachmentPath(s.attachmentNoteDir(), stored)
 		if path == "" {
 			a.Pending = true
 		} else if info, statErr := os.Stat(path); statErr != nil || info.IsDir() {
@@ -1040,7 +1037,9 @@ func (s *Service) DeleteNote(id int64) error {
 		return err
 	}
 	for _, name := range stored {
-		_ = os.Remove(filepath.Join(s.attachDir, "notes", name))
+		if path := noteAttachmentPath(filepath.Join(s.attachDir, "notes"), name); path != "" {
+			_ = os.Remove(path)
+		}
 	}
 	return nil
 }

@@ -20,10 +20,54 @@ import (
 
 const maxAttachmentBytes = 25 * 1024 * 1024 // 25 MB per file
 
+var errNoteAttachmentTooLarge = errors.New("attachment is larger than the 25 MB limit")
+
 // --- Attachments ---
 
 func (s *Service) attachmentNoteDir() string {
 	return filepath.Join(s.attachDir, "notes")
+}
+
+// noteAttachmentPath resolves one stored attachment inside the notes
+// attachment folder. stored_name comes from the database and may be tampered
+// through a backup/sync row, so only its base name is used.
+func noteAttachmentPath(dir, stored string) string {
+	stored = strings.TrimSpace(strings.ReplaceAll(stored, "\\", "/"))
+	if stored == "" {
+		return ""
+	}
+	base := filepath.Base(stored)
+	if base == "" || base == "." || base == ".." || base == "/" || base == string(filepath.Separator) {
+		return ""
+	}
+	return filepath.Join(dir, base)
+}
+
+// readNoteAttachmentFile reads a stored attachment with a hard 25 MB cap so a
+// tampered or externally placed file cannot allocate unbounded memory.
+func readNoteAttachmentFile(dir, stored string) ([]byte, error) {
+	path := noteAttachmentPath(dir, stored)
+	if path == "" {
+		return nil, os.ErrNotExist
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	if info, statErr := f.Stat(); statErr == nil && info.IsDir() {
+		return nil, os.ErrNotExist
+	} else if statErr == nil && info.Size() > maxAttachmentBytes {
+		return nil, errNoteAttachmentTooLarge
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxAttachmentBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxAttachmentBytes {
+		return nil, errNoteAttachmentTooLarge
+	}
+	return data, nil
 }
 
 func sanitizeExt(name string) string {
@@ -146,11 +190,14 @@ func (s *Service) GetAttachmentData(id int64) (AttachmentData, error) {
 	var data []byte
 	var readErr error
 	if strings.TrimSpace(stored) != "" {
-		data, readErr = os.ReadFile(filepath.Join(s.attachmentNoteDir(), stored))
+		data, readErr = readNoteAttachmentFile(s.attachmentNoteDir(), stored)
 	} else {
 		readErr = os.ErrNotExist
 	}
 	if readErr != nil {
+		if errors.Is(readErr, errNoteAttachmentTooLarge) {
+			return AttachmentData{}, readErr
+		}
 		if s.fetchAttachment == nil {
 			return AttachmentData{}, errors.New("attachment file is missing")
 		}
@@ -162,8 +209,11 @@ func (s *Service) GetAttachmentData(id int64) (AttachmentData, error) {
 		).Scan(&stored); err != nil || strings.TrimSpace(stored) == "" {
 			return AttachmentData{}, errors.New("attachment file is missing")
 		}
-		data, err = os.ReadFile(filepath.Join(s.attachmentNoteDir(), stored))
+		data, err = readNoteAttachmentFile(s.attachmentNoteDir(), stored)
 		if err != nil {
+			if errors.Is(err, errNoteAttachmentTooLarge) {
+				return AttachmentData{}, err
+			}
 			return AttachmentData{}, errors.New("attachment file is missing")
 		}
 	}
@@ -189,7 +239,9 @@ func (s *Service) DeleteAttachment(id int64) error {
 	if _, err := s.db.DB().Exec(`DELETE FROM attachments WHERE id = ? AND owner_module = 'notes'`, id); err != nil {
 		return err
 	}
-	_ = os.Remove(filepath.Join(s.attachmentNoteDir(), stored))
+	if path := noteAttachmentPath(s.attachmentNoteDir(), stored); path != "" {
+		_ = os.Remove(path)
+	}
 	return nil
 }
 

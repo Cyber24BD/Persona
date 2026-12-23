@@ -22,11 +22,16 @@ func (m *Module) Name() string { return "ai" }
 // Migrations returns the AI tables.
 func (m *Module) Migrations() []store.Migration { return migrations }
 
-// Start does nothing.
-func (m *Module) Start(context.Context) error { return nil }
+// Start starts the automation scheduler ticker.
+func (m *Module) Start(context.Context) error {
+	m.svc.StartAutomationScheduler()
+	return nil
+}
 
-// Stop stops any running chat turns.
+// Stop stops the automation scheduler and cancels running automation and chat
+// turns.
 func (m *Module) Stop(context.Context) error {
+	m.svc.StopAutomationScheduler()
 	m.svc.StopAll()
 	return nil
 }

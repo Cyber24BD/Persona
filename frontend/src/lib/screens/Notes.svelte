@@ -11,6 +11,8 @@
   import NoteGraphModal from "../components/NoteGraphModal.svelte";
   import NoteTemplatesModal from "../components/NoteTemplatesModal.svelte";
   import ObsidianVaultsModal from "../components/ObsidianVaultsModal.svelte";
+  import VoiceRecorder from "../components/VoiceRecorder.svelte";
+  import AudioMemoPlayer from "../components/AudioMemoPlayer.svelte";
   import * as NotesService from "../../../bindings/persona/notesservice";
   import type {
     Attachment,
@@ -29,6 +31,7 @@
   import { toneTiles } from "../nav";
   import { isMobileViewport } from "../viewport.svelte";
   import { registerBackHandler } from "../back.svelte";
+  import { isAudioAttachment, type AudioPayload } from "../voice";
   import {
     displayTitle,
     emptyNoteFilter,
@@ -707,6 +710,14 @@
     }
   }
 
+  async function addAudioMemo(payload: AudioPayload) {
+    await addAttachment(payload.fileName, payload.mime, payload.base64);
+  }
+
+  function loadNoteAttachment(id: number) {
+    return NotesService.GetAttachmentData(id);
+  }
+
   async function openAttachment(att: Attachment) {
     if (previewLoadingId != null) return;
     previewLoadingId = att.id;
@@ -1262,34 +1273,61 @@
           </button>
         </div>
 
+        {#if detail.note.type === "note"}
+          <div class="mt-2.5 flex flex-wrap items-center gap-2">
+            <VoiceRecorder
+              transcribe={false}
+              compact
+              prefix="note-memo"
+              disabled={attaching}
+              onAudio={addAudioMemo}
+            />
+            <span class="text-[10.5px] text-muted">Record or upload an audio memo</span>
+          </div>
+        {/if}
+
         {#if attachments.length > 0}
           <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
             {#each attachments as att (att.id)}
-              <div class="inline-flex max-w-[240px] items-center overflow-hidden rounded-md border border-line bg-surface2/50">
-                <button
-                  class="inline-flex min-h-8 min-w-0 items-center gap-1.5 px-2 py-1 text-[11px] text-ink2 transition hover:bg-surface2 hover:text-ink"
-                  title={`${att.fileName} · ${formatBytes(att.sizeBytes)}${att.pending ? " · Ready to sync — click to download" : ""}`}
-                  onclick={() => void openAttachment(att)}
-                >
-                  {#if previewLoadingId === att.id}
-                    <LoaderCircle size={12} class="shrink-0 animate-spin" />
-                  {:else if att.pending}
-                    <span class="shrink-0 rounded bg-tealsoft px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-teal">sync</span>
-                  {:else}
-                    <Paperclip size={12} class="shrink-0 text-muted" />
-                  {/if}
-                  <span class="truncate">{att.fileName}</span>
-                  <span class="shrink-0 text-[10px] text-muted">{formatBytes(att.sizeBytes)}</span>
-                </button>
-                <button
-                  class="flex h-8 w-8 shrink-0 items-center justify-center border-l border-line text-muted transition hover:bg-badsoft hover:text-bad"
-                  title="Remove attachment"
-                  aria-label={`Remove attachment ${att.fileName}`}
-                  onclick={() => (deletingAttachment = att)}
-                >
-                  <X size={12} />
-                </button>
-              </div>
+              {#if isAudioAttachment(att)}
+                <AudioMemoPlayer
+                  compact
+                  id={att.id}
+                  fileName={att.fileName}
+                  mime={att.mime}
+                  sizeBytes={att.sizeBytes}
+                  pending={att.pending}
+                  load={loadNoteAttachment}
+                  onDelete={() => (deletingAttachment = att)}
+                  deleting={deleteBusy}
+                />
+              {:else}
+                <div class="inline-flex max-w-[240px] items-center overflow-hidden rounded-md border border-line bg-surface2/50">
+                  <button
+                    class="inline-flex min-h-8 min-w-0 items-center gap-1.5 px-2 py-1 text-[11px] text-ink2 transition hover:bg-surface2 hover:text-ink"
+                    title={`${att.fileName} · ${formatBytes(att.sizeBytes)}${att.pending ? " · Ready to sync — click to download" : ""}`}
+                    onclick={() => void openAttachment(att)}
+                  >
+                    {#if previewLoadingId === att.id}
+                      <LoaderCircle size={12} class="shrink-0 animate-spin" />
+                    {:else if att.pending}
+                      <span class="shrink-0 rounded bg-tealsoft px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-teal">sync</span>
+                    {:else}
+                      <Paperclip size={12} class="shrink-0 text-muted" />
+                    {/if}
+                    <span class="truncate">{att.fileName}</span>
+                    <span class="shrink-0 text-[10px] text-muted">{formatBytes(att.sizeBytes)}</span>
+                  </button>
+                  <button
+                    class="flex h-8 w-8 shrink-0 items-center justify-center border-l border-line text-muted transition hover:bg-badsoft hover:text-bad"
+                    title="Remove attachment"
+                    aria-label={`Remove attachment ${att.fileName}`}
+                    onclick={() => (deletingAttachment = att)}
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              {/if}
             {/each}
           </div>
         {/if}
@@ -1483,6 +1521,8 @@
           referrerpolicy="no-referrer"
           class="h-[60vh] w-full rounded-lg border border-line bg-white"
         ></iframe>
+      {:else if preview.mime.startsWith("audio/")}
+        <audio controls src={preview.dataUrl} class="w-full"></audio>
       {:else}
         <p class="rounded-lg border border-line bg-surface2/50 px-3 py-4 text-[12.5px] leading-relaxed text-muted">
           This file type cannot be previewed inside Persona. Use the download link below to open or save it.

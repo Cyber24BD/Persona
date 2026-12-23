@@ -27,6 +27,11 @@
       { label: "Plan my day", prompt: "Look at my open tasks, today's schedule and my daily planner blocks. Suggest a realistic time-blocked plan for today between 8:00 and 18:00." },
       { label: "Find focus time", prompt: "Find the best 90-minute focus block in my day and offer to add it to the daily planner." },
     ],
+    focus: [
+      { label: "Start a focus session", prompt: "Start a 25-minute focus session." },
+      { label: "Focus stats", prompt: "Show my focus stats for the last 7 days and suggest what I should focus on next." },
+      { label: "Start focusing on a task", prompt: "Pick my most important open task and start a 50-minute focus session linked to it." },
+    ],
     schedule: [
       { label: "Today's agenda", prompt: "List today's events in time order, with a short note of how much free time I have." },
       { label: "Plan a focus block", prompt: "Find a 90-minute free slot in the next two days and offer to schedule a focus block." },
@@ -71,6 +76,10 @@
       { label: "Weekly review", prompt: "Give me a weekly review across tasks, habits, skills and business." },
     ],
     mcp: [{ label: "Explain MCP", prompt: "Explain what the Persona MCP server does and how I can connect an outside AI tool to it." }],
+    automations: [
+      { label: "Automation ideas", prompt: "Suggest 5 useful scheduled AI automations for my Persona workspace and how each should deliver its result." },
+      { label: "Daily briefing idea", prompt: "Help me design a weekday morning automation that drafts my priorities, overdue tasks and today's schedule in under 150 words." },
+    ],
     analysis: [{ label: "Trend check", prompt: "Look at my habits, tasks and business data and point out the most important trends." }],
     backup: [{ label: "Backup tips", prompt: "What should I know about backing up my Persona data?" }],
     settings: [{ label: "which model should I use?", prompt: "Help me pick a model and provider setup for this app." }],

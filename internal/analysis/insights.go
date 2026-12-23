@@ -292,6 +292,75 @@ func buildInsights(a Analysis) []string {
 	if len(a.Correlations) > 0 && math.Abs(a.Correlations[0].R) >= 0.4 {
 		out = append(out, a.Correlations[0].Insight)
 	}
+	f := a.SpendForecast
+	budgetInsights := []string{}
+	if f.TotalBudgeted > 0 {
+		over, warning := 0, 0
+		for _, b := range f.Budgets {
+			if b.Status == "over" {
+				over++
+			} else if b.Status == "warning" {
+				warning++
+			}
+		}
+		cur := a.Currency
+		if cur == "" {
+			cur = "USD"
+		}
+		switch {
+		case over > 0:
+			budgetInsights = append(budgetInsights, fmt.Sprintf("%d of %d budgets are over their limit (%s %.2f of %s %.2f budgeted this month).", over, len(f.Budgets), cur, f.TotalSpent, cur, f.TotalBudgeted))
+		case warning > 0:
+			budgetInsights = append(budgetInsights, fmt.Sprintf("%d budget(s) are at 80%% or more of their limit; %.1f%% of the monthly budget is used.", warning, f.OverallPercent))
+		case f.MonthToDateExpense > 0:
+			budgetInsights = append(budgetInsights, fmt.Sprintf("%.1f%% of the monthly budget is used so far (%s %.2f of %s %.2f).", f.OverallPercent, cur, f.TotalSpent, cur, f.TotalBudgeted))
+		}
+		if f.ProjectedMonthEnd > f.TotalBudgeted && f.MonthToDateExpense > 0 {
+			budgetInsights = append(budgetInsights, fmt.Sprintf("At the current pace month-end spending is projected at %s %.2f, above the %s %.2f budgeted.", cur, f.ProjectedMonthEnd, cur, f.TotalBudgeted))
+		}
+	}
+	if f.SubscriptionCount > 0 && len(budgetInsights) < 3 {
+		cur := a.Currency
+		if cur == "" {
+			cur = "USD"
+		}
+		budgetInsights = append(budgetInsights, fmt.Sprintf("%d active subscription(s) cost %s %.2f per month (%s %.2f per year).", f.SubscriptionCount, cur, f.SubscriptionMonthly, cur, f.SubscriptionYearly))
+	}
+	if f.UpcomingBillsTotal > 0 && len(budgetInsights) < 3 {
+		cur := a.Currency
+		if cur == "" {
+			cur = "USD"
+		}
+		budgetInsights = append(budgetInsights, fmt.Sprintf("Upcoming bills in the next 30 days total %s %.2f.", cur, f.UpcomingBillsTotal))
+	}
+	if len(budgetInsights) > 3 {
+		budgetInsights = budgetInsights[:3]
+	}
+	out = append(out, budgetInsights...)
+
+	focus := a.Focus
+	focusInsights := []string{}
+	if focus.CompletedSessions > 0 {
+		msg := fmt.Sprintf("%d focus session(s) completed in this range (%s focused", focus.CompletedSessions, FormatMinutes(focus.FocusMinutes))
+		if focus.CompletionRate > 0 {
+			msg += fmt.Sprintf(", %d%% completion", focus.CompletionRate)
+		}
+		msg += ")."
+		focusInsights = append(focusInsights, msg)
+		if focus.BestDay != "" && focus.BestDayMinutes > 0 {
+			focusInsights = append(focusInsights, fmt.Sprintf("Best focus day was %s with %s of focused work.", shortLabel(focus.BestDay), FormatMinutes(focus.BestDayMinutes)))
+		}
+		if len(focus.TopTasks) > 0 && focus.TopTasks[0].Minutes > 0 {
+			focusInsights = append(focusInsights, fmt.Sprintf("Most focus went to %s (%s across %d session(s)).", focus.TopTasks[0].Title, FormatMinutes(focus.TopTasks[0].Minutes), focus.TopTasks[0].Sessions))
+		}
+	}
+	if focus.CurrentStreakDays >= 2 && len(focusInsights) < 3 {
+		focusInsights = append(focusInsights, fmt.Sprintf("Current focus streak is %d days.", focus.CurrentStreakDays))
+	}
+	if len(focusInsights) > 3 {
+		focusInsights = focusInsights[:3]
+	}
+	out = append(out, focusInsights...)
 	return out
 }
 

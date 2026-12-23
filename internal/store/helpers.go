@@ -103,6 +103,53 @@ func EntityTagsForModule(db DBTX, module string) (map[int64][]string, error) {
 	return out, rows.Err()
 }
 
+// EntityTagsForIDs returns tag names grouped by entity id for a set of module
+// entities. It avoids loading tags for the whole module when only a page of
+// rows is being hydrated.
+func EntityTagsForIDs(db DBTX, module string, ids []int64) (map[int64][]string, error) {
+	out := map[int64][]string{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	const chunkSize = 400
+	for start := 0; start < len(ids); start += chunkSize {
+		end := start + chunkSize
+		if end > len(ids) {
+			end = len(ids)
+		}
+		chunk := ids[start:end]
+		placeholders := strings.TrimSuffix(strings.Repeat("?,", len(chunk)), ",")
+		args := make([]any, 0, len(chunk)+1)
+		args = append(args, module)
+		for _, id := range chunk {
+			args = append(args, id)
+		}
+		rows, err := db.Query(
+			`SELECT tl.entity_id, t.name FROM tag_links tl JOIN tags t ON t.id = tl.tag_id
+			 WHERE tl.entity_module = ? AND tl.entity_id IN (`+placeholders+`) ORDER BY t.name`,
+			args...,
+		)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var id int64
+			var name string
+			if err := rows.Scan(&id, &name); err != nil {
+				_ = rows.Close()
+				return nil, err
+			}
+			out[id] = append(out[id], name)
+		}
+		if err := rows.Err(); err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		_ = rows.Close()
+	}
+	return out, nil
+}
+
 // DeleteEntityTags removes all tag links for one entity.
 func DeleteEntityTags(db DBTX, module string, entityID int64) error {
 	_, err := db.Exec(`DELETE FROM tag_links WHERE entity_module = ? AND entity_id = ?`, module, entityID)

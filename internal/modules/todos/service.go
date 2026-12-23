@@ -25,6 +25,10 @@ type Service struct {
 	mu       sync.Mutex
 	cancel   context.CancelFunc
 	reminder func(Task)
+
+	// depMu serializes dependency graph validation with project moves so two
+	// concurrent writes cannot create a cross-project edge or a cycle.
+	depMu sync.Mutex
 }
 
 // NewService builds the todos service.
@@ -87,6 +91,24 @@ func normDate(raw string) (string, error) {
 		return "", errors.New("due date must use YYYY-MM-DD")
 	}
 	return raw, nil
+}
+
+func normStartDate(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", nil
+	}
+	if _, err := time.Parse("2006-01-02", raw); err != nil {
+		return "", errors.New("start date must use YYYY-MM-DD")
+	}
+	return raw, nil
+}
+
+func checkTaskDateRange(startDate, dueDate string) error {
+	if startDate != "" && dueDate != "" && startDate > dueDate {
+		return errors.New("start date cannot be after due date")
+	}
+	return nil
 }
 
 func normTime(raw string) (string, error) {
@@ -166,8 +188,32 @@ func shiftReminder(reminderAt, oldDue, newDue string) string {
 	return rt.AddDate(0, 0, days).UTC().Format(time.RFC3339)
 }
 
+// shiftStartDate keeps the start date of a repeating task in step with its due
+// date when both are set: the next occurrence moves the start date by the same
+// number of days the due date moved. When there is no old or new due date the
+// start date is kept unchanged.
+func shiftStartDate(startDate, oldDue, newDue string) string {
+	if startDate == "" || oldDue == "" || newDue == "" || oldDue == newDue {
+		return startDate
+	}
+	od, err1 := time.Parse("2006-01-02", oldDue)
+	nd, err2 := time.Parse("2006-01-02", newDue)
+	if err1 != nil || err2 != nil {
+		return startDate
+	}
+	days := int(nd.Sub(od).Hours() / 24)
+	if days == 0 {
+		return startDate
+	}
+	st, err := time.Parse("2006-01-02", startDate)
+	if err != nil {
+		return startDate
+	}
+	return st.AddDate(0, 0, days).Format("2006-01-02")
+}
+
 const taskSelect = `SELECT t.id, COALESCE(t.project_id, 0), COALESCE(t.board_id, 0), COALESCE(t.column_id, 0),
-	t.title, t.description_md, t.due_date, t.due_time, t.reminder_at, t.priority, t.status, t.repeat_rule,
+	t.title, t.description_md, t.start_date, t.due_date, t.due_time, t.reminder_at, t.priority, t.status, t.repeat_rule,
 	t.completed_at, t.position, t.created_at, t.updated_at,
 	(SELECT COUNT(*) FROM task_checklist_items c WHERE c.task_id = t.id),
 	(SELECT COALESCE(SUM(c.done), 0) FROM task_checklist_items c WHERE c.task_id = t.id),
@@ -182,7 +228,7 @@ func scanTask(sc rowScanner) (Task, error) {
 	var t Task
 	err := sc.Scan(
 		&t.ID, &t.ProjectID, &t.BoardID, &t.ColumnID, &t.Title, &t.DescriptionMD,
-		&t.DueDate, &t.DueTime, &t.ReminderAt, &t.Priority, &t.Status, &t.RepeatRule,
+		&t.StartDate, &t.DueDate, &t.DueTime, &t.ReminderAt, &t.Priority, &t.Status, &t.RepeatRule,
 		&t.CompletedAt, &t.Position, &t.CreatedAt, &t.UpdatedAt,
 		&t.ChecklistTotal, &t.ChecklistDone, &t.CommentCount,
 	)
@@ -460,6 +506,13 @@ func (s *Service) CreateTask(in TaskInput) (Task, error) {
 	if err != nil {
 		return Task{}, err
 	}
+	startDate, err := normStartDate(in.StartDate)
+	if err != nil {
+		return Task{}, err
+	}
+	if err := checkTaskDateRange(startDate, dueDate); err != nil {
+		return Task{}, err
+	}
 	dueTime, err := normTime(in.DueTime)
 	if err != nil {
 		return Task{}, err
@@ -494,10 +547,10 @@ func (s *Service) CreateTask(in TaskInput) (Task, error) {
 		}
 	}
 	res, err := tx.Exec(
-		`INSERT INTO tasks(project_id, board_id, column_id, title, description_md, due_date, due_time, reminder_at, priority, status, repeat_rule, completed_at, position, created_at, updated_at)
-		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO tasks(project_id, board_id, column_id, title, description_md, start_date, due_date, due_time, reminder_at, priority, status, repeat_rule, completed_at, position, created_at, updated_at)
+		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		nullID(projID), nullID(boardID), nullID(colID), title, strings.TrimSpace(in.DescriptionMD),
-		dueDate, dueTime, reminderAt, priority, status, repeat, completedAt, position, now, now,
+		startDate, dueDate, dueTime, reminderAt, priority, status, repeat, completedAt, position, now, now,
 	)
 	if err != nil {
 		return Task{}, err
@@ -523,6 +576,8 @@ func (s *Service) UpdateTask(in TaskInput) (Task, error) {
 	if in.ID <= 0 {
 		return Task{}, errors.New("task is required")
 	}
+	s.depMu.Lock()
+	defer s.depMu.Unlock()
 	cur, err := s.GetTask(in.ID)
 	if err != nil {
 		return Task{}, err
@@ -550,6 +605,13 @@ func (s *Service) UpdateTask(in TaskInput) (Task, error) {
 	if err != nil {
 		return Task{}, err
 	}
+	startDate, err := normStartDate(in.StartDate)
+	if err != nil {
+		return Task{}, err
+	}
+	if err := checkTaskDateRange(startDate, dueDate); err != nil {
+		return Task{}, err
+	}
 	dueTime, err := normTime(in.DueTime)
 	if err != nil {
 		return Task{}, err
@@ -561,6 +623,11 @@ func (s *Service) UpdateTask(in TaskInput) (Task, error) {
 	projID, boardID, colID, isDone, err := s.resolvePlacement(in.ProjectID, in.ColumnID)
 	if err != nil {
 		return Task{}, err
+	}
+	if projID != cur.ProjectID {
+		if err := s.validateDependenciesForProject(cur.ID, projID); err != nil {
+			return Task{}, err
+		}
 	}
 	now := nowRFC()
 	if isDone && status != "done" {
@@ -594,12 +661,12 @@ func (s *Service) UpdateTask(in TaskInput) (Task, error) {
 	}
 	_, err = tx.Exec(
 		`UPDATE tasks SET project_id = ?, board_id = ?, column_id = ?, title = ?, description_md = ?,
-		 due_date = ?, due_time = ?, reminder_at = ?,
+		 start_date = ?, due_date = ?, due_time = ?, reminder_at = ?,
 		 reminder_fired_at = CASE WHEN reminder_at != ? THEN '' ELSE reminder_fired_at END,
 		 priority = ?, status = ?, repeat_rule = ?, completed_at = ?, position = ?, updated_at = ?
 		 WHERE id = ?`,
 		nullID(projID), nullID(boardID), nullID(colID), title, strings.TrimSpace(in.DescriptionMD),
-		dueDate, dueTime, reminderAt, reminderAt,
+		startDate, dueDate, dueTime, reminderAt, reminderAt,
 		priority, status, repeat, completedAt, position, now, cur.ID,
 	)
 	if err != nil {
@@ -639,6 +706,42 @@ func (s *Service) DeleteTask(id int64) error {
 	return tx.Commit()
 }
 
+// validateDependenciesForProject rejects moving a task to another project (or
+// to/from standalone) while it still has dependency edges to tasks of its old
+// project, keeping the same-project dependency invariant intact.
+func (s *Service) validateDependenciesForProject(taskID, newProjectID int64) error {
+	rows, err := s.db.DB().Query(
+		`SELECT COALESCE(o.project_id, 0)
+		 FROM task_dependencies d
+		 JOIN tasks o ON o.id = CASE WHEN d.task_id = ? THEN d.depends_on_task_id ELSE d.task_id END
+		 WHERE d.task_id = ? OR d.depends_on_task_id = ?`,
+		taskID, taskID, taskID,
+	)
+	if err != nil {
+		return err
+	}
+	cross := false
+	for rows.Next() {
+		var otherProject int64
+		if err := rows.Scan(&otherProject); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		if otherProject != newProjectID {
+			cross = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return err
+	}
+	_ = rows.Close()
+	if cross {
+		return errors.New("remove dependencies before moving this task to another project")
+	}
+	return nil
+}
+
 // CompleteTask marks a task done. Cards move to the done column of their
 // board. Repeating tasks get their next open occurrence.
 func (s *Service) CompleteTask(id int64) (Task, error) {
@@ -665,6 +768,7 @@ func (s *Service) CompleteTask(id int64) (Task, error) {
 
 	type nextOccurrence struct {
 		enabled     bool
+		startDate   string
 		dueDate     string
 		reminderAt  string
 		projectID   int64
@@ -682,6 +786,7 @@ func (s *Service) CompleteTask(id int64) (Task, error) {
 		nextDateStr := nextDate(base, cur.RepeatRule)
 		next = nextOccurrence{
 			enabled:    true,
+			startDate:  shiftStartDate(cur.StartDate, cur.DueDate, nextDateStr),
 			dueDate:    nextDateStr,
 			reminderAt: shiftReminder(cur.ReminderAt, cur.DueDate, nextDateStr),
 			projectID:  cur.ProjectID,
@@ -726,10 +831,10 @@ func (s *Service) CompleteTask(id int64) (Task, error) {
 			}
 		}
 		res, err := tx.Exec(
-			`INSERT INTO tasks(project_id, board_id, column_id, title, description_md, due_date, due_time, reminder_at, priority, status, repeat_rule, completed_at, position, created_at, updated_at)
-			 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO tasks(project_id, board_id, column_id, title, description_md, start_date, due_date, due_time, reminder_at, priority, status, repeat_rule, completed_at, position, created_at, updated_at)
+			 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			nullID(next.projectID), nullID(next.boardID), nullID(next.columnID), cur.Title, cur.DescriptionMD,
-			next.dueDate, cur.DueTime, next.reminderAt, cur.Priority, next.status, cur.RepeatRule, next.completedAt, nextPos, now, now,
+			next.startDate, next.dueDate, cur.DueTime, next.reminderAt, cur.Priority, next.status, cur.RepeatRule, next.completedAt, nextPos, now, now,
 		)
 		if err != nil {
 			return Task{}, err
@@ -814,6 +919,8 @@ func (s *Service) MoveTask(id, columnID int64, position int) (Task, error) {
 	if columnID <= 0 {
 		return Task{}, errors.New("column is required")
 	}
+	s.depMu.Lock()
+	defer s.depMu.Unlock()
 	cur, err := s.GetTask(id)
 	if err != nil {
 		return Task{}, err
@@ -824,6 +931,11 @@ func (s *Service) MoveTask(id, columnID int64, position int) (Task, error) {
 	boardID, projectID, isDone, err := s.projects.ColumnInfo(columnID)
 	if err != nil {
 		return Task{}, err
+	}
+	if projectID != cur.ProjectID {
+		if err := s.validateDependenciesForProject(cur.ID, projectID); err != nil {
+			return Task{}, err
+		}
 	}
 	now := nowRFC()
 	status := cur.Status

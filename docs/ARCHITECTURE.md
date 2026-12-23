@@ -118,10 +118,11 @@ Persona/
 │  │  ├─ schedule/               # calendar books, events, rrule, ics subscriptions
 │  │  └─ whiteboards/            # whiteboards, flow nodes, templates, embeds
 │  ├─ capture/                   # natural-language Quick Capture parser + service (todos/events/habits/notes)
-│  ├─ analysis/                  # cross-module aggregations + reports
+│  ├─ analysis/                  # cross-module aggregations + reports + spend forecast
 │  ├─ backup/                    # zip backup, restore, retention, BackupTarget interface
 │  ├─ backupsync/                # E2E encrypted Supabase/Firebase sync engine, providers, attachments
-│  ├─ ai/                        # provider client, model fetch, chat engine, tool loop, approvals, audit
+│  ├─ ai/                        # provider client, model fetch, chat engine, tool loop, approvals, audit, automations
+│  ├─ search/                    # unified FTS5 (or LIKE fallback) workspace index + triggers + ranked query
 │  ├─ mcp/                       # server (streamable http) + client (stdio/http) + call log
 │  └─ server/                    # local HTTP server on 127.0.0.1:11436 (/health, /mcp, later /api/v1)
 ├─ appservice_*.go               # thin Wails service adapters + DTOs + event emitters (root package)
@@ -219,7 +220,7 @@ Rules for tools:
 - IDs: `INTEGER PRIMARY KEY AUTOINCREMENT`.
 - Dates: `YYYY-MM-DD` for dates, RFC 3339 UTC for timestamps. Display in the local timezone from settings.
 - Booleans: `INTEGER 0/1`. Money: stored as integer minor units? **No** — stored as `REAL` with 2-decimal rounding in Go, same simplicity as KeyRoute; totals computed in Go/SQL with rounding helper. (Revisit if rounding issues appear.)
-- Full-text search: FTS5 virtual tables (notes, tasks). Requires build tag `sqlite_fts5` (set in Taskfile build flags). If a build lacks the tag, search falls back to `LIKE`.
+- Full-text search: FTS5 virtual tables (notes, plus the central `search_docs`/`search_fts` workspace index covering projects, tasks, journal entries, goals, notes, habits, clients and invoices). Requires build tag `sqlite_fts5` (set in Taskfile build flags). If a build lacks the tag, both paths fall back to `LIKE`. The central index is derived data: lazily created/rebuilt with source-table triggers, invalidated by `Store.Epoch()`/schema changes/restore, and excluded from Cloud Sync.
 
 ### 6.2 Per-module migrations
 
@@ -256,6 +257,10 @@ Core tables (owned by `store` / `ai` / `mcp` / `backup`):
 | `ai_chat_messages` | id, session_id, role (`user`/`assistant`/`tool`), content, tool_call_id, tool_name, tool_args_json, tool_result_json, approval_status (`none`/`pending`/`approved`/`rejected`), status, created_at |
 | `ai_memories` | id, content, pinned, created_at, updated_at |
 | `note_embeddings` | note_id PK, model, dim, vector_json, content_hash, updated_at |
+| `ai_automations` | id, name, prompt, schedule_kind (`daily`/`weekdays`/`weekly`/`monthly`), time_of_day, weekday, day_of_month, provider_id, model, approval_policy (`read_only`/`auto_approve`), deliver_notification, deliver_today, deliver_journal, enabled, last_slot, created_at, updated_at |
+| `ai_automation_runs` | id, automation_id FK CASCADE, automation_name, trigger (`schedule`/`manual`), status (`running`/`ok`/`error`/`skipped`), output_md, error, tool_calls, run_date, started_at, finished_at, acknowledged |
+| `search_docs` | id PK, module (`projects`/`todos`/`journal`/`goals`/`notes`/`habits`/`business_client`/`business_invoice`), entity_id, title, body, updated_at, UNIQUE(module, entity_id) — derived index, not synced |
+| `search_fts` | FTS5(title, body) external content over `search_docs`, maintained by triggers on FTS-enabled builds — derived, not synced |
 | `mcp_servers` | id, name, transport (`stdio`/`http`), command, args_json, env_json, cwd, url, headers_json, enabled, created_at, updated_at |
 | `mcp_server_tools` | server_id, tool_name, enabled, schema_json, PK(server_id, tool_name) |
 | `local_tokens` | id, name, token_ref, prefix, enabled, created_at, last_used_at |
@@ -264,7 +269,7 @@ Core tables (owned by `store` / `ai` / `mcp` / `backup`):
 | `weekly_reviews` | id, week_start (unique), week_end, rating, wins, challenges, lessons, next_focus, habit_plan, goal_plan, gratitude, stats_json, summary_md, report_id, created_at, updated_at |
 | `backup_runs` | id, path, size_bytes, trigger (`manual`/`schedule`/`pre_restore`), status, error, created_at |
 
-Analysis (`internal/analysis`) reads the other modules' tables read-only, aggregates in Go with bounded windows (habit heatmap ≤ 121 days, correlations ≤ 180 days, weekly habit trend ≤ 52 weeks, completion trend ≤ range), and caches `GetAnalysis` results keyed by range + `Store.DataVersion()` (`total_changes()` + reopen epoch). Analytics covering indexes are owned by the modules whose tables they cover (habits v3, journal v2, goals v2, todos v2, business v3, skills v2). Weekly reviews live in `weekly_reviews`; saving one upserts the matching `reports` weekly row with user-authored Markdown. Forecasts use least-squares linear fits over ≥ 3 points and clamp mood/energy to 1–5 and habit rates to 0–100.
+Analysis (`internal/analysis`) reads the other modules' tables read-only, aggregates in Go with bounded windows (habit heatmap ≤ 121 days, correlations ≤ 180 days, weekly habit trend ≤ 52 weeks, completion trend ≤ range), and caches `GetAnalysis` results keyed by range + `Store.DataVersion()` (`total_changes()` + reopen epoch). Analytics covering indexes are owned by the modules whose tables they cover (habits v3, journal v2, goals v2, todos v2, business v3, skills v2). Weekly reviews live in `weekly_reviews`; saving one upserts the matching `reports` weekly row with user-authored Markdown. Forecasts use least-squares linear fits over ≥ 3 points and clamp mood/energy to 1–5 and habit rates to 0–100. `SpendForecast` (current month) joins budget status, month-to-date expense/daily pace/projected month-end, upcoming 30-day bills, subscription monthly/yearly totals and next renewal; it uses cached grouped aggregations per period window and is independent of the selected analysis range.
 
 Projects module:
 
@@ -278,10 +283,19 @@ Todos module (owns tasks; project cards live here too):
 
 | Table | Main columns |
 |---|---|
-| `tasks` | id, project_id (NULL for standalone todo), board_id, column_id, title, description_md, due_date, due_time, reminder_at, priority (0–3), status (`open`/`done`/`canceled`), repeat_rule, completed_at, position (rank among siblings), created_at, updated_at, archived_at |
+| `tasks` | id, project_id (NULL for standalone todo), board_id, column_id, title, description_md, start_date (YYYY-MM-DD, empty allowed), due_date, due_time, reminder_at, priority (0–3), status (`open`/`done`/`canceled`), repeat_rule, completed_at, position (rank among siblings), created_at, updated_at, archived_at |
+| `task_dependencies` | id, task_id FK CASCADE, depends_on_task_id FK CASCADE, created_at, UNIQUE(task_id, depends_on_task_id), CHECK(task_id != depends_on_task_id); same-project (or standalone) edges only; cycle detection in service; indexed both directions |
 | `task_checklist_items` | id, task_id FK, title, done, position |
 | `task_comments` | id, task_id FK, body, actor, created_at |
 | `planner_blocks` | id, date, start_min (0..1440), end_min, title, notes_md, kind (`focus`/`task`/`admin`/`personal`/`break`/`block`), color, task_id (0 for none), done, created_at, updated_at |
+
+Focus module (`internal/modules/focus`, registered after planner):
+
+| Table | Main columns |
+|---|---|
+| `focus_sessions` | id, label, task_id (soft ref todos), project_id, planner_block_id, habit_id (all soft refs, 0 = none), planned_min (5..480), break_min (0..120), focus_seconds (capped at planned), state (`running`/`paused`/`completed`/`cancelled`), started_at (current running segment), ended_at, paused_at, time_entry_id (idempotent auto-log), time_log_error, habit_logged, habit_log_error, break_due_at, break_fired_at (device-local marker), created_at, updated_at; indexes on state/started, state/created, task, project, planner_block, partial break_due |
+
+Focus sessions run a 15 s background scanner: auto-completes due running/paused sessions, emits completion/break-start/break-end `FocusEvent`s, caps accumulated time, logs one Business time entry (≥60 s) and optional build-habit check-in, marks a linked planner block done, and never lets side-effect failures lose the completed session. Only terminal (`completed`/`cancelled`) sessions replicate through Cloud Sync.
 
 Habits module:
 
@@ -331,7 +345,9 @@ Business module:
 | `invoice_items` | id, invoice_id FK, product_id, description, qty, unit_price, position |
 | `invoice_payments` | id, invoice_id FK, date, amount, method, note, created_at |
 | `money_categories` | id, name, kind (`income`/`expense`), color |
-| `money_entries` | id, kind, date, amount, category_id, client_id, project_id, account_label, notes, attachment_id, created_at, updated_at |
+| `money_entries` | id, kind, date, amount, category_id, client_id, project_id, account_label, notes, attachment_id, recurring_rule_id (0 = manual), created_at, updated_at |
+| `budgets` | id, name, category_id (NULL = overall), period (`monthly`/`weekly`/`yearly`), amount, enabled, created_at, updated_at |
+| `recurring_money_rules` | id, name, kind (`income`/`expense`), amount, category_id, client_id, account_label, notes_md, frequency (`weekly`/`monthly`/`quarterly`/`yearly`), next_date, end_date, auto_post, is_subscription, reminder_days, active, last_posted_date, reminder_fired_for (device-local marker), created_at, updated_at |
 | `time_entries` | id, project_id, task_id, client_id, description, started_at, ended_at, duration_minutes, billable, hourly_rate, invoiced, created_at, updated_at |
 
 Schedule module:
@@ -353,7 +369,7 @@ Derived data (project progress, streaks, invoice totals) is computed in Go/SQL a
 
 ### 7.1 Provider client (`internal/ai`)
 
-- OpenAI-compatible: `GET {base_url}/models`, `POST {base_url}/chat/completions` (stream + non-stream, `tools`, `tool_choice: auto`).
+- OpenAI-compatible: `GET {base_url}/models`, `POST {base_url}/chat/completions` (stream + non-stream, `tools`, `tool_choice: auto`), and `POST {base_url}/audio/transcriptions` (multipart audio upload for desktop/web voice capture and audio uploads; configured provider/model in `ai_transcription_provider_id` [device-local] / `ai_transcription_model`, 25 MB audio MIME allowlist, 90 s timeout, 4 MB response cap, errors redact the API key before truncation; audio bytes are never persisted by transcription). Android Quick Capture uses the native system speech recognizer instead and needs no transcription provider.
 - API key read from keychain by `key_ref`; sent only in the `Authorization` header.
 - One shared HTTP client with timeout; context cancellation stops streaming when the user presses Stop.
 - Model fetch stores enabled/by-default-visible models in `ai_models`. Tool-capable flag: from model metadata if present, else name heuristic, else manual override in settings.
@@ -448,6 +464,11 @@ User message
 | journal | `journal_list_entries`, `journal_get_entry`, `journal_get_by_date`, `journal_summary` | `journal_save_entry` | `journal_delete_entry` |
 | goals | `goals_list`, `goals_get`, `goals_summary` | `goals_create`, `goals_update`, `goals_set_progress`, `goals_add_milestone`, `goals_update_milestone` | `goals_delete`, `goals_delete_milestone` |
 | analysis | `analysis_overview`, `analysis_trends`, `updates_list`, `updates_get` | `updates_generate` | `updates_delete` |
+| search | `search_all` (query, optional module filter/limit; ranked FTS/LIKE workspace results) | — | — |
+| business budgets & bills | `budgets_list/get/status`, `recurring_rules_list/get`, `upcoming_bills_list`, `subscriptions_summary` | `budgets_create/update`, `recurring_rules_create/update` | `budgets_delete`, `recurring_rules_delete` |
+| ai automations | `automations_list/get/runs` | `automations_create/update/run_now` | `automations_delete` |
+| focus | `focus_list_sessions`, `focus_get_session`, `focus_active_session`, `focus_today_summary`, `focus_stats`, `focus_get_settings` | `focus_start_session`, `focus_pause_session`, `focus_resume_session`, `focus_complete_session`, `focus_cancel_session`, `focus_update_settings` | — |
+| todos timeline | `project_timeline`, `tasks_list_dependencies`, `tasks_list_blocked` | `tasks_add_dependency`, `tasks_set_dates` | `tasks_remove_dependency` |
 | backup | `backup_list`, `backup_status` | `backup_now` | — |
 
 The exact list is finalized per module in M2–M11. Every tool has a one-line description and a strict JSON schema.
@@ -483,8 +504,11 @@ Rules:
 | `ai:approval-request` | `{requestId, sessionId, tool, kind, summary, diff}` | Write/delete needs a decision |
 | `ai:approval-resolved` | `{requestId, approved}` | Decision made |
 | `ai:done` | `{sessionId, messageId, status}` | Answer finished/stopped/failed |
-| `reminder:fired` | `{module, entityId, title, message, dueDate, dueTime}` | Reminder time reached (todos, habits, schedule, journal, weekly_review) |
+| `reminder:fired` | `{module, entityId, title, message, dueDate, dueTime}` | Reminder time reached (todos, habits, schedule, journal, weekly_review, business bills/subscriptions, automation delivery, focus completion/breaks) |
 | `analysis:weekly-nudge` | `{weekStart, weekEnd, day, time}` | Weekly review nudge claimed for the current week |
+| `automation:changed` | `{action, id?, runId?, status?}` | Automation created/updated/deleted/run/acknowledged (UI refresh) |
+| `automation:result` | `AutomationResult` | Automation run finished (Today banner/banner refresh; manual results toast) |
+| `android:VoiceResult` | `{status: result/partial/error/end, transcript, error}` | Android native speech recognition result/error emitted by MainActivity (transcript/error length-capped) |
 | `backup:progress` | `{runId, stage, percent}` | Backup/restore progress |
 | `sync:changed` | `{action, status?, summary?}` | Cloud Sync status, sync cycle or attachment changes |
 | `server:status` | `{running, port, error}` | Local server state changed |
@@ -509,7 +533,13 @@ A small in-process job runner (ticker + job list, no external dependency):
 | Auto backup | daily at set time (default 02:00) + on start if stale | backup |
 | Daily report | 21:00 local | analysis |
 | Weekly report | Sunday 18:00 local | analysis |
+| Business recurring money | every 60 s tick: bill/subscription reminders (once per due occurrence, before posting) then auto-post due money entries with catch-up caps | business |
+| AI automations | every 30 s tick: claim due slot once and run with timeout/step cap; deliver notification/Today/journal | ai |
+| Focus sessions | every 15 s tick: auto-complete due running/paused sessions (capped elapsed), emit completion/break reminders, log Business time and optional habit check-in | focus |
 | Cloud Sync | every 60 s while open (enabled + auto + configured only) | backupsync |
+
+- AI automations (`internal/ai/automations.go`, `automation_run.go`) run headless tool loops with a policy filter and bounded timeout (2 min) / steps (min of max steps and 12). `read_only` exposes and permits only `KindRead`; `auto_approve` executes writes (audited with `actor=automation`, undoable) but always denies `KindDelete`. Delivery hooks are wired in `main.go`/`automation_hooks.go` (`emitReminder` for notifications, shared journal draft merge that preserves existing fields/tags and never truncates user reflection). Cancelled/deleted runs are acknowledged and never delivered; Stop waits briefly for active runs. Schedules use local time with atomic `last_slot` claims and no catch-up for missed days.
+- Business recurring rules expand upcoming occurrences with bounded caps; due auto-posting uses a mutex and per-rule/run occurrence caps; reminder markers are device-local and claimed atomically.
 
 - Jobs are registered by modules in `Start(ctx)`.
 - Google Calendar and CalDAV two-way sync live in the shared schedule module (`google.go`, `caldav.go`, `sync.go`, `accounts.go`). Google uses user-supplied OAuth desktop client credentials with PKCE S256 + a loopback callback on `127.0.0.1:53682`, `access_type=offline` and `prompt=consent`; access tokens refresh automatically, disconnect revokes the token. Google `events.list` uses `syncToken` incrementally (410 triggers a full resync), and create/update/delete push with `If-Match` ETags. CalDAV discovers collections via PROPFIND principal/calendar-home-set, reads via RFC 6578 `sync-collection` REPORT with `sync-token` (legacy PROPFIND fallback when unsupported), and writes events as iCalendar PUT/DELETE with `If-Match`; passwords use HTTP Basic auth. Local event changes hash the synced fields; conflicts compare local `updated_at` with remote `updated/last-modified` (newer wins, titles reported); remote deletion of a locally edited event keeps the local copy and recreates it remotely. Client ID/secret, Google tokens and per-account CalDAV passwords are stored only in `internal/secrets`; sync tokens and mapping rows are device-local and excluded from Cloud Sync. OAuth URLs are opened through `platformOpenURL` (desktop Wails browser manager, Android `OpenURL` bridge).
@@ -564,7 +594,9 @@ so the same code works on Android where `/data/local/tmp` is not writable.
 
 Backup snapshots exclude Cloud Sync configuration settings (`sync_*`), device-local
 sync metadata tables (`sync_local`, `sync_attachments`, `sync_meta`) and secrets.
-Restore filters those keys as well. See `docs/CLOUD_SYNC.md`.
+Restore filters those keys as well. New M36 tables (`focus_sessions`, `task_dependencies`,
+`tasks.start_date`) are migrated when restoring older backups; journal audio memos live under
+the shared attachments folder and table and restore with the data folder. See `docs/CLOUD_SYNC.md`.
 
 ### 11.3 Cloud Sync (`internal/backupsync`)
 
@@ -590,6 +622,12 @@ Optional multi-device sync reusing a generic encrypted row-replication model:
 6. Device-local tables `sync_local`, `sync_attachments`, `sync_meta` and
    `<dataDir>/sync/device.json` track mappings, hashes, clocks, blob status and device id.
    Changing key/provider/location resets mappings so data uploads fresh into the new space.
+   Terminal-only `focus_sessions` sync (`completed`/`cancelled`; running/paused stay local)
+   prevents duplicate time-entry/habit side effects across devices; `task_dependencies`
+   uses natural key `taskUID|dependsOnTaskUID`; journal audio memos sync as `attachments`
+   rows with `owner_module='journal'` and blobs under `attachments/journal/`.
+   `ai_transcription_provider_id` and `ai_embedding_provider_id` are device-local settings
+   (local provider row IDs never replicate); the model names still sync.
 
 The engine is Wails-free and shared by desktop and Android. See `docs/ANDROID.md` for Android's Keystore-backed secret storage and auto-sync foreground service.
 
@@ -597,11 +635,18 @@ The engine is Wails-free and shared by desktop and Android. See `docs/ANDROID.md
 
 **Settings → Danger zone → Clear all data** deletes only user-selected data groups.
 
-1. `clearSpecs()` defines 17 ordered categories: `projects`, `todos`, `habits`, `notes`,
-   `skills`, `schedule`, `business`, `whiteboards`, `ai_chats`, `ai_providers`, `mcp`,
+1. `clearSpecs()` defines 22 ordered categories: `projects`, `todos`,
+   `planner`, `focus`, `habits`, `journal`, `goals`, `notes`, `skills`, `schedule`, `business`,
+   `whiteboards`, `ai_chats`, `ai_automations`, `ai_providers`, `mcp`,
    `reports`, `tags`, `logs`, `attachments`, `secrets`, `settings`. Each spec lists its
    tables, optional `LIKE` patterns (business tables use `business%`), attachment owner
-   folders and whether it clears settings, secrets or provider key references.
+   folders and whether it clears settings, secrets or provider key references. Business
+   includes `budgets`/`recurring_money_rules`; `ai_automations` clears run history and
+   automations and stops active automation runs before deleting; todos clear includes
+   `task_dependencies`; journal clears its audio memos (`owner_module='journal'`, files under
+   `attachments/journal/`, path-sanitized); the global attachments category also covers
+   journal memos and emits the `journal` change module; `focus` clears session history while
+   keeping Business time entries and habit check-ins; AI categories also stop active streams.
 2. `Runtime.ClearCategories()` counts rows per table plus attachment files, secret
    entries and non-system settings, returning `ClearCategory{Key,Label,Description,Count}`.
 3. `Runtime.ClearData(keys)` validates keys, stops AI streams for AI categories, then in

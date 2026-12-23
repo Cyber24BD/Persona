@@ -182,4 +182,53 @@ CREATE INDEX IF NOT EXISTS idx_time_entries_range ON time_entries(end_at, start_
 CREATE INDEX IF NOT EXISTS idx_payments_date ON payments(date);
 `,
 	},
+	{
+		Version: 4,
+		Name:    "business: budgets and recurring money",
+		SQL: `
+CREATE TABLE IF NOT EXISTS budgets (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	name TEXT NOT NULL DEFAULT '',
+	category_id INTEGER REFERENCES money_categories(id) ON DELETE SET NULL,
+	period TEXT NOT NULL DEFAULT 'monthly' CHECK (period IN ('monthly', 'weekly', 'yearly')),
+	amount REAL NOT NULL,
+	enabled INTEGER NOT NULL DEFAULT 1,
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_budgets_category ON budgets(category_id);
+CREATE INDEX IF NOT EXISTS idx_budgets_category_period ON budgets(category_id, period);
+
+CREATE TABLE IF NOT EXISTS recurring_money_rules (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	name TEXT NOT NULL,
+	kind TEXT NOT NULL CHECK (kind IN ('income', 'expense')),
+	amount REAL NOT NULL,
+	category_id INTEGER REFERENCES money_categories(id) ON DELETE SET NULL,
+	client_id INTEGER REFERENCES clients(id) ON DELETE SET NULL,
+	account_label TEXT NOT NULL DEFAULT '',
+	notes_md TEXT NOT NULL DEFAULT '',
+	frequency TEXT NOT NULL DEFAULT 'monthly' CHECK (frequency IN ('weekly', 'monthly', 'quarterly', 'yearly')),
+	next_date TEXT NOT NULL,
+	end_date TEXT NOT NULL DEFAULT '',
+	auto_post INTEGER NOT NULL DEFAULT 1,
+	is_subscription INTEGER NOT NULL DEFAULT 0,
+	reminder_days INTEGER NOT NULL DEFAULT 3,
+	active INTEGER NOT NULL DEFAULT 1,
+	last_posted_date TEXT NOT NULL DEFAULT '',
+	reminder_fired_for TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_recurring_money_rules_active_next ON recurring_money_rules(active, next_date);
+CREATE INDEX IF NOT EXISTS idx_recurring_money_rules_active_auto_next ON recurring_money_rules(active, auto_post, next_date);
+CREATE INDEX IF NOT EXISTS idx_recurring_money_rules_active_sub ON recurring_money_rules(active, is_subscription);
+
+ALTER TABLE money_entries ADD COLUMN recurring_rule_id INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS idx_money_entries_recurring_rule ON money_entries(recurring_rule_id);
+CREATE INDEX IF NOT EXISTS idx_money_entries_kind_date_category ON money_entries(kind, date, category_id, amount);
+`,
+	},
 }

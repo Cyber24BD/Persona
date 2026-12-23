@@ -8,6 +8,7 @@ type Task struct {
 	ColumnID      int64  `json:"columnId"`
 	Title         string `json:"title"`
 	DescriptionMD string `json:"descriptionMd"`
+	StartDate     string `json:"startDate"`
 	DueDate       string `json:"dueDate"`
 	DueTime       string `json:"dueTime"`
 	ReminderAt    string `json:"reminderAt"`
@@ -54,6 +55,7 @@ type TaskInput struct {
 	DescriptionMD string   `json:"descriptionMd"`
 	ProjectID     int64    `json:"projectId"`
 	ColumnID      int64    `json:"columnId"`
+	StartDate     string   `json:"startDate"`
 	DueDate       string   `json:"dueDate"`
 	DueTime       string   `json:"dueTime"`
 	ReminderAt    string   `json:"reminderAt"`
@@ -94,6 +96,16 @@ type ProjectStats struct {
 	Open      int   `json:"open"`
 }
 
+// ProjectTimelineMeta is the project metadata needed to build a timeline.
+type ProjectTimelineMeta struct {
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	Status    string `json:"status"`
+	StartDate string `json:"startDate"`
+	DueDate   string `json:"dueDate"`
+	Color     string `json:"color"`
+}
+
 // ProjectDirectory is the part of the projects module that todos needs.
 type ProjectDirectory interface {
 	DefaultColumn(projectID int64) (boardID, columnID int64, isDone bool, err error)
@@ -102,4 +114,5 @@ type ProjectDirectory interface {
 	DoneColumn(boardID int64) (columnID int64, found bool, err error)
 	ColumnDone(columnID int64) (bool, error)
 	ProjectMetas() (names map[int64]string, colors map[int64]string, err error)
+	ProjectTimelineMeta(projectID int64) (ProjectTimelineMeta, error)
 }

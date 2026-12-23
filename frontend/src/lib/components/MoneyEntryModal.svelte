@@ -125,6 +125,7 @@
         projectId: Number(projectId) || 0,
         accountLabel: accountLabel.trim(),
         notesMd: notesMd.trim(),
+        recurringRuleId: initial?.recurringRuleId ?? 0,
       };
       let saved = isEdit ? await BusinessService.UpdateMoneyEntry(payload) : await BusinessService.CreateMoneyEntry(payload);
       if (newReceiptData) {

@@ -157,3 +157,52 @@ func (s *TodosService) DeleteComment(id int64) error {
 func (s *TodosService) ListTags() ([]string, error) {
 	return s.rt.Store.ListTags()
 }
+
+// emitDependencyChanged tells open screens that a dependency edge changed on a
+// task and, when the task belongs to a project, on that project too.
+func (s *TodosService) emitDependencyChanged(action string, taskID int64) {
+	emitChanged("todos", action, taskID)
+	if t, err := s.rt.Todos.GetTask(taskID); err == nil && t.ProjectID > 0 {
+		emitChanged("projects", action, t.ProjectID)
+	}
+}
+
+// AddTaskDependency makes one task depend on another task in the same project.
+func (s *TodosService) AddTaskDependency(taskID int64, dependsOnTaskID int64) (todos.TaskDependency, error) {
+	dep, err := s.rt.Todos.AddTaskDependency(taskID, dependsOnTaskID)
+	if err != nil {
+		return todos.TaskDependency{}, err
+	}
+	s.emitDependencyChanged("dependency_added", dep.TaskID)
+	return dep, nil
+}
+
+// RemoveTaskDependency deletes one dependency edge by id.
+func (s *TodosService) RemoveTaskDependency(id int64) error {
+	dep, err := s.rt.Todos.GetTaskDependency(id)
+	if err != nil {
+		return err
+	}
+	if err := s.rt.Todos.RemoveTaskDependency(id); err != nil {
+		return err
+	}
+	s.emitDependencyChanged("dependency_removed", dep.TaskID)
+	return nil
+}
+
+// ListTaskDependencies returns the blocked-by and blocks edges of one task.
+func (s *TodosService) ListTaskDependencies(taskID int64) (todos.TaskDependencies, error) {
+	return s.rt.Todos.ListTaskDependencies(taskID)
+}
+
+// GetProjectTimeline returns the computed Gantt timeline, critical path and
+// warnings for one project. today is YYYY-MM-DD; empty means the local date.
+func (s *TodosService) GetProjectTimeline(projectID int64, today string) (todos.ProjectTimeline, error) {
+	return s.rt.Todos.GetProjectTimeline(projectID, today)
+}
+
+// ListBlockedTasks returns open tasks waiting on unfinished blockers for the
+// Today screen card. today is YYYY-MM-DD; empty means the local date.
+func (s *TodosService) ListBlockedTasks(today string) ([]todos.BlockedTask, error) {
+	return s.rt.Todos.ListBlockedTasks(today)
+}

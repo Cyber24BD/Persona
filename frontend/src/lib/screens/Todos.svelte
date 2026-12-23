@@ -10,6 +10,8 @@
   import type { Project } from "../../../bindings/persona/internal/modules/projects/models";
   import { toneTiles } from "../nav";
   import { onChanged } from "../api/events";
+  import { focus } from "../stores/focus.svelte";
+  import { emptySessionInput } from "../focus";
   import { errorMessage } from "../format";
   import { toasts } from "../toast.svelte";
   import {
@@ -25,7 +27,7 @@
     repeatLabel,
     formatTimestamp,
   } from "../tasks";
-  import { ListChecks, Plus, Search, Check, Calendar, Repeat, Pencil, Trash2, RefreshCw } from "lucide-svelte";
+  import { ListChecks, Plus, Search, Check, Calendar, Repeat, Pencil, Trash2, RefreshCw, Timer, Loader2 } from "lucide-svelte";
 
   type TabId = "today" | "upcoming" | "inbox" | "all" | "completed";
 
@@ -58,6 +60,7 @@
 
   let quickTitle = $state("");
   let quickBusy = $state(false);
+  let focusBusyId = $state<number | null>(null);
 
   let modal = $state<{ taskId: number | null; defaults: Partial<TaskInput> } | null>(null);
   let deleting = $state<Task | null>(null);
@@ -143,6 +146,7 @@
   onMount(() => {
     void load();
     void loadLists();
+    const offFocus = focus.attach();
     const off = onChanged((e) => {
       if (e.module === "todos" || e.module === "projects") {
         void load(true);
@@ -151,6 +155,7 @@
     });
     return () => {
       off();
+      offFocus();
       clearTimeout(searchTimer);
       clearTimeout(clickTimer);
     };
@@ -251,6 +256,28 @@
       taskId: null,
       defaults: { dueDate, projectId: Number(projectId) > 0 ? Number(projectId) : 0, priority: Number(priority) > 0 ? Number(priority) : 0 },
     };
+  }
+
+  async function startFocusTask(t: Task) {
+    if (focusBusyId != null) return;
+    focusBusyId = t.id;
+    try {
+      const sess = await focus.start(
+        emptySessionInput({
+          label: t.title.slice(0, 200),
+          taskId: t.id,
+          projectId: t.projectId > 0 ? t.projectId : 0,
+          // 0 applies the saved default focus length and break length.
+          plannedMin: 0,
+          breakMin: 0,
+        }),
+      );
+      toasts.success(`Focus started — ${sess.plannedMin} min for "${t.title}"`);
+    } catch (err) {
+      toasts.error(errorMessage(err));
+    } finally {
+      focusBusyId = null;
+    }
   }
 
   async function toggleComplete(t: Task) {
@@ -359,12 +386,12 @@
 </PageHeader>
 
 <div class="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-line">
-  <div class="flex items-center gap-1" role="tablist" aria-label="Todo views">
+  <div class="flex max-w-full items-center gap-1 overflow-x-auto [-webkit-overflow-scrolling:touch]" role="tablist" aria-label="Todo views">
     {#each tabs as tb (tb.id)}
       <button
         role="tab"
         aria-selected={tab === tb.id}
-        class="relative px-3 py-2 text-[13px] font-medium transition {tab === tb.id ? 'text-ink' : 'text-muted hover:text-ink'}"
+        class="relative shrink-0 whitespace-nowrap px-3 py-2 text-[13px] font-medium transition {tab === tb.id ? 'text-ink' : 'text-muted hover:text-ink'}"
         onclick={() => selectTab(tb.id)}
       >
         {tb.label}
@@ -387,7 +414,7 @@
       />
     </div>
     <select
-      class="input !h-9 !w-auto !py-1.5 !text-xs"
+      class="input !h-9 !w-auto max-w-full !min-w-0 !py-1.5 !text-xs"
       value={projectId}
       aria-label="Filter by project"
       onchange={(e) => {
@@ -401,7 +428,7 @@
       {/each}
     </select>
     <select
-      class="input !h-9 !w-auto !py-1.5 !text-xs"
+      class="input !h-9 !w-auto max-w-full !min-w-0 !py-1.5 !text-xs"
       value={priority}
       aria-label="Filter by priority"
       onchange={(e) => {
@@ -415,7 +442,7 @@
       {/each}
     </select>
     <select
-      class="input !h-9 !w-auto !py-1.5 !text-xs"
+      class="input !h-9 !w-auto max-w-full !min-w-0 !py-1.5 !text-xs"
       value={tag}
       aria-label="Filter by tag"
       onchange={(e) => {
@@ -492,7 +519,7 @@
           {@const di = dueInfo(t.dueDate, todayISO(), t.status === "done")}
           <div class="group flex items-start gap-2 border-t border-line px-3 py-2 transition first:border-t-0 hover:bg-surface2/40 sm:px-4">
             <button
-              class="-ml-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center"
+              class="-ml-1 -mt-1 flex h-9 w-9 shrink-0 items-center justify-center min-[900px]:h-8 min-[900px]:w-8"
               aria-label={t.status === "done" ? "Reopen task" : "Complete task"}
               aria-pressed={t.status === "done"}
               onclick={() => toggleComplete(t)}
@@ -551,8 +578,19 @@
               </div>
             </div>
             <div class="flex shrink-0 items-center gap-0.5 opacity-100 transition focus-within:opacity-100 min-[900px]:opacity-0 min-[900px]:group-hover:opacity-100">
+              {#if t.status !== "done"}
+                <button
+                  class="btn-ghost !h-9 !w-9 !px-0 min-[900px]:!h-8 min-[900px]:!w-8 {focus.active?.taskId === t.id ? '!text-violet' : ''}"
+                  title={focus.active?.taskId === t.id ? "Focus session active for this task" : "Start a focus session for this task"}
+                  aria-label={`Start focus for ${t.title}`}
+                  disabled={focusBusyId === t.id}
+                  onclick={() => void startFocusTask(t)}
+                >
+                  {#if focusBusyId === t.id}<Loader2 size={13} class="animate-spin" />{:else}<Timer size={13} />{/if}
+                </button>
+              {/if}
               <button
-                class="btn-ghost !h-8 !w-8 !px-0"
+                class="btn-ghost !h-9 !w-9 !px-0 min-[900px]:!h-8 min-[900px]:!w-8"
                 title="Edit title inline"
                 aria-label="Edit title inline"
                 onclick={() => startEdit(t)}
@@ -560,7 +598,7 @@
                 <Pencil size={13} />
               </button>
               <button
-                class="btn-ghost !h-8 !w-8 !px-0 hover:!bg-badsoft hover:!text-bad"
+                class="btn-ghost !h-9 !w-9 !px-0 hover:!bg-badsoft hover:!text-bad min-[900px]:!h-8 min-[900px]:!w-8"
                 title="Delete task"
                 aria-label="Delete task"
                 onclick={() => (deleting = t)}

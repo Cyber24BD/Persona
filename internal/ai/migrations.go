@@ -95,4 +95,49 @@ CREATE TABLE IF NOT EXISTS note_embeddings (
 );
 `,
 	},
+	{
+		Version: 2,
+		Name:    "ai: automations and runs",
+		SQL: `
+CREATE TABLE IF NOT EXISTS ai_automations (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	name TEXT NOT NULL,
+	prompt TEXT NOT NULL,
+	schedule_kind TEXT NOT NULL CHECK(schedule_kind IN ('daily','weekdays','weekly','monthly')),
+	time_of_day TEXT NOT NULL DEFAULT '08:00',
+	weekday INTEGER NOT NULL DEFAULT 0,
+	day_of_month INTEGER NOT NULL DEFAULT 1,
+	provider_id INTEGER NOT NULL DEFAULT 0,
+	model TEXT NOT NULL DEFAULT '',
+	approval_policy TEXT NOT NULL DEFAULT 'read_only' CHECK(approval_policy IN ('read_only','auto_approve')),
+	deliver_notification INTEGER NOT NULL DEFAULT 1,
+	deliver_today INTEGER NOT NULL DEFAULT 1,
+	deliver_journal INTEGER NOT NULL DEFAULT 0,
+	enabled INTEGER NOT NULL DEFAULT 1,
+	last_slot TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_ai_automations_enabled ON ai_automations(enabled);
+
+CREATE TABLE IF NOT EXISTS ai_automation_runs (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	automation_id INTEGER NOT NULL REFERENCES ai_automations(id) ON DELETE CASCADE,
+	automation_name TEXT NOT NULL DEFAULT '',
+	trigger TEXT NOT NULL DEFAULT 'schedule',
+	status TEXT NOT NULL DEFAULT 'running',
+	output_md TEXT NOT NULL DEFAULT '',
+	error TEXT NOT NULL DEFAULT '',
+	tool_calls INTEGER NOT NULL DEFAULT 0,
+	run_date TEXT NOT NULL DEFAULT '',
+	started_at TEXT NOT NULL,
+	finished_at TEXT NOT NULL DEFAULT '',
+	acknowledged INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_ai_automation_runs_automation ON ai_automation_runs(automation_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_ai_automation_runs_visible ON ai_automation_runs(run_date, acknowledged, automation_id, status);
+`,
+	},
 }

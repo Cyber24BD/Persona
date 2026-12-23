@@ -15,7 +15,9 @@
     plannerKinds,
     timeToMinutes,
   } from "../planner";
-  import { CalendarClock, Clock, Loader2, Save, Trash2 } from "lucide-svelte";
+  import { focus } from "../stores/focus.svelte";
+  import { emptySessionInput } from "../focus";
+  import { CalendarClock, Clock, Loader2, Save, Timer, Trash2 } from "lucide-svelte";
 
   let {
     date,
@@ -50,6 +52,7 @@
   let done = $state(initial.done);
   let busy = $state(false);
   let deleting = $state(false);
+  let starting = $state(false);
   let error = $state("");
 
   const editing = untrack(() => block !== null);
@@ -128,6 +131,32 @@
     }
   }
 
+  async function startFocus() {
+    if (!block || busy || deleting || starting) return;
+    error = "";
+    const dur = timeToMinutes(endTime) - timeToMinutes(startTime);
+    const plannedMin = dur >= 5 ? Math.min(180, Math.round(dur)) : focus.settings.plannedMin || 25;
+    starting = true;
+    try {
+      const sess = await focus.start(
+        emptySessionInput({
+          label: (title.trim() || block.title || "Focus session").slice(0, 200),
+          taskId: taskId > 0 ? taskId : 0,
+          plannerBlockId: block.id,
+          plannedMin,
+          // 0 applies the saved default break length in the backend.
+          breakMin: 0,
+        }),
+      );
+      toasts.success(`Focus started — ${sess.plannedMin} min`);
+      onclose();
+    } catch (err) {
+      error = errorMessage(err);
+    } finally {
+      starting = false;
+    }
+  }
+
   async function remove() {
     if (!block || busy || deleting) return;
     deleting = true;
@@ -149,7 +178,7 @@
   subtitle={editing
     ? "Adjust the time, notes, category or linked task. Moving across another block is blocked."
     : "Reserve a clear stretch of time. Link an open task to complete both together."}
-  onclose={busy || deleting ? () => {} : onclose}
+  onclose={busy || deleting || starting ? () => {} : onclose}
   wide
 >
   <form class="space-y-4" onsubmit={save}>
@@ -280,16 +309,24 @@
 
     <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
       {#if editing}
-        <button type="button" class="btn-danger !h-9 !px-3" onclick={() => void remove()} disabled={busy || deleting}>
-          {#if deleting}<Loader2 size={13} class="animate-spin" />{:else}<Trash2 size={13} />{/if}
-          Delete block
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" class="btn-danger !h-9 !px-3" onclick={() => void remove()} disabled={busy || deleting || starting}>
+            {#if deleting}<Loader2 size={13} class="animate-spin" />{:else}<Trash2 size={13} />{/if}
+            Delete block
+          </button>
+          {#if block}
+            <button type="button" class="btn-secondary !h-9 !px-3" onclick={() => void startFocus()} disabled={busy || deleting || starting} title="Start a focus session linked to this block">
+              {#if starting}<Loader2 size={13} class="animate-spin" />{:else}<Timer size={13} />{/if}
+              Start focus
+            </button>
+          {/if}
+        </div>
       {:else}
         <span class="inline-flex items-center gap-1.5 text-[11px] text-muted"><CalendarClock size={12} /> Stored locally with your day plan</span>
       {/if}
       <div class="flex items-center gap-2">
-        <button type="button" class="btn-secondary" onclick={onclose} disabled={busy || deleting}>Cancel</button>
-        <button type="submit" class="btn-accent" disabled={busy || deleting}>
+        <button type="button" class="btn-secondary" onclick={onclose} disabled={busy || deleting || starting}>Cancel</button>
+        <button type="submit" class="btn-accent" disabled={busy || deleting || starting}>
           {#if busy}<Loader2 size={14} class="animate-spin" />{:else}<Save size={14} />{/if}
           {editing ? "Save block" : "Add block"}
         </button>

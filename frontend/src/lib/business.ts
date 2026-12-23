@@ -1,4 +1,6 @@
 import type {
+  Budget,
+  BudgetInput,
   Client,
   ClientInput,
   Deal,
@@ -9,6 +11,8 @@ import type {
   MoneyEntryInput,
   Product,
   ProductInput,
+  RecurringRule,
+  RecurringRuleInput,
   TimeEntry,
   TimeEntryInput,
 } from "../../bindings/persona/internal/modules/business/models";
@@ -222,6 +226,7 @@ export function emptyMoneyEntryInput(overrides: Partial<MoneyEntryInput> = {}): 
     projectId: 0,
     accountLabel: "",
     notesMd: "",
+    recurringRuleId: 0,
     ...overrides,
   };
 }
@@ -237,6 +242,7 @@ export function moneyEntryToInput(m: MoneyEntry): MoneyEntryInput {
     projectId: m.projectId,
     accountLabel: m.accountLabel,
     notesMd: m.notesMd,
+    recurringRuleId: m.recurringRuleId ?? 0,
   };
 }
 
@@ -271,4 +277,123 @@ export function timeEntryToInput(t: TimeEntry): TimeEntryInput {
     hourlyRate: t.hourlyRate,
     invoiced: t.invoiced,
   };
+}
+
+// --- Budgets ---
+
+export const budgetPeriods = [
+  { value: "monthly", label: "Monthly" },
+  { value: "weekly", label: "Weekly" },
+  { value: "yearly", label: "Yearly" },
+];
+
+export function budgetPeriodLabel(value: string): string {
+  return budgetPeriods.find((p) => p.value === value)?.label ?? "Monthly";
+}
+
+export function budgetStatusMeta(status: string): { label: string; chip: string; bar: string } {
+  switch (status) {
+    case "over":
+      return { label: "Over budget", chip: "chip-bad", bar: "bg-bad" };
+    case "warning":
+      return { label: "Near limit", chip: "chip-warn", bar: "bg-warn" };
+    default:
+      return { label: "On track", chip: "chip-ok", bar: "bg-ok" };
+  }
+}
+
+export function formatPercent(value: number | null | undefined): string {
+  const p = Math.max(0, Number(value) || 0);
+  const rounded = Math.round(p * 10) / 10;
+  return `${rounded % 1 === 0 ? rounded.toFixed(0) : rounded.toFixed(1)}%`;
+}
+
+export function emptyBudgetInput(overrides: Partial<BudgetInput> = {}): BudgetInput {
+  return {
+    id: 0,
+    name: "",
+    categoryId: 0,
+    period: "monthly",
+    amount: 0,
+    enabled: true,
+    ...overrides,
+  };
+}
+
+export function budgetToInput(b: Budget): BudgetInput {
+  return {
+    id: b.id,
+    name: b.name,
+    categoryId: b.categoryId,
+    period: b.period,
+    amount: b.amount,
+    enabled: b.enabled,
+  };
+}
+
+// --- Recurring money, bills and subscriptions ---
+
+export const ruleFrequencies = [
+  { value: "weekly", label: "Weekly" },
+  { value: "monthly", label: "Monthly" },
+  { value: "quarterly", label: "Quarterly" },
+  { value: "yearly", label: "Yearly" },
+];
+
+export function frequencyLabel(value: string): string {
+  return ruleFrequencies.find((f) => f.value === value)?.label ?? value;
+}
+
+export function emptyRecurringRuleInput(overrides: Partial<RecurringRuleInput> = {}): RecurringRuleInput {
+  return {
+    id: 0,
+    name: "",
+    kind: "expense",
+    amount: 0,
+    categoryId: 0,
+    clientId: 0,
+    accountLabel: "",
+    notesMd: "",
+    frequency: "monthly",
+    nextDate: "",
+    endDate: "",
+    autoPost: true,
+    isSubscription: false,
+    reminderDays: 3,
+    active: true,
+    ...overrides,
+  };
+}
+
+export function recurringRuleToInput(r: RecurringRule): RecurringRuleInput {
+  return {
+    id: r.id,
+    name: r.name,
+    kind: r.kind,
+    amount: r.amount,
+    categoryId: r.categoryId,
+    clientId: r.clientId,
+    accountLabel: r.accountLabel,
+    notesMd: r.notesMd,
+    frequency: r.frequency,
+    nextDate: r.nextDate,
+    endDate: r.endDate,
+    autoPost: r.autoPost,
+    isSubscription: r.isSubscription,
+    reminderDays: r.reminderDays,
+    active: r.active,
+  };
+}
+
+export function daysUntilLabel(days: number | null | undefined): string {
+  const d = Number(days) || 0;
+  if (d < 0) return `${Math.abs(d)}d overdue`;
+  if (d === 0) return "Today";
+  if (d === 1) return "Tomorrow";
+  return `In ${d} days`;
+}
+
+export function currentMonth(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }

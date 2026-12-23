@@ -153,10 +153,15 @@ func (s *AppService) GetSettings() (map[string]string, error) {
 	return settings, nil
 }
 
-// SearchAll searches projects, todos, journal entries, notes, habits and
-// clients for the command palette universal search.
+// SearchAll searches the workspace for the command palette universal search.
 func (s *AppService) SearchAll(query string, limit int) ([]app.SearchHit, error) {
 	return s.runtime.SearchAll(query, limit)
+}
+
+// SearchAllFiltered searches the workspace with an optional module filter
+// (projects, todos, journal, goals, notes, habits or business).
+func (s *AppService) SearchAllFiltered(query string, module string, limit int) ([]app.SearchHit, error) {
+	return s.runtime.SearchAllFiltered(query, module, limit)
 }
 
 func (s *AppService) SetSetting(key, value string) error {

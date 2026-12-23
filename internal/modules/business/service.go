@@ -1,12 +1,14 @@
 package business
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
 	"math"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -29,6 +31,14 @@ type Service struct {
 	dataDir         string
 	attachDir       string
 	fetchAttachment func(int64) error
+
+	// Budgets, recurring money rules and bill reminders.
+	recurringMu      sync.Mutex
+	bgMu             sync.Mutex
+	bgCancel         context.CancelFunc
+	bgDone           chan struct{}
+	billReminderMu   sync.Mutex
+	billReminderHook func(BillReminder)
 }
 
 // NewService builds the business service. dataDir is Persona's data folder;
@@ -68,6 +78,17 @@ func nullID(id int64) any {
 
 func round2(v float64) float64 {
 	return math.Round(v*100) / 100
+}
+
+func nonNegativeID(id int64) int64 {
+	if id < 0 {
+		return 0
+	}
+	return id
+}
+
+func escapeLikePattern(v string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(v)
 }
 
 func validHexColor(c string) bool {

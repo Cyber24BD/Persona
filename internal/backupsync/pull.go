@@ -150,6 +150,14 @@ func (e *engine) applyRemoteSnapshot(snap remoteSnap) (applyOutcome, error) {
 	}
 	p := snap.payload
 	remoteHash := snap.hash
+	if !p.Deleted && snap.table == "focus_sessions" {
+		// Running/paused focus sessions are device-local (see spec CanSync);
+		// never apply them from another device even if a stale or crafted
+		// payload arrives.
+		if !focusStateSyncable(strVal(p.Data["state"])) {
+			return applyOutcome{applied: true, skipped: 1}, nil
+		}
+	}
 
 	m, exists, err := getMappingByUID(e.db.DB(), snap.table, snap.uid)
 	if err != nil {

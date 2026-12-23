@@ -10,6 +10,7 @@
   import ArticleEditor from "../components/ArticleEditor.svelte";
   import CollaboratorModal from "../components/CollaboratorModal.svelte";
   import ProjectUpdateModal from "../components/ProjectUpdateModal.svelte";
+  import ProjectTimeline from "../components/ProjectTimeline.svelte";
   import * as ProjectsService from "../../../bindings/persona/projectsservice";
   import * as TodosService from "../../../bindings/persona/todosservice";
   import type { Project, Column, Collaborator, ProjectUpdate, TagCount } from "../../../bindings/persona/internal/modules/projects/models";
@@ -66,7 +67,7 @@
   let loading = $state(true);
   let refreshing = $state(false);
   let error = $state("");
-  let tab = $state<"board" | "list" | "about">("board");
+  let tab = $state<"board" | "list" | "timeline" | "about">("board");
   let selectedBoardId = $state(0);
   let today = $state(todayISO());
   let allProjects = $state<Project[]>([]);
@@ -121,9 +122,10 @@
   const client = $derived(ws?.client ?? null);
   const hasClient = $derived((client?.id ?? 0) > 0);
   const Icon = $derived(projectIcon(project?.icon ?? "folder"));
-  const tabs: { id: "board" | "list" | "about"; label: string }[] = [
+  const tabs: { id: "board" | "list" | "timeline" | "about"; label: string }[] = [
     { id: "board", label: "Board" },
     { id: "list", label: "List" },
+    { id: "timeline", label: "Timeline" },
     { id: "about", label: "About" },
   ];
 
@@ -689,10 +691,10 @@
   </div>
 
   <!-- Tabs -->
-  <div class="mb-4 flex items-center gap-1 border-b border-line">
+  <div class="mb-4 flex max-w-full items-center gap-1 overflow-x-auto border-b border-line [-webkit-overflow-scrolling:touch]">
     {#each tabs as t (t.id)}
       <button
-        class="relative inline-flex min-h-8 items-center px-3 py-2 text-[13px] font-medium transition {tab === t.id ? 'text-ink' : 'text-muted hover:text-ink'}"
+        class="relative inline-flex min-h-8 shrink-0 items-center whitespace-nowrap px-3 py-2 text-[13px] font-medium transition {tab === t.id ? 'text-ink' : 'text-muted hover:text-ink'}"
         aria-pressed={tab === t.id}
         onclick={() => (tab = t.id)}
       >
@@ -946,6 +948,8 @@
         {/each}
       </div>
     {/if}
+  {:else if tab === "timeline"}
+    <ProjectTimeline projectId={projectId} onopenTask={openTask} />
   {:else}
     <!-- About tab -->
     <div class="grid gap-5 lg:grid-cols-5">

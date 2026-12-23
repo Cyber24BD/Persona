@@ -22,8 +22,18 @@ func (m *Module) Name() string { return "business" }
 // Migrations returns the business tables.
 func (m *Module) Migrations() []store.Migration { return migrations }
 
-// Start does nothing: business has no background jobs yet.
-func (m *Module) Start(context.Context) error { return nil }
+// Start begins the recurring money and bill reminder scan loop.
+func (m *Module) Start(ctx context.Context) error {
+	if m.svc != nil {
+		m.svc.startBackground(ctx)
+	}
+	return nil
+}
 
-// Stop does nothing.
-func (m *Module) Stop(context.Context) error { return nil }
+// Stop ends the background scan loop.
+func (m *Module) Stop(context.Context) error {
+	if m.svc != nil {
+		m.svc.stopBackground()
+	}
+	return nil
+}

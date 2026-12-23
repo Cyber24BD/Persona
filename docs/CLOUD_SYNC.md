@@ -22,14 +22,19 @@ Cloud Sync is end-to-end encrypted on device:
 
 ## What syncs
 
-- All user data across modules: projects, boards, tasks, habits, notes, skills,
-  business records, calendar events, whiteboards, AI chats, tags, attachments
+- All user data across modules: projects, boards, tasks (including `start_date` and
+  `task_dependencies`), habits, notes (including audio memo attachments), skills,
+  business records (including budgets, recurring money rules and money-entry
+  recurring links), calendar events, whiteboards, AI chats, AI automations and
+  their run history, completed/cancelled focus sessions, tags, attachments
   metadata and so on.
 - Non-secret settings (preferences, theme, module options).
 - Attachment files are uploaded as encrypted, content-addressed blobs. Metadata
   syncs immediately; files download on demand when you open a preview, from the
   pending attachments list in **Backup & Data**, or with **Download all**.
-  Undownloaded files show as **ready to sync** placeholders.
+  Undownloaded files show as **ready to sync** placeholders. Journal audio memos
+  use the shared attachments table (`owner_module='journal'`) and download into
+  `attachments/journal/`.
 
 Never synced:
 
@@ -39,7 +44,17 @@ Never synced:
 - Operational logs (`activity_log`, `audit_log`, `mcp_call_log`, reminder fire
   records), schema metadata and device-local sync metadata.
 - Device-local columns such as attachment stored filenames, reminder-fired
-  markers, ICS sync status and AI/MCP secret references.
+  markers (including `recurring_money_rules.reminder_fired_for` and
+  `focus_sessions.break_fired_at`), ICS sync status and AI/MCP secret references.
+- Local provider-id binding settings (`ai_transcription_provider_id`,
+  `ai_embedding_provider_id`) because local `ai_providers` row IDs differ per
+  device; model names still sync.
+- Running/paused focus sessions are never synced (`focus_sessions` only replicates
+  `completed`/`cancelled` rows, and the pull engine skips non-terminal remote
+  payloads) so another device's focus ticker cannot auto-complete a session and
+  duplicate Business time entries or habit check-ins.
+- The derived workspace search index (`search_docs`, `search_fts`) is rebuilt
+  locally from source tables and is never uploaded or synced.
 
 ## Conflict handling
 
@@ -54,9 +69,9 @@ references to global sync UUIDs, and replicates deletes as tombstones.
 - If both sides changed the same item, last-writer-wins using
   `(clock, deviceId)` resolves it deterministically.
 - Seeded rows and natural keys (tags, categories, habit logs, event links,
-  reports, AI models and similar) resolve to the same identity across devices.
-  Fresh devices rebind stale or deleted local mappings instead of creating
-  duplicates.
+  reports, AI models, `task_dependencies` edges and similar) resolve to the same
+  identity across devices. Fresh devices rebind stale or deleted local mappings
+  instead of creating duplicates.
 - If a remote write is rejected by the provider's compare-and-swap, the sync
   cycle retries with fresh state (up to 5 attempts).
 

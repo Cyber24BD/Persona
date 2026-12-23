@@ -32,23 +32,24 @@ type attachRule struct {
 }
 
 type clearSpec struct {
-	key           string
-	label         string
-	description   string
-	tables        []string
-	countSQL      []string
-	attachments   []attachRule
-	allFiles      bool
-	settings      bool
-	secrets       []string
-	secretQueries []string
-	providerRefs  bool
-	tagModules    []string
-	activity      []string
-	linkModules   []string
-	stopAI        bool
-	syncMCP       bool
-	modules       []string
+	key             string
+	label           string
+	description     string
+	tables          []string
+	countSQL        []string
+	attachments     []attachRule
+	allFiles        bool
+	settings        bool
+	secrets         []string
+	secretQueries   []string
+	providerRefs    bool
+	tagModules      []string
+	activity        []string
+	linkModules     []string
+	stopAI          bool
+	stopAutomations bool
+	syncMCP         bool
+	modules         []string
 }
 
 // appSecretKeys are the app-level secret names stored outside the database.
@@ -83,8 +84,8 @@ func clearSpecs() []clearSpec {
 		{
 			key:         "todos",
 			label:       "Todos & tasks",
-			description: "All tasks, checklist items and comments, including cards that belong to projects.",
-			tables:      []string{"task_checklist_items", "task_comments", "tasks"},
+			description: "All tasks, checklist items, comments and task dependencies, including cards that belong to projects.",
+			tables:      []string{"task_dependencies", "task_checklist_items", "task_comments", "tasks"},
 			tagModules:  []string{"todos"},
 			activity:    []string{"todos"},
 			linkModules: []string{"todos"},
@@ -99,6 +100,13 @@ func clearSpecs() []clearSpec {
 			modules:     []string{"planner"},
 		},
 		{
+			key:         "focus",
+			label:       "Focus sessions",
+			description: "Pomodoro/focus session timer history. Business time entries and habit check-ins created by sessions stay.",
+			tables:      []string{"focus_sessions"},
+			modules:     []string{"focus", "business", "habits", "planner"},
+		},
+		{
 			key:         "habits",
 			label:       "Habits & quit tracking",
 			description: "Habits, check-ins, quit slips and resisted urges.",
@@ -111,8 +119,9 @@ func clearSpecs() []clearSpec {
 		{
 			key:         "journal",
 			label:       "Journal entries",
-			description: "Daily journal entries, reflections, moods, gratitudes and their tags.",
+			description: "Daily journal entries, reflections, moods, gratitudes, audio memos and their tags.",
 			tables:      []string{"journal_entries"},
+			attachments: []attachRule{{owner: "journal", dir: "journal"}},
 			tagModules:  []string{"journal"},
 			activity:    []string{"journal"},
 			modules:     []string{"journal"},
@@ -160,8 +169,9 @@ func clearSpecs() []clearSpec {
 		{
 			key:         "business",
 			label:       "Business",
-			description: "Clients, deals, products, invoices, payments, money entries, time entries and receipts.",
+			description: "Clients, deals, products, invoices, payments, money entries, budgets, recurring bills, subscriptions, time entries and receipts.",
 			tables: []string{
+				"budgets", "recurring_money_rules",
 				"invoice_items", "payments", "invoices", "deals", "money_entries", "time_entries",
 				"products", "money_categories", "deal_stages", "clients",
 			},
@@ -187,13 +197,22 @@ func clearSpecs() []clearSpec {
 			modules:     []string{"ai"},
 		},
 		{
-			key:          "ai_providers",
-			label:        "AI providers & models",
-			description:  "Providers, fetched model lists and their stored API keys.",
-			tables:       []string{"ai_models", "ai_providers"},
-			providerRefs: true,
-			stopAI:       true,
-			modules:      []string{"ai"},
+			key:             "ai_automations",
+			label:           "AI automations & run history",
+			description:     "Scheduled AI jobs, their prompts and saved run results.",
+			tables:          []string{"ai_automation_runs", "ai_automations"},
+			stopAutomations: true,
+			modules:         []string{"ai"},
+		},
+		{
+			key:             "ai_providers",
+			label:           "AI providers & models",
+			description:     "Providers, fetched model lists and their stored API keys.",
+			tables:          []string{"ai_models", "ai_providers"},
+			providerRefs:    true,
+			stopAI:          true,
+			stopAutomations: true,
+			modules:         []string{"ai"},
 		},
 		{
 			key:         "mcp",
@@ -227,9 +246,9 @@ func clearSpecs() []clearSpec {
 		{
 			key:         "attachments",
 			label:       "Attachment files",
-			description: "Every stored attachment row and file, including note, skill and receipt files. Clearing Notes, Skills or Business already removes their own attachments.",
+			description: "Every stored attachment row and file, including note, skill, receipt and journal audio memo files. Clearing Notes, Skills, Business or Journal already removes their own attachments.",
 			allFiles:    true,
-			modules:     []string{"notes", "skills", "business"},
+			modules:     []string{"notes", "skills", "business", "journal"},
 		},
 		{
 			key:           "secrets",
@@ -380,7 +399,7 @@ func (rt *Runtime) ClearData(keys []string) (ClearResult, error) {
 		return res, errors.New("choose at least one category to clear")
 	}
 
-	stopAI, syncMCP, allFiles := false, false, false
+	stopAI, stopAutomations, syncMCP, allFiles := false, false, false, false
 	var secretKeysToDelete []string
 	addSecret := func(key string) {
 		key = strings.TrimSpace(key)
@@ -397,6 +416,9 @@ func (rt *Runtime) ClearData(keys []string) (ClearResult, error) {
 	for _, spec := range selected {
 		if spec.stopAI {
 			stopAI = true
+		}
+		if spec.stopAutomations {
+			stopAutomations = true
 		}
 		if spec.syncMCP {
 			syncMCP = true
@@ -423,6 +445,9 @@ func (rt *Runtime) ClearData(keys []string) (ClearResult, error) {
 	}
 	if stopAI {
 		rt.AI.StopAll()
+	}
+	if stopAutomations {
+		rt.AI.StopAutomationRuns()
 	}
 
 	tx, err := rt.Store.DB().Begin()
@@ -460,7 +485,9 @@ func (rt *Runtime) ClearData(keys []string) (ClearResult, error) {
 					rows.Close()
 					return res, err
 				}
-				files = append(files, filepath.Join(rt.Paths.Attachments, dirByOwner[owner], stored))
+				if f := attachmentFilePath(rt.Paths.Attachments, dirByOwner[owner], stored); f != "" {
+					files = append(files, f)
+				}
 			}
 			if err := rows.Err(); err != nil {
 				rows.Close()
@@ -484,7 +511,9 @@ func (rt *Runtime) ClearData(keys []string) (ClearResult, error) {
 					rows.Close()
 					return res, err
 				}
-				files = append(files, filepath.Join(rt.Paths.Attachments, attachDirForOwner(owner), stored))
+				if f := attachmentFilePath(rt.Paths.Attachments, attachDirForOwner(owner), stored); f != "" {
+					files = append(files, f)
+				}
 			}
 			if err := rows.Err(); err != nil {
 				rows.Close()
@@ -668,4 +697,25 @@ func attachDirForOwner(owner string) string {
 	default:
 		return owner
 	}
+}
+
+// attachmentFilePath resolves a stored attachment file strictly inside its
+// owner folder. stored_name comes from the database (and can arrive through a
+// tampered backup or restored row), so path components are always stripped;
+// an unsafe/empty name returns "" instead of escaping the attachments folder.
+func attachmentFilePath(attachmentsDir, ownerDir, stored string) string {
+	stored = strings.TrimSpace(stored)
+	if stored == "" {
+		return ""
+	}
+	base := filepath.Base(strings.ReplaceAll(stored, "\\", "/"))
+	if base == "" || base == "." || base == ".." || base == string(filepath.Separator) {
+		return ""
+	}
+	// Only the final path component is kept for the owner folder too.
+	ownerDir = filepath.Base(strings.TrimSpace(ownerDir))
+	if ownerDir == "" || ownerDir == "." || ownerDir == ".." || ownerDir == string(filepath.Separator) {
+		ownerDir = "misc"
+	}
+	return filepath.Join(attachmentsDir, ownerDir, base)
 }

@@ -5,12 +5,12 @@
   import ConfirmDialog from "./ConfirmDialog.svelte";
   import * as TodosService from "../../../bindings/persona/todosservice";
   import * as ProjectsService from "../../../bindings/persona/projectsservice";
-  import type { Task, TaskInput, ChecklistItem, Comment } from "../../../bindings/persona/internal/modules/todos/models";
+  import type { Task, TaskInput, ChecklistItem, Comment, TaskDependencies } from "../../../bindings/persona/internal/modules/todos/models";
   import type { Project, Board } from "../../../bindings/persona/internal/modules/projects/models";
   import { errorMessage } from "../format";
   import { toasts } from "../toast.svelte";
-  import { priorities, repeatOptions, isoToLocalInput, localInputToISO, formatTimestamp, emptyTaskInput, taskToInput } from "../tasks";
-  import { X, Plus, Trash2, Check, MessageSquare } from "lucide-svelte";
+  import { priorities, repeatOptions, isoToLocalInput, localInputToISO, formatTimestamp, formatDay, todayISO, emptyTaskInput, taskToInput } from "../tasks";
+  import { X, Plus, Trash2, Check, MessageSquare, Link2, Calendar } from "lucide-svelte";
 
   let {
     taskId = null,
@@ -42,6 +42,15 @@
   let confirmDelete = $state(false);
   let deleting = $state(false);
 
+  let deps = $state<TaskDependencies | null>(null);
+  let depsLoading = $state(false);
+  let depsError = $state("");
+  let depsBusy = $state(false);
+  let depCandidates = $state<Task[]>([]);
+  let depPick = $state(0);
+  let blockedExpanded = $state(false);
+  let blocksExpanded = $state(false);
+
   const isNew = $derived(taskId == null);
   const modalTitle = $derived(isNew ? "New task" : "Task details");
   const currentBoard = $derived(boards.find((b) => b.id === boardId) ?? null);
@@ -49,6 +58,13 @@
   const checklistItems = $derived(task?.checklist ?? []);
   const comments = $derived(task?.comments ?? []);
   const doneCount = $derived(checklistItems.filter((c) => c.done).length);
+  const blockedBy = $derived(deps?.blockedBy ?? []);
+  const blocks = $derived(deps?.blocks ?? []);
+  const visibleBlockedBy = $derived(blockedExpanded ? blockedBy : blockedBy.slice(0, 6));
+  const visibleBlocks = $derived(blocksExpanded ? blocks : blocks.slice(0, 6));
+  const depChoices = $derived(
+    depCandidates.filter((c) => c.id !== task?.id && !blockedBy.some((d) => d.dependsOnTaskId === c.id)),
+  );
 
   onMount(() => {
     if (taskId != null) {
@@ -69,10 +85,70 @@
       reminderLocal = isoToLocalInput(t.reminderAt);
       boardId = t.boardId;
       if (t.projectId > 0) await loadBoards(t.projectId, t.boardId, false);
+      await loadDependencies(t.id, t.projectId);
     } catch (e) {
       error = errorMessage(e);
     } finally {
       loading = false;
+    }
+  }
+
+  async function loadDependencies(id: number, projectId: number) {
+    depsLoading = true;
+    depsError = "";
+    try {
+      deps = await TodosService.ListTaskDependencies(id);
+      if (projectId > 0) {
+        const list = await TodosService.ListTasks({
+          view: "project",
+          projectId,
+          boardId: 0,
+          columnId: 0,
+          tag: "",
+          priority: 0,
+          search: "",
+          today: todayISO(),
+        });
+        depCandidates = list ?? [];
+      } else {
+        depCandidates = [];
+      }
+      depPick = 0;
+    } catch (e) {
+      depsError = errorMessage(e);
+    } finally {
+      depsLoading = false;
+    }
+  }
+
+  async function addDependency() {
+    if (!task || depsBusy || depPick <= 0) return;
+    depsBusy = true;
+    depsError = "";
+    try {
+      await TodosService.AddTaskDependency(task.id, depPick);
+      depPick = 0;
+      await loadDependencies(task.id, task.projectId);
+      onchanged?.();
+    } catch (e) {
+      depsError = errorMessage(e);
+    } finally {
+      depsBusy = false;
+    }
+  }
+
+  async function removeDependency(depId: number) {
+    if (!task || depsBusy) return;
+    depsBusy = true;
+    depsError = "";
+    try {
+      await TodosService.RemoveTaskDependency(depId);
+      await loadDependencies(task.id, task.projectId);
+      onchanged?.();
+    } catch (e) {
+      depsError = errorMessage(e);
+    } finally {
+      depsBusy = false;
     }
   }
 
@@ -121,6 +197,7 @@
       descriptionMd: input.descriptionMd.trim(),
       projectId: Number(input.projectId) || 0,
       columnId: Number(input.columnId) || 0,
+      startDate: input.startDate || "",
       dueDate: input.dueDate || "",
       dueTime: input.dueTime || "",
       reminderAt: localInputToISO(reminderLocal),
@@ -155,6 +232,7 @@
       input.columnId = t.columnId;
       boardId = t.boardId;
       if (t.projectId > 0) await loadBoards(t.projectId, t.boardId, false);
+      void loadDependencies(t.id, t.projectId);
       toasts.success(wantDone ? "Task completed" : "Task reopened");
       onchanged?.();
     } catch (e) {
@@ -399,6 +477,123 @@
               {/if}
             </div>
           </div>
+
+          <div>
+            <div class="mb-1.5 flex items-center justify-between gap-2">
+              <span class="label !mb-0 inline-flex items-center gap-1.5"><Link2 size={12} class="text-muted" /> Dependencies</span>
+              <span class="text-[11px] text-muted">{blockedBy.length + blocks.length}</span>
+            </div>
+            {#if depsLoading}
+              <div class="h-12 animate-pulse rounded-lg bg-surface2"></div>
+            {:else}
+              <div class="space-y-2">
+                {#if blockedBy.length > 0}
+                  <div>
+                    <p class="mb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Blocked by</p>
+                    <div class="flex flex-wrap gap-1.5">
+                      {#each visibleBlockedBy as d (d.id)}
+                        <span class="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md border border-line bg-surface2/60 py-0.5 pl-2 pr-0.5 text-[11px] text-ink2">
+                          <span class="min-w-0 truncate" title={d.dependsOnTitle}>{d.dependsOnTitle}</span>
+                          <span class="shrink-0 {d.dependsOnStatus === "done" ? "chip-ok" : d.dependsOnStatus === "canceled" ? "chip-neutral" : "chip-warn"}">
+                            {d.dependsOnStatus === "done" ? "Done" : d.dependsOnStatus === "canceled" ? "Canceled" : "Open"}
+                          </span>
+                          {#if d.dependsOnDueDate}
+                            <span class="chip-neutral shrink-0"><Calendar size={10} /> {formatDay(d.dependsOnDueDate, d.dependsOnDueDate.slice(0, 4) !== todayISO().slice(0, 4))}</span>
+                          {/if}
+                          <button
+                            type="button"
+                            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted transition hover:bg-badsoft hover:text-bad disabled:opacity-40"
+                            title={`Remove dependency on ${d.dependsOnTitle}`}
+                            aria-label={`Remove dependency on ${d.dependsOnTitle}`}
+                            disabled={depsBusy}
+                            onclick={() => void removeDependency(d.id)}
+                          >
+                            <X size={11} />
+                          </button>
+                        </span>
+                      {/each}
+                    </div>
+                    {#if blockedBy.length > 6}
+                      <button
+                        type="button"
+                        class="mt-1.5 btn-ghost !h-8 !px-2 !text-[11px]"
+                        onclick={() => (blockedExpanded = !blockedExpanded)}
+                      >
+                        {blockedExpanded ? "Show fewer" : `Show all ${blockedBy.length} blocked-by tasks`}
+                      </button>
+                    {/if}
+                  </div>
+                {/if}
+                {#if blocks.length > 0}
+                  <div>
+                    <p class="mb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Blocks</p>
+                    <div class="flex flex-wrap gap-1.5">
+                      {#each visibleBlocks as d (d.id)}
+                        <span class="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md border border-line bg-surface2/60 py-0.5 pl-2 pr-0.5 text-[11px] text-ink2">
+                          <span class="min-w-0 truncate" title={d.taskTitle}>{d.taskTitle}</span>
+                          <span class="shrink-0 {d.taskStatus === "done" ? "chip-ok" : d.taskStatus === "canceled" ? "chip-neutral" : "chip-warn"}">
+                            {d.taskStatus === "done" ? "Done" : d.taskStatus === "canceled" ? "Canceled" : "Open"}
+                          </span>
+                          {#if d.taskDueDate}
+                            <span class="chip-neutral shrink-0"><Calendar size={10} /> {formatDay(d.taskDueDate, d.taskDueDate.slice(0, 4) !== todayISO().slice(0, 4))}</span>
+                          {/if}
+                          <button
+                            type="button"
+                            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted transition hover:bg-badsoft hover:text-bad disabled:opacity-40"
+                            title={`Remove dependency for ${d.taskTitle}`}
+                            aria-label={`Remove dependency for ${d.taskTitle}`}
+                            disabled={depsBusy}
+                            onclick={() => void removeDependency(d.id)}
+                          >
+                            <X size={11} />
+                          </button>
+                        </span>
+                      {/each}
+                    </div>
+                    {#if blocks.length > 6}
+                      <button
+                        type="button"
+                        class="mt-1.5 btn-ghost !h-8 !px-2 !text-[11px]"
+                        onclick={() => (blocksExpanded = !blocksExpanded)}
+                      >
+                        {blocksExpanded ? "Show fewer" : `Show all ${blocks.length} blocked tasks`}
+                      </button>
+                    {/if}
+                  </div>
+                {/if}
+                {#if blockedBy.length === 0 && blocks.length === 0}
+                  <p class="text-[11px] text-muted">No dependencies yet.</p>
+                {/if}
+                {#if task.projectId > 0}
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <select
+                      class="input !h-8 !min-w-0 !flex-1 !py-1 !text-xs"
+                      value={depPick}
+                      aria-label="Add blocking task"
+                      disabled={depsBusy}
+                      onchange={(e) => (depPick = Number((e.currentTarget as HTMLSelectElement).value))}
+                    >
+                      <option value={0}>Add blocker (must finish first)…</option>
+                      {#each depChoices as c (c.id)}
+                        <option value={c.id}>{c.title}{c.status === "done" ? " (done)" : ""}</option>
+                      {/each}
+                    </select>
+                    <button type="button" class="btn-secondary btn-sm" disabled={depsBusy || depPick <= 0} onclick={() => void addDependency()}>
+                      <Plus size={13} /> Add
+                    </button>
+                  </div>
+                  {#if depChoices.length === 0}
+                    <p class="text-[10px] text-muted">Add more tasks to this project to link dependencies.</p>
+                  {/if}
+                {:else}
+                  <p class="text-[10px] text-muted">Move this task into a project to add dependencies here.</p>
+                {/if}
+              </div>
+            {/if}
+            {#if depsError}
+              <p class="mt-1.5 rounded-lg border border-bad/30 bg-badsoft px-2.5 py-1.5 text-[11px] text-bad">{depsError}</p>
+            {/if}
+          </div>
         {:else}
           <p class="rounded-lg border border-dashed border-line px-3 py-3 text-[12px] text-muted">Save the task first to add a checklist and comments.</p>
         {/if}
@@ -460,25 +655,23 @@
           {/if}
         {/if}
 
-        <div class="grid grid-cols-2 gap-2">
-          <div>
+        <div class="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+          <div class="min-w-0">
+            <label class="label" for="task-start">Start date</label>
+            <input id="task-start" type="date" class="input !px-2 !py-2 !text-[12px]" aria-label="Start date" bind:value={input.startDate} />
+          </div>
+          <div class="min-w-0">
             <label class="label" for="task-due">Due date</label>
             <input id="task-due" type="date" class="input !px-2 !py-2 !text-[12px]" aria-label="Due date" bind:value={input.dueDate} />
           </div>
-          <div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+          <div class="min-w-0">
             <label class="label" for="task-time">Time</label>
             <input id="task-time" type="time" class="input !px-2 !py-2 !text-[12px]" aria-label="Due time" bind:value={input.dueTime} />
           </div>
-        </div>
-
-        <div>
-          <label class="label" for="task-reminder">Reminder</label>
-          <input id="task-reminder" type="datetime-local" class="input !px-2 !py-2 !text-[12px]" aria-label="Reminder" bind:value={reminderLocal} />
-          <p class="mt-1 text-[10px] text-muted">Shows a notification while Persona is open.</p>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2">
-          <div>
+          <div class="min-w-0">
             <label class="label" for="task-priority">Priority</label>
             <select
               id="task-priority"
@@ -491,19 +684,26 @@
               {/each}
             </select>
           </div>
-          <div>
-            <label class="label" for="task-repeat">Repeat</label>
-            <select
-              id="task-repeat"
-              class="input !px-2 !py-2 !text-[12px]"
-              value={input.repeatRule}
-              onchange={(e) => (input.repeatRule = (e.currentTarget as HTMLSelectElement).value)}
-            >
-              {#each repeatOptions as r (r.value)}
-                <option value={r.value}>{r.label}</option>
-              {/each}
-            </select>
-          </div>
+        </div>
+
+        <div>
+          <label class="label" for="task-reminder">Reminder</label>
+          <input id="task-reminder" type="datetime-local" class="input !px-2 !py-2 !text-[12px]" aria-label="Reminder" bind:value={reminderLocal} />
+          <p class="mt-1 text-[10px] text-muted">Shows a notification while Persona is open.</p>
+        </div>
+
+        <div>
+          <label class="label" for="task-repeat">Repeat</label>
+          <select
+            id="task-repeat"
+            class="input !px-2 !py-2 !text-[12px]"
+            value={input.repeatRule}
+            onchange={(e) => (input.repeatRule = (e.currentTarget as HTMLSelectElement).value)}
+          >
+            {#each repeatOptions as r (r.value)}
+              <option value={r.value}>{r.label}</option>
+            {/each}
+          </select>
         </div>
 
         <div>

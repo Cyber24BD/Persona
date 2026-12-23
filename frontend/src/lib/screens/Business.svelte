@@ -13,6 +13,8 @@
   import MoneyEntryModal from "../components/MoneyEntryModal.svelte";
   import MoneyCategoryModal from "../components/MoneyCategoryModal.svelte";
   import TimeEntryModal from "../components/TimeEntryModal.svelte";
+  import BusinessBudgetsPanel from "../components/BusinessBudgetsPanel.svelte";
+  import BusinessBillsPanel from "../components/BusinessBillsPanel.svelte";
   import * as BusinessService from "../../../bindings/persona/businessservice";
   import * as ProjectsService from "../../../bindings/persona/projectsservice";
   import type {
@@ -69,7 +71,7 @@
     Download,
   } from "lucide-svelte";
 
-  type Tab = "overview" | "clients" | "deals" | "products" | "invoices" | "money" | "time";
+  type Tab = "overview" | "clients" | "deals" | "products" | "invoices" | "money" | "time" | "budgets" | "bills";
 
   const tabs: { id: Tab; label: string }[] = [
     { id: "overview", label: "Overview" },
@@ -79,6 +81,8 @@
     { id: "invoices", label: "Invoices" },
     { id: "money", label: "Money" },
     { id: "time", label: "Time" },
+    { id: "budgets", label: "Budgets" },
+    { id: "bills", label: "Bills & subs" },
   ];
 
   let tab = $state<Tab>("overview");
@@ -503,12 +507,12 @@
   {/snippet}
 </PageHeader>
 
-<div class="mb-5 flex flex-wrap items-center gap-1.5 rounded-xl border border-line bg-surface p-1.5" role="tablist" aria-label="Business sections">
+<div class="mb-5 flex flex-wrap items-center gap-1.5 rounded-xl border border-line bg-surface p-1.5 max-[479px]:flex-nowrap max-[479px]:overflow-x-auto max-[479px]:overscroll-x-contain" role="tablist" aria-label="Business sections">
   {#each tabs as t (t.id)}
     <button
       role="tab"
       aria-selected={tab === t.id}
-      class="btn-sm {tab === t.id ? 'bg-accentsoft font-semibold text-accent' : 'text-muted hover:bg-surface2 hover:text-ink'}"
+      class="btn-sm shrink-0 {tab === t.id ? 'bg-accentsoft font-semibold text-accent' : 'text-muted hover:bg-surface2 hover:text-ink'}"
       onclick={() => (tab = t.id)}
     >
       {t.label}
@@ -663,6 +667,10 @@
     </div>
   {/if}
 
+{:else if tab === "budgets"}
+  <BusinessBudgetsPanel {categories} />
+{:else if tab === "bills"}
+  <BusinessBillsPanel {categories} {clients} />
 {:else if tab === "clients"}
   <div class="mb-5 flex flex-wrap items-center gap-2">
     <div class="relative min-w-[200px] max-w-xs flex-1">

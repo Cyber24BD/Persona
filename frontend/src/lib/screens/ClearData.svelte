@@ -46,6 +46,7 @@
     business: Briefcase,
     whiteboards: Presentation,
     ai_chats: Sparkles,
+    ai_automations: Sparkles,
     ai_providers: Sparkles,
     mcp: Plug,
     reports: ChartColumn,

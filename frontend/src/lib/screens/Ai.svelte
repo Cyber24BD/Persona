@@ -13,6 +13,7 @@
     ModelTestResult,
     Provider,
     RAGResult,
+    TranscriptionConfig,
   } from "../../../bindings/persona/internal/ai/models";
   import { ai, type AiTab } from "../stores/ai.svelte";
   import { app } from "../stores/app.svelte";
@@ -20,6 +21,7 @@
   import { toasts } from "../toast.svelte";
   import {
     Activity,
+    Bot,
     Check,
     ChevronDown,
     ChevronRight,
@@ -42,6 +44,7 @@
     Search,
     Save,
     Database,
+    Mic,
   } from "lucide-svelte";
 
   const tabs: { id: AiTab; label: string; icon: typeof Sparkles }[] = [
@@ -82,6 +85,11 @@
   let ragQuery = $state("");
   let ragSearching = $state(false);
   let ragResult = $state<RAGResult | null>(null);
+  let transCfg = $state<TranscriptionConfig | null>(null);
+  let transProviderId = $state(0);
+  let transModel = $state("");
+  let transBusy = $state(false);
+  let transError = $state("");
 
   onMount(() => {
     void loadMemoryAndRag();
@@ -100,6 +108,14 @@
       ragModel = cfg.model ?? "";
     } catch (e) {
       ragError = errorMessage(e);
+    }
+    try {
+      const cfg = await AIService.GetTranscriptionConfig();
+      transCfg = cfg;
+      transProviderId = cfg.providerId ?? 0;
+      transModel = cfg.model ?? "";
+    } catch (e) {
+      transError = errorMessage(e);
     }
   }
 
@@ -158,6 +174,27 @@
       ragError = errorMessage(e);
     } finally {
       ragBusy = false;
+    }
+  }
+
+  async function saveTranscriptionConfig() {
+    if (transBusy) return;
+    if (!transModel.trim()) {
+      transError = "Transcription model is required (for example whisper-1, gpt-4o-transcribe or a local whisper model).";
+      return;
+    }
+    transBusy = true;
+    transError = "";
+    try {
+      const cfg = await AIService.SetTranscriptionConfig(Number(transProviderId) || 0, transModel.trim());
+      transCfg = cfg;
+      transProviderId = cfg.providerId ?? 0;
+      transModel = cfg.model ?? transModel.trim();
+      toasts.success("Transcription settings saved");
+    } catch (e) {
+      transError = errorMessage(e);
+    } finally {
+      transBusy = false;
     }
   }
 
@@ -414,6 +451,9 @@
 
 <PageHeader eyebrow="Intelligence" title="AI Chat" subtitle="Ask Persona to do anything. Reads run at once, writes wait for your OK, and deletes always ask.">
   {#snippet actions()}
+    <button class="btn-secondary" onclick={() => app.navigate("automations")}>
+      <Bot size={15} /> Automations
+    </button>
     <button class="btn-secondary" onclick={() => (ai.tab = "providers")}>
       <KeyRound size={15} /> Providers
     </button>
@@ -719,6 +759,47 @@
             {/if}
           </div>
         {/if}
+      </div>
+    </div>
+
+    <!-- Voice & transcription -->
+    <div class="card overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+        <div class="min-w-0">
+          <h3 class="flex items-center gap-1.5 text-[13px] font-semibold text-ink"><Mic size={14} class="text-teal" /> Voice &amp; transcription</h3>
+          <p class="mt-0.5 text-xs text-muted">
+            Transcribe recorded voice from Quick Capture with an OpenAI-compatible <span class="font-mono">/audio/transcriptions</span> endpoint. API keys stay in your OS keychain. Android native speech recognition works without this configuration.
+          </p>
+        </div>
+        <span class="chip-{transCfg?.configured ? 'ok' : 'neutral'} shrink-0">{transCfg?.configured ? "Configured" : "Not configured"}</span>
+      </div>
+      <div class="space-y-3 p-4">
+        <div class="grid min-w-0 gap-2 sm:grid-cols-[190px_minmax(0,1fr)_auto]">
+          <select class="input !h-9 min-w-0 text-xs" bind:value={transProviderId} aria-label="Transcription provider">
+            <option value={0}>Default enabled provider</option>
+            {#each ai.providers as p (p.id)}
+              <option value={p.id}>{p.name} · {p.baseUrl}</option>
+            {/each}
+          </select>
+          <input
+            class="input !h-9 min-w-0 font-mono text-xs"
+            bind:value={transModel}
+            placeholder="Transcription model (e.g. whisper-1 / gpt-4o-transcribe / local whisper model)"
+            aria-label="Transcription model"
+          />
+          <button class="btn-secondary !h-9 w-full !justify-center !px-3 !text-xs sm:w-auto" onclick={() => void saveTranscriptionConfig()} disabled={transBusy}>
+            {#if transBusy}<Loader2 size={13} class="animate-spin" />{:else}<Save size={13} />{/if} Save
+          </button>
+        </div>
+        {#if transError}<p class="break-words rounded-lg border border-bad/25 bg-badsoft px-3 py-2 text-xs text-bad">{transError}</p>{/if}
+        <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
+          {#if transCfg?.configured}
+            <span class="chip-ok max-w-full break-all">Model: <span class="font-mono">{transCfg.model}</span>{#if transCfg.providerName} · {transCfg.providerName}{/if}</span>
+          {:else if transCfg?.providerName}
+            <span class="min-w-0 break-words">Provider: {transCfg.providerName}</span>
+          {/if}
+          <span class="min-w-0 break-words">Audio only, 25 MB max (webm, ogg, wav, m4a, mp4, mp3). Audio memos stay local; Quick Capture voice recordings are sent only to the provider configured here.</span>
+        </div>
       </div>
     </div>
   </div>

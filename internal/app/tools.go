@@ -351,11 +351,11 @@ func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *not
 			return t.GetTask(id)
 		})
 	addCreate(reg, "todos_create", "todos", "Create a todo or a project task.",
-		s(map[string]string{"title": tString, "descriptionMd": tString, "projectId": tInteger, "dueDate": tString, "dueTime": tString, "reminderAt": tString, "priority": tInteger, "status": tString, "repeatRule": tString, "tags": tTags}, "title"),
+		s(map[string]string{"title": tString, "descriptionMd": tString, "projectId": tInteger, "startDate": tString, "dueDate": tString, "dueTime": tString, "reminderAt": tString, "priority": tInteger, "status": tString, "repeatRule": tString, "tags": tTags}, "title"),
 		t.CreateTask, undoDelete(t.DeleteTask))
 	addUpdate(reg, "todos_update", "todos", "Update a task. Send id plus only the fields to change.", s(map[string]string{
 		"id": tInteger, "title": tString, "descriptionMd": tString, "projectId": tInteger, "columnId": tInteger,
-		"dueDate": tString, "dueTime": tString, "reminderAt": tString, "priority": tInteger, "status": tString, "repeatRule": tString, "tags": tTags,
+		"dueDate": tString, "dueTime": tString, "reminderAt": tString, "priority": tInteger, "status": tString, "repeatRule": tString, "tags": tTags, "startDate": tString,
 	}, "id"), t.UpdateTask, t.GetTask)
 	reg.MustRegister(ai.Tool{
 		Name: "todos_complete", Module: "todos", Kind: ai.KindWrite,
@@ -1000,5 +1000,7 @@ func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *not
 	}
 	// --- Daily planner ---
 	registerPlannerTools(reg, pl)
+	// --- AI automations ---
+	registerAutomationTools(reg, mem)
 	return reg
 }

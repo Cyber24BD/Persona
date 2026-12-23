@@ -17,8 +17,11 @@ import (
 	"persona/internal/mcp"
 	"persona/internal/modules"
 	"persona/internal/modules/business"
+	"persona/internal/modules/focus"
 	"persona/internal/modules/habits"
+	"persona/internal/modules/journal"
 	"persona/internal/modules/notes"
+	"persona/internal/modules/planner"
 	"persona/internal/modules/projects"
 	"persona/internal/modules/schedule"
 	"persona/internal/modules/skills"
@@ -200,11 +203,14 @@ func newTestDevice(t *testing.T, remote Remote) *testDevice {
 		projects.NewModule(projects.NewService(st)),
 		todos.NewModule(todos.NewService(st)),
 		habits.NewModule(habits.NewService(st)),
+		journal.NewModule(journal.NewService(st)),
 		notes.NewModule(notes.NewService(st, dir)),
 		skills.NewModule(skills.NewService(st, dir)),
 		schedule.NewModule(schedule.NewService(st)),
 		business.NewModule(business.NewService(st, dir)),
 		whiteboards.NewModule(whiteboards.NewService(st)),
+		planner.NewModule(planner.NewService(st)),
+		focus.NewModule(focus.NewService(st)),
 		ai.NewModule(aiSvc),
 		mcp.NewModule(mcp.NewService(st, secStore, aiSvc, "test")),
 		analysis.NewModule(analysis.NewService(st, aiSvc, filepath.Join(dir, "exports"))),
