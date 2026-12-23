@@ -4,7 +4,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	"persona/internal/ai"
 	"persona/internal/capture"
+	"persona/internal/secrets"
 	"persona/internal/modules"
 	"persona/internal/modules/business"
 	"persona/internal/modules/goals"
@@ -47,7 +49,8 @@ func TestBuildToolsRegistersAllModules(t *testing.T) {
 		t.Fatal(err)
 	}
 	cap := capture.NewService(td, hb, nt, sc, gl)
-	tools := BuildTools(p, td, hb, nt, sk, sc, bz, wbs, cap, jr, gl)
+	aiSvc := ai.NewService(st, secrets.NewFallback(filepath.Join(dir, "tools-secrets.fallback")))
+	tools := BuildTools(p, td, hb, nt, sk, sc, bz, wbs, cap, jr, gl, aiSvc)
 	list := tools.List()
 	if len(list) < 40 {
 		t.Fatalf("want at least 40 tools, got %d", len(list))
@@ -58,7 +61,7 @@ func TestBuildToolsRegistersAllModules(t *testing.T) {
 		perModule[tool.Module]++
 		kinds[string(tool.Kind)]++
 	}
-	for _, m := range []string{"projects", "todos", "habits", "journal", "goals", "notes", "skills", "schedule", "business", "whiteboards", "capture"} {
+	for _, m := range []string{"projects", "todos", "habits", "journal", "goals", "notes", "skills", "schedule", "business", "whiteboards", "capture", "ai"} {
 		if perModule[m] == 0 {
 			t.Errorf("module %s has no tools", m)
 		}

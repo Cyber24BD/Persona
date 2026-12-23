@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -46,6 +47,22 @@ func platformAfterStart(wailsApp *application.App, rt *app.Runtime) {
 	wailsApp.Event.OnApplicationEvent(events.Android.ActivityStopped, func(*application.ApplicationEvent) {
 		platformForeground.Store(false)
 	})
+}
+
+// Android does not have the desktop tray, autostart, global hotkey or update
+// check shell; these hooks return safe unavailable values.
+func platformDesktopSetup(*application.App, *application.WebviewWindow, *app.Runtime) {}
+
+func platformDesktopSupported() bool { return false }
+
+func platformTrayEnabled() bool { return false }
+
+func platformGlobalHotkey() string { return "" }
+
+func platformAutostartState() (bool, bool, error) { return false, false, nil }
+
+func platformSetAutostart(bool) error {
+	return errors.New("autostart is not available on Android")
 }
 
 // platformRefreshSyncBackground reads the shared Cloud Sync status and keeps

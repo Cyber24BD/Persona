@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+
 	"persona/internal/ai"
 	"persona/internal/app"
 )
@@ -171,4 +173,53 @@ func (s *AIService) SetMaxSteps(steps int) (int, error) {
 // TestModel checks one model live with a text prompt or a tool-calling probe.
 func (s *AIService) TestModel(providerID int64, modelID string, mode string) (ai.ModelTestResult, error) {
 	return s.rt.AI.TestModel(providerID, modelID, mode)
+}
+
+// --- Memory & notes RAG ---
+
+func (s *AIService) ListMemories() ([]ai.Memory, error) {
+	return s.rt.AI.ListMemories()
+}
+
+func (s *AIService) SaveMemory(in ai.MemoryInput) (ai.Memory, error) {
+	m, err := s.rt.AI.SaveMemory(in)
+	if err != nil {
+		return ai.Memory{}, err
+	}
+	emit("ai:providers", map[string]any{"action": "memory", "id": m.ID})
+	return m, nil
+}
+
+func (s *AIService) DeleteMemory(id int64) error {
+	if err := s.rt.AI.DeleteMemory(id); err != nil {
+		return err
+	}
+	emit("ai:providers", map[string]any{"action": "memory_deleted", "id": id})
+	return nil
+}
+
+func (s *AIService) EmbeddingConfig() (ai.EmbeddingConfig, error) {
+	return s.rt.AI.EmbeddingConfig()
+}
+
+func (s *AIService) SetEmbeddingConfig(providerID int64, model string) (ai.EmbeddingConfig, error) {
+	cfg, err := s.rt.AI.SetEmbeddingConfig(providerID, model)
+	if err != nil {
+		return ai.EmbeddingConfig{}, err
+	}
+	emit("ai:providers", map[string]any{"action": "embedding_config"})
+	return cfg, nil
+}
+
+func (s *AIService) IndexNotes() (ai.IndexResult, error) {
+	res, err := s.rt.AI.IndexNotes(context.Background())
+	if err != nil {
+		return ai.IndexResult{}, err
+	}
+	emit("ai:providers", map[string]any{"action": "embeddings_indexed"})
+	return res, nil
+}
+
+func (s *AIService) SearchNotesRAG(query string, limit int) (ai.RAGResult, error) {
+	return s.rt.AI.SearchNotesRAG(context.Background(), query, limit)
 }

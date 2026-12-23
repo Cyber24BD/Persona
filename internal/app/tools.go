@@ -45,6 +45,17 @@ type captureQuickInput struct {
 	Text string `json:"text"`
 }
 
+func decodeMemoryFromRaw(raw json.RawMessage) (ai.Memory, error) {
+	var m ai.Memory
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return ai.Memory{}, errors.New("could not read the saved memory")
+	}
+	if m.ID <= 0 {
+		return ai.Memory{}, errors.New("could not find the saved memory")
+	}
+	return m, nil
+}
+
 func decodeArgs(raw json.RawMessage, dst any) error {
 	raw = bytes.TrimSpace(raw)
 	if len(raw) == 0 {
@@ -202,9 +213,76 @@ func s(props map[string]string, required ...string) json.RawMessage {
 }
 
 // BuildTools registers every module operation for AI chat (and MCP later).
-func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *notes.Service, sk *skills.Service, sc *schedule.Service, b *business.Service, wb *whiteboards.Service, cap *capture.Service, j *journal.Service, g *goals.Service) *ai.Registry {
+func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *notes.Service, sk *skills.Service, sc *schedule.Service, b *business.Service, wb *whiteboards.Service, cap *capture.Service, j *journal.Service, g *goals.Service, mem *ai.Service) *ai.Registry {
 	reg := ai.NewRegistry()
 	today := func() string { return time.Now().Format("2006-01-02") }
+
+	// --- AI memory & notes RAG ---
+	if mem != nil {
+		addRead(reg, "ai_memory_list", "ai", "List persistent user memories and preferences the assistant remembers across chats.", s(map[string]string{}),
+			func(ctx context.Context, raw json.RawMessage) (any, error) {
+				return mem.ListMemories()
+			})
+		addCreate(reg, "ai_memory_add", "ai", "Save a persistent memory or preference the user asked you to remember. pinned memories sort first and are always included in the system prompt (max 4000 characters).",
+			s(map[string]string{"content": tString, "pinned": tBool}, "content"),
+			func(in ai.MemoryInput) (ai.Memory, error) { return mem.SaveMemory(in) },
+			func(after json.RawMessage) error {
+				m, err := decodeMemoryFromRaw(after)
+				if err != nil {
+					return err
+				}
+				return mem.DeleteMemory(m.ID)
+			})
+		addUpdate(reg, "ai_memory_update", "ai", "Update a persistent memory (content, pinned). Send id plus only the fields to change.",
+			s(map[string]string{"id": tInteger, "content": tString, "pinned": tBool}, "id"),
+			mem.SaveMemory, mem.GetMemory)
+		reg.MustRegister(ai.Tool{
+			Name: "ai_memory_delete", Module: "ai", Kind: ai.KindDelete,
+			Description: "Delete a persistent user memory. Always asks approval.",
+			InputSchema: s(map[string]string{"id": tInteger}, "id"),
+			Handler: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				id := idFrom(raw)
+				if id <= 0 {
+					return nil, errors.New("id is required")
+				}
+				if err := mem.DeleteMemory(id); err != nil {
+					return nil, err
+				}
+				return map[string]any{"deleted": true, "id": id}, nil
+			},
+			Snapshot: func(ctx context.Context, raw json.RawMessage) (json.RawMessage, error) {
+				id := idFrom(raw)
+				if id <= 0 {
+					return nil, errors.New("id is required")
+				}
+				m, err := mem.GetMemory(id)
+				if err != nil {
+					return nil, err
+				}
+				return json.Marshal(m)
+			},
+			Undo: func(ctx context.Context, before, after json.RawMessage) error {
+				var prev ai.Memory
+				if err := json.Unmarshal(before, &prev); err != nil {
+					return errors.New("cannot read the deleted memory")
+				}
+				_, err := mem.SaveMemory(ai.MemoryInput{Content: prev.Content, Pinned: prev.Pinned})
+				return err
+			},
+		})
+		addRead(reg, "notes_semantic_search", "notes", "Search notes semantically using configured embeddings (falls back to keyword search with a warning when embeddings are unavailable or notes are not indexed). Returns mode, warning and matching notes.",
+			s(map[string]string{"query": tString, "limit": tInteger}, "query"),
+			func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in struct {
+					Query string `json:"query"`
+					Limit int    `json:"limit"`
+				}
+				if err := decodeArgs(raw, &in); err != nil {
+					return nil, err
+				}
+				return mem.SearchNotesRAG(ctx, in.Query, in.Limit)
+			})
+	}
 
 	// --- Quick Capture ---
 	if cap != nil {

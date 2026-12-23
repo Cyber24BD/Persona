@@ -254,6 +254,8 @@ Core tables (owned by `store` / `ai` / `mcp` / `backup`):
 | `ai_models` | id, provider_id, model_id, display_name, enabled, supports_tools, context_limit, fetched_at, UNIQUE(provider_id, model_id) |
 | `ai_chat_sessions` | id, title, provider_id, model, auto_approve, created_at, updated_at |
 | `ai_chat_messages` | id, session_id, role (`user`/`assistant`/`tool`), content, tool_call_id, tool_name, tool_args_json, tool_result_json, approval_status (`none`/`pending`/`approved`/`rejected`), status, created_at |
+| `ai_memories` | id, content, pinned, created_at, updated_at |
+| `note_embeddings` | note_id PK, model, dim, vector_json, content_hash, updated_at |
 | `mcp_servers` | id, name, transport (`stdio`/`http`), command, args_json, env_json, cwd, url, headers_json, enabled, created_at, updated_at |
 | `mcp_server_tools` | server_id, tool_name, enabled, schema_json, PK(server_id, tool_name) |
 | `local_tokens` | id, name, token_ref, prefix, enabled, created_at, last_used_at |
@@ -454,7 +456,7 @@ The exact list is finalized per module in M2–M11. Every tool has a one-line de
 
 ### 9.2 Wails services
 
-One Wails service per module plus core services. Each lives in `internal/appservice/` and is re-exported from root `appservice_*.go` files (KeyRoute pattern). Names: `TodayService`, `ProjectsService`, `TodosService`, `HabitsService`, `JournalService`, `GoalsService`, `SkillsService`, `NotesService`, `BusinessService`, `ScheduleService`, `CaptureService`, `AIService`, `MCPService`, `AnalysisService`, `BackupService`, `SyncService`, `SecurityService`, `SettingsService`, `SystemService`.
+One Wails service per module plus core services. Each lives in `internal/appservice/` and is re-exported from root `appservice_*.go` files (KeyRoute pattern). Names: `TodayService`, `ProjectsService`, `TodosService`, `HabitsService`, `JournalService`, `GoalsService`, `SkillsService`, `NotesService`, `BusinessService`, `ScheduleService`, `CaptureService`, `AIService`, `MCPService`, `AnalysisService`, `BackupService`, `SyncService`, `SecurityService`, `DesktopService`, `SettingsService`, `SystemService`.
 
 Rules:
 

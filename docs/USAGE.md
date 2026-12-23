@@ -169,7 +169,8 @@ The base currency comes from Settings.
   - Create and update tools ask for approval, unless "Auto-approve this chat" is on.
   - Delete tools always ask, even with auto-approve on.
 - **Audit & undo**: every write or delete is stored in the audit log with before and after snapshots. Undo an action from the Activity tab or the chat panel.
-- **AI drawer**: press `Ctrl+J` on any screen for a quick chat with the current screen as context.
+- **AI memory**: persistent facts/preferences saved in local SQLite (`ai_memories`) are injected into every chat system prompt; pin memories to sort first. Manage from **AI Chat → Providers → AI memory** or with `ai_memory_list/add/update/delete` tools.
+- **Notes RAG**: configure an embedding provider (default enabled provider or a specific one) and embedding model in **AI Chat → Providers → Notes RAG** (for example `text-embedding-3-small` or local Ollama `nomic-embed-text`). Click **Index notes** to embed active notes into `note_embeddings` (unchanged notes skipped, stale removed). AI chat and `notes_semantic_search` retrieve notes by cosine similarity; when not configured or not indexed it falls back to keyword search with a warning. Use **Search notes** in the card to test results, and **Settings → Desktop & updates** for desktop shell controls.
 
 API keys are stored in the OS keychain and never go to the database, logs or backups.
 
@@ -204,6 +205,7 @@ See [Cloud Sync](CLOUD_SYNC.md) for provider setup SQL/rules, security details a
 - Local server: status and URLs, with copy buttons.
 - Data: data folder, database path, attachments folder and schema version.
 - Keyboard shortcuts table.
+- **Desktop & updates (Windows/Linux)**: tray icon (Show, Quick Capture, Quit), global `Ctrl+Shift+Space` Quick Capture hotkey, **Start Persona on login** toggle (Wails autostart), and **Check for updates** against GitHub Releases with release notes + browser download/release buttons. A startup check shows a toast when a newer version exists. Android hides these desktop-only controls and reports the desktop shell unavailable.
 - About: version and module list.
 - **Danger zone → Clear all data**: opens a dedicated page listing every data group (projects, tasks, habits, notes, skills, schedule, business, whiteboards, AI chats, providers, MCP servers, analysis reports, tags, activity logs, attachments, stored secrets and settings) with a live item count for each. Tick the groups you want to remove, click **Clear selected data** and confirm. Everything chosen is deleted in one transaction, including related links, attachment files and stored secrets; everything else is left untouched. A backup is offered first because the action cannot be undone.
 

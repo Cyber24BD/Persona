@@ -87,6 +87,7 @@ func main() {
 		Services: []application.Service{
 			application.NewService(NewAppService(rt)),
 			application.NewService(NewSecurityService(rt)),
+			application.NewService(NewDesktopService(rt)),
 			application.NewService(NewProjectsService(rt)),
 			application.NewService(NewTodosService(rt)),
 			application.NewService(NewHabitsService(rt)),
@@ -114,7 +115,7 @@ func main() {
 		},
 	})
 
-	wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
+	win := wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "Persona",
 		Width:            1360,
 		Height:           860,
@@ -124,6 +125,7 @@ func main() {
 		URL:              "/",
 	})
 
+	platformDesktopSetup(wailsApp, win, rt)
 	platformAfterStart(wailsApp, rt)
 
 	if err := wailsApp.Run(); err != nil {

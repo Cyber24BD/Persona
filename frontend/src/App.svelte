@@ -44,7 +44,7 @@
   import { mcp } from "./lib/stores/mcp.svelte";
   import { analysis } from "./lib/stores/analysis.svelte";
   import { cloudSync } from "./lib/backupsync/state.svelte";
-  import { onReminder } from "./lib/api/events";
+  import { onReminder, onAppQuickCapture, onUpdateAvailable } from "./lib/api/events";
   import { toasts } from "./lib/toast.svelte";
   import { navGroups, screenById, type ScreenId } from "./lib/nav";
   import { registerBackHandler } from "./lib/back.svelte";
@@ -126,6 +126,13 @@
     const offReminder = onReminder((e) => {
       toasts.info(`Reminder: ${e.title}`);
     });
+    const offQuickCapture = onAppQuickCapture(() => {
+      if (lock.status?.enabled && lock.status?.locked) return;
+      app.openQuickCapture();
+    });
+    const offUpdate = onUpdateAvailable((info) => {
+      toasts.info(`Update ${info.latestVersion} available — open Settings → Desktop & updates`);
+    });
     const offAi = ai.attachEvents();
     void ai.init();
     const offMcp = mcp.attachEvents();
@@ -176,6 +183,8 @@
       window.removeEventListener("online", updateNet);
       window.removeEventListener("offline", updateNet);
       offReminder();
+      offQuickCapture();
+      offUpdate();
       offAi();
       offMcp();
       offAnalysis();

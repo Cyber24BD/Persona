@@ -89,6 +89,9 @@ Persona is a **local-first AI personal manager for one person**. It runs as a na
 - **Note graph**: visualize notes and resolved `[[wiki]]` links in an interactive SVG graph with selection highlighting and open-note action.
 - **Universal search**: `Ctrl+K` searches screens, actions and your workspace (projects, todos, journal, notes, habits, clients) as you type.
 - **Exports**: Schedule `.ics` calendar export, Journal Markdown export, print-ready HTML invoice export, and filtered invoices/money CSV exports (open saved files in a browser/spreadsheet; invoices print to PDF).
+- **AI memory**: persistent facts/preferences injected into every system prompt, managed from AI Chat → Providers or tools (`ai_memory_list`/`add`/`update`/`delete`).
+- **Notes RAG**: OpenAI-compatible embeddings indexing of active notes with semantic search + keyword fallback (`notes_semantic_search`).
+- **Desktop shell**: system tray, global Quick Capture hotkey `Ctrl+Shift+Space`, start-on-login toggle, and GitHub Releases update check with startup toast and Settings card.
 - **App lock**: optional salted-PIN screen lock stored in OS keychain / Android Keystore secure storage, with lock screen keypad, failed-attempt lockout, manual lock (`Ctrl+Shift+L`), and idle auto-lock (1–60 minutes).
 - **Projects** now include categories, tags, clients, collaborators, project updates, and a rich article editor with image uploads, image URLs, and video embeds.
 - **Schedule** now includes event categories, a dedicated Birthday category and yearly birthdays, upcoming birthday lists, category filters, and category-grouped planning views.

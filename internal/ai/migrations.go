@@ -76,6 +76,23 @@ CREATE TABLE IF NOT EXISTS audit_log (
 );
 
 CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_log(id DESC);
+
+CREATE TABLE IF NOT EXISTS ai_memories (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	content TEXT NOT NULL,
+	pinned INTEGER NOT NULL DEFAULT 0,
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS note_embeddings (
+	note_id INTEGER PRIMARY KEY,
+	model TEXT NOT NULL,
+	dim INTEGER NOT NULL,
+	vector_json TEXT NOT NULL,
+	content_hash TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+);
 `,
 	},
 }

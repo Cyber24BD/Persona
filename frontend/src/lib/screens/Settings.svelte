@@ -2,6 +2,9 @@
   import { onMount } from "svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import * as AppService from "../../../bindings/persona/appservice";
+  import * as DesktopService from "../../../bindings/persona/desktopservice";
+  import type { DesktopStatus } from "../../../bindings/persona/models";
+  import type { UpdateInfo } from "../../../bindings/persona/internal/app/models";
   import { app } from "../stores/app.svelte";
   import { lock } from "../stores/lock.svelte";
   import { errorMessage } from "../format";
@@ -23,6 +26,8 @@
     Settings as SettingsIcon,
     ShieldCheck,
     Lock as LockIcon,
+    Monitor,
+    Download,
     Sun,
     Trash2,
     TriangleAlert,
@@ -43,6 +48,11 @@
   let pinConfirm = $state("");
   let pinCurrent = $state("");
   let removePin = $state("");
+  let desktop = $state<DesktopStatus | null>(null);
+  let desktopBusy = $state(false);
+  let desktopError = $state("");
+  let updateInfo = $state<UpdateInfo | null>(null);
+  let updateBusy = $state(false);
 
   const shortcuts = [
     { keys: ["Ctrl", "Shift", "Space"], label: "Open Quick Capture from any screen (todo, event, habit or note in one sentence)" },
@@ -73,6 +83,11 @@
       weekStart = settings["week_start"] === "sunday" ? "sunday" : "monday";
       currency = (settings["currency"] || "USD").toUpperCase();
       loaded = true;
+      try {
+        desktop = await DesktopService.Status();
+      } catch {
+        desktop = null;
+      }
     } catch (e) {
       error = errorMessage(e);
     }
@@ -199,6 +214,41 @@
       await lock.lock();
     } catch (e) {
       toasts.error(errorMessage(e));
+    }
+  }
+
+  async function toggleAutostart() {
+    if (!desktop || desktopBusy) return;
+    desktopBusy = true;
+    desktopError = "";
+    try {
+      desktop = await DesktopService.SetAutostart(!desktop.autostartEnabled);
+      toasts.success(desktop.autostartEnabled ? "Persona will start on login" : "Start on login disabled");
+    } catch (e) {
+      desktopError = errorMessage(e);
+      toasts.error(desktopError);
+    } finally {
+      desktopBusy = false;
+    }
+  }
+
+  async function checkUpdates() {
+    if (updateBusy) return;
+    updateBusy = true;
+    desktopError = "";
+    try {
+      updateInfo = await DesktopService.CheckForUpdates();
+    } catch (e) {
+      desktopError = errorMessage(e);
+      updateInfo = null;
+    } finally {
+      updateBusy = false;
+    }
+  }
+
+  function openRelease(url: string) {
+    if (/^https:\/\//i.test(url)) {
+      window.open(url, "_blank", "noopener,noreferrer");
     }
   }
 </script>
@@ -455,6 +505,77 @@
           <p class="mt-1 text-[11px] text-muted">Requires the current PIN. Clearing stored secrets in Clear all data also removes app lock.</p>
         </div>
       </div>
+    {/if}
+  </div>
+
+  <!-- Desktop & updates -->
+  <div class="card p-4 lg:col-span-2">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5">
+        <Monitor size={15} class="text-info" />
+        <h3 class="text-[13px] font-semibold text-ink">Desktop & updates</h3>
+      </div>
+      {#if desktop?.desktop}
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="chip-{desktop.tray ? 'ok' : 'neutral'}">{desktop.tray ? "Tray active" : "Tray unavailable"}</span>
+          <span class="chip-neutral">Global hotkey: {desktop.globalHotkey || "Ctrl+Shift+Space"}</span>
+        </div>
+      {/if}
+    </div>
+    {#if !desktop}
+      <p class="mt-2 text-xs text-muted">Desktop shell status unavailable on this platform.</p>
+    {:else if !desktop.desktop}
+      <p class="mt-1 text-xs leading-relaxed text-muted">System tray, start-on-login, global Quick Capture hotkey and the update check are available on Windows and Linux desktop builds. On Android, Quick Capture is in the top bar.</p>
+    {:else}
+      <p class="mt-1 text-xs leading-relaxed text-muted">
+        Persona adds a system tray icon (Show, Quick Capture, Quit), a global <span class="kbd">Ctrl+Shift+Space</span> Quick Capture shortcut, and checks GitHub Releases shortly after start. Updates are informational — open the release page or download the new build from your browser.
+      </p>
+      {#if desktopError}
+        <div class="mt-3 rounded-lg border border-bad/25 bg-badsoft px-3 py-2 text-xs text-bad">{desktopError}</div>
+      {/if}
+      <div class="mt-3 flex flex-wrap items-center gap-2">
+        {#if desktop.autostartSupported}
+          <button class="btn-secondary !h-8 !px-3 !text-xs" onclick={() => void toggleAutostart()} disabled={desktopBusy}>
+            {#if desktop.autostartEnabled}<Check size={13} class="text-ok" />{:else}<Monitor size={13} />{/if}
+            {desktop.autostartEnabled ? "Disable start on login" : "Start Persona on login"}
+          </button>
+          <span class="chip-{desktop.autostartEnabled ? 'ok' : 'neutral'}">{desktop.autostartEnabled ? "Enabled" : "Off"}</span>
+        {/if}
+        <button class="btn-secondary !h-8 !px-3 !text-xs" onclick={() => void checkUpdates()} disabled={updateBusy}>
+          {#if updateBusy}<Loader2 size={13} class="animate-spin" />{:else}<RefreshCw size={13} />{/if}
+          Check for updates
+        </button>
+        <span class="text-[11px] text-muted">Current version {desktop.currentVersion}</span>
+      </div>
+      {#if updateInfo}
+        {#if updateInfo.updateAvailable}
+          <div class="mt-3 rounded-lg border border-accent/30 bg-accentsoft/50 p-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="chip-accent">Update available · v{updateInfo.latestVersion}</span>
+              <span class="text-[11px] text-muted">Current v{updateInfo.currentVersion}</span>
+            </div>
+            {#if updateInfo.notes}
+              <p class="mt-2 line-clamp-3 whitespace-pre-wrap text-[11.5px] leading-relaxed text-ink2">{updateInfo.notes}</p>
+            {/if}
+            <div class="mt-2.5 flex flex-wrap items-center gap-2">
+              {#if updateInfo.downloadUrl}
+                <button class="btn-accent btn-sm" onclick={() => openRelease(updateInfo!.downloadUrl)}>
+                  <Download size={13} /> Download {updateInfo.assetName || "update"}
+                </button>
+              {/if}
+              {#if updateInfo.releaseUrl}
+                <button class="btn-secondary btn-sm" onclick={() => openRelease(updateInfo!.releaseUrl)}>Open release page</button>
+              {/if}
+            </div>
+          </div>
+        {:else if updateInfo.error}
+          <div class="mt-3 rounded-lg border border-warn/30 bg-warnsoft px-3 py-2 text-xs text-warn">{updateInfo.error}</div>
+        {:else}
+          <div class="mt-3 rounded-lg border border-ok/25 bg-oksoft px-3 py-2 text-xs text-ok">
+            You are up to date (v{updateInfo.currentVersion}).
+          </div>
+        {/if}
+      {/if}
     {/if}
   </div>
 

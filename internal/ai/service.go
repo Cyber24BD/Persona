@@ -25,6 +25,7 @@ type Service struct {
 
 	emit    func(name string, payload any)
 	changed func(module, action string, id int64)
+	notes   NoteSource
 
 	mu      sync.Mutex
 	pending map[string]chan bool
@@ -53,6 +54,9 @@ func (s *Service) SetEmit(fn func(name string, payload any)) { s.emit = fn }
 
 // SetChangedHook wires the module data-changed event.
 func (s *Service) SetChangedHook(fn func(module, action string, id int64)) { s.changed = fn }
+
+// SetNoteSource wires notes for RAG and keyword fallback.
+func (s *Service) SetNoteSource(ns NoteSource) { s.notes = ns }
 
 func (s *Service) emitEvent(name string, payload any) {
 	if s.emit != nil {

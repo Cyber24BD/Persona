@@ -115,6 +115,31 @@ export function onMcpSignal(name: "mcp:servers" | "mcp:calls", cb: () => void): 
   return onAiEvent<unknown>(name, () => cb());
 }
 
+// --- Desktop shell events ---
+
+export interface UpdateAvailableEvent {
+  updateAvailable: boolean;
+  currentVersion: string;
+  latestVersion: string;
+  releaseUrl: string;
+  downloadUrl: string;
+  assetName: string;
+  notes: string;
+}
+
+// onAppQuickCapture fires when the system tray or global hotkey asks for the
+// Quick Capture bar (desktop only).
+export function onAppQuickCapture(cb: () => void): () => void {
+  return onAiEvent<unknown>("app:quick-capture", () => cb());
+}
+
+// onUpdateAvailable fires when the startup update check finds a newer release.
+export function onUpdateAvailable(cb: (info: UpdateAvailableEvent) => void): () => void {
+  return onAiEvent<UpdateAvailableEvent>("app:update-available", (info) => {
+    if (info && typeof info.latestVersion === "string") cb(info);
+  });
+}
+
 // onAnalysisSignal fires when reports or the report schedule change.
 export function onAnalysisSignal(name: "analysis:reports", cb: () => void): () => void {
   return onAiEvent<unknown>(name, () => cb());

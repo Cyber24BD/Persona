@@ -173,6 +173,7 @@ func (s *Service) systemPrompt(screenContext string) string {
 	if name := s.setting("profile_name", ""); name != "" {
 		fmt.Fprintf(&b, "User name: %s.\n", name)
 	}
+	b.WriteString(s.memoryPrompt())
 	if strings.TrimSpace(screenContext) != "" {
 		b.WriteString("\nCurrent screen context:\n")
 		b.WriteString(strings.TrimSpace(screenContext))

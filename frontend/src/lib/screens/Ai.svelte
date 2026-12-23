@@ -1,11 +1,21 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import ConfirmDialog from "../components/ConfirmDialog.svelte";
   import ProviderFormModal from "../components/ProviderFormModal.svelte";
   import AiChatPanel from "../components/AiChatPanel.svelte";
   import * as AIService from "../../../bindings/persona/aiservice";
-  import type { AuditEntry, Model, ModelTestResult, Provider } from "../../../bindings/persona/internal/ai/models";
+  import type {
+    AuditEntry,
+    EmbeddingConfig,
+    Memory,
+    Model,
+    ModelTestResult,
+    Provider,
+    RAGResult,
+  } from "../../../bindings/persona/internal/ai/models";
   import { ai, type AiTab } from "../stores/ai.svelte";
+  import { app } from "../stores/app.svelte";
   import { errorMessage } from "../format";
   import { toasts } from "../toast.svelte";
   import {
@@ -27,6 +37,11 @@
     Wrench,
     FlaskConical,
     Loader2,
+    Brain,
+    BookOpen,
+    Search,
+    Save,
+    Database,
   } from "lucide-svelte";
 
   const tabs: { id: AiTab; label: string; icon: typeof Sparkles }[] = [
@@ -51,6 +66,132 @@
   let stepsDraft = $state(64);
   let stepsBusy = $state(false);
   let stepsError = $state("");
+
+  // --- Memory & notes RAG state ---
+  let memories = $state<Memory[]>([]);
+  let memText = $state("");
+  let memPinned = $state(false);
+  let memBusy = $state(false);
+  let memError = $state("");
+  let ragCfg = $state<EmbeddingConfig | null>(null);
+  let ragProviderId = $state(0);
+  let ragModel = $state("");
+  let ragBusy = $state(false);
+  let ragIndexing = $state(false);
+  let ragError = $state("");
+  let ragQuery = $state("");
+  let ragSearching = $state(false);
+  let ragResult = $state<RAGResult | null>(null);
+
+  onMount(() => {
+    void loadMemoryAndRag();
+  });
+
+  async function loadMemoryAndRag() {
+    try {
+      memories = (await AIService.ListMemories()) ?? [];
+    } catch {
+      memories = [];
+    }
+    try {
+      const cfg = await AIService.EmbeddingConfig();
+      ragCfg = cfg;
+      ragProviderId = cfg.providerId ?? 0;
+      ragModel = cfg.model ?? "";
+    } catch (e) {
+      ragError = errorMessage(e);
+    }
+  }
+
+  async function addMemory() {
+    const content = memText.trim();
+    if (!content || memBusy) return;
+    memBusy = true;
+    memError = "";
+    try {
+      await AIService.SaveMemory({ id: 0, content, pinned: memPinned });
+      memText = "";
+      memPinned = false;
+      toasts.success("Memory saved");
+      await loadMemoryAndRag();
+    } catch (e) {
+      memError = errorMessage(e);
+    } finally {
+      memBusy = false;
+    }
+  }
+
+  async function toggleMemoryPin(m: Memory) {
+    try {
+      await AIService.SaveMemory({ id: m.id, content: m.content, pinned: !m.pinned });
+      await loadMemoryAndRag();
+    } catch (e) {
+      toasts.error(errorMessage(e));
+    }
+  }
+
+  async function deleteMemory(m: Memory) {
+    try {
+      await AIService.DeleteMemory(m.id);
+      toasts.success("Memory removed");
+      await loadMemoryAndRag();
+    } catch (e) {
+      toasts.error(errorMessage(e));
+    }
+  }
+
+  async function saveRagConfig() {
+    if (ragBusy) return;
+    if (!ragModel.trim()) {
+      ragError = "Embedding model is required (for example text-embedding-3-small or nomic-embed-text).";
+      return;
+    }
+    ragBusy = true;
+    ragError = "";
+    try {
+      const cfg = await AIService.SetEmbeddingConfig(Number(ragProviderId) || 0, ragModel.trim());
+      ragCfg = cfg;
+      ragProviderId = cfg.providerId ?? 0;
+      ragModel = cfg.model ?? ragModel.trim();
+      toasts.success("Embedding settings saved");
+    } catch (e) {
+      ragError = errorMessage(e);
+    } finally {
+      ragBusy = false;
+    }
+  }
+
+  async function indexNotes() {
+    if (ragIndexing) return;
+    ragIndexing = true;
+    ragError = "";
+    try {
+      const res = await AIService.IndexNotes();
+      toasts.success(`Indexed ${res.indexed} notes, skipped ${res.skipped} unchanged, removed ${res.removed} stale (${res.total} total)`);
+      const cfg = await AIService.EmbeddingConfig();
+      ragCfg = cfg;
+    } catch (e) {
+      ragError = errorMessage(e);
+      toasts.error(ragError);
+    } finally {
+      ragIndexing = false;
+    }
+  }
+
+  async function askNotes() {
+    const q = ragQuery.trim();
+    if (!q || ragSearching) return;
+    ragSearching = true;
+    ragError = "";
+    try {
+      ragResult = await AIService.SearchNotesRAG(q, 5);
+    } catch (e) {
+      ragError = errorMessage(e);
+      ragResult = null;
+    } finally {
+      ragSearching = false;
+    }
+  }
 
   $effect(() => {
     stepsDraft = ai.maxSteps;
@@ -483,6 +624,103 @@
         </div>
       </div>
     {/each}
+
+    <!-- Persistent AI memory -->
+    <div class="card overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+        <div>
+          <h3 class="flex items-center gap-1.5 text-[13px] font-semibold text-ink"><Brain size={14} class="text-accent" /> AI memory</h3>
+          <p class="mt-0.5 text-xs text-muted">Facts and preferences the assistant remembers across every chat. Pinned items appear first; AI can also manage memory through tools.</p>
+        </div>
+        <span class="chip-neutral">{memories.length} memories</span>
+      </div>
+      <div class="space-y-3 p-4">
+        <form class="flex flex-wrap items-center gap-2" onsubmit={(e) => { e.preventDefault(); void addMemory(); }}>
+          <input class="input !h-9 min-w-[200px] flex-1 text-xs" bind:value={memText} placeholder="Remember that I prefer concise answers with bullet points…" aria-label="New memory" />
+          <label class="flex shrink-0 items-center gap-1.5 text-[11.5px] text-ink2"><input type="checkbox" bind:checked={memPinned} /> Pin</label>
+          <button type="submit" class="btn-secondary !h-9 !px-3 !text-xs" disabled={memBusy || !memText.trim()}>
+            {#if memBusy}<Loader2 size={13} class="animate-spin" />{:else}<Save size={13} />{/if} Save memory
+          </button>
+        </form>
+        {#if memError}<p class="rounded-lg border border-bad/25 bg-badsoft px-3 py-2 text-xs text-bad">{memError}</p>{/if}
+        {#if memories.length === 0}
+          <p class="rounded-lg border border-dashed border-line px-3 py-3 text-xs text-muted">No memories yet. Add preferences, working style or facts you want Persona to always know.</p>
+        {:else}
+          <div class="space-y-1.5">
+            {#each memories as m (m.id)}
+              <div class="flex items-start gap-2 rounded-lg border border-line bg-bg/40 px-3 py-2">
+                <button class="shrink-0 transition hover:text-accent {m.pinned ? 'text-accent' : 'text-muted'}" aria-label={m.pinned ? "Unpin memory" : "Pin memory"} title={m.pinned ? "Pinned" : "Pin"} onclick={() => void toggleMemoryPin(m)}>
+                  <Star size={13} />
+                </button>
+                <span class="min-w-0 flex-1 whitespace-pre-wrap text-[12px] leading-relaxed text-ink2">{m.content}</span>
+                <button class="shrink-0 text-muted transition hover:text-bad" aria-label="Delete memory" onclick={() => void deleteMemory(m)}><Trash2 size={13} /></button>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </div>
+    </div>
+
+    <!-- Notes RAG -->
+    <div class="card overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+        <div>
+          <h3 class="flex items-center gap-1.5 text-[13px] font-semibold text-ink"><BookOpen size={14} class="text-rose" /> Notes RAG (embeddings)</h3>
+          <p class="mt-0.5 text-xs text-muted">Index active notes with an OpenAI-compatible embeddings endpoint so AI chat and <span class="font-mono">notes_semantic_search</span> can find relevant notes semantically. Falls back to keyword search when unavailable.</p>
+        </div>
+        <span class="chip-{ragCfg?.configured ? 'ok' : 'neutral'}">{ragCfg?.configured ? `${ragCfg.indexedCount} indexed` : "Not configured"}</span>
+      </div>
+      <div class="space-y-3 p-4">
+        <div class="grid gap-2 sm:grid-cols-[190px_minmax(0,1fr)_auto]">
+          <select class="input !h-9 text-xs" bind:value={ragProviderId} aria-label="Embedding provider">
+            <option value={0}>Default enabled provider</option>
+            {#each ai.providers as p (p.id)}
+              <option value={p.id}>{p.name} · {p.baseUrl}</option>
+            {/each}
+          </select>
+          <input class="input !h-9 font-mono text-xs" bind:value={ragModel} placeholder="Embedding model (e.g. text-embedding-3-small / nomic-embed-text)" aria-label="Embedding model" />
+          <button class="btn-secondary !h-9 !px-3 !text-xs" onclick={() => void saveRagConfig()} disabled={ragBusy}>
+            {#if ragBusy}<Loader2 size={13} class="animate-spin" />{:else}<Save size={13} />{/if} Save
+          </button>
+        </div>
+        {#if ragError}<p class="rounded-lg border border-bad/25 bg-badsoft px-3 py-2 text-xs text-bad">{ragError}</p>{/if}
+        <div class="flex flex-wrap items-center gap-2">
+          <button class="btn-accent !h-8 !px-3 !text-xs" onclick={() => void indexNotes()} disabled={ragIndexing || !ragCfg?.configured} title={ragCfg?.configured ? "Embed active notes" : "Configure a provider and embedding model first"}>
+            {#if ragIndexing}<Loader2 size={13} class="animate-spin" /> Indexing…{:else}<Database size={13} /> Index notes{/if}
+          </button>
+          {#if ragCfg?.configured}
+            <span class="text-[11px] text-muted">Model: <span class="font-mono">{ragCfg.model}</span>{#if ragCfg.providerName} · {ragCfg.providerName}{/if}</span>
+          {/if}
+        </div>
+        <form class="flex flex-wrap items-center gap-2 border-t border-line pt-3" onsubmit={(e) => { e.preventDefault(); void askNotes(); }}>
+          <input class="input !h-9 min-w-[200px] flex-1 text-xs" bind:value={ragQuery} placeholder="Test search your notes (e.g. what did I decide about pricing?)" aria-label="Test notes RAG search" />
+          <button type="submit" class="btn-secondary !h-9 !px-3 !text-xs" disabled={ragSearching || !ragQuery.trim()}>
+            {#if ragSearching}<Loader2 size={13} class="animate-spin" />{:else}<Search size={13} />{/if} Search notes
+          </button>
+        </form>
+        {#if ragResult}
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2 text-[11px] text-muted">
+              <span class="chip-{ragResult.mode === 'semantic' ? 'ok' : 'neutral'}">{ragResult.mode === "semantic" ? "Semantic" : "Keyword"}</span>
+              {#if ragResult.warning}<span class="min-w-0 flex-1 text-warn">{ragResult.warning}</span>{/if}
+            </div>
+            {#if (ragResult.hits ?? []).length === 0}
+              <p class="text-xs text-muted">No matching notes.</p>
+            {:else}
+              {#each ragResult.hits ?? [] as h (h.noteId)}
+                <button class="block w-full rounded-lg border border-line bg-bg/40 px-3 py-2 text-left transition hover:border-linestrong" onclick={() => { ai.tab = "chat"; app.navigate("notes"); }} title="Open Notes screen">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="truncate text-[12.5px] font-medium text-ink">{h.title || "Untitled note"}</span>
+                    {#if h.score > 0}<span class="shrink-0 text-[10.5px] tabular-nums text-muted">score {h.score.toFixed(2)}</span>{/if}
+                  </div>
+                  <div class="mt-0.5 line-clamp-2 text-[11.5px] text-muted">{h.excerpt}</div>
+                </button>
+              {/each}
+            {/if}
+          </div>
+        {/if}
+      </div>
+    </div>
   </div>
 
 {#if deleteTarget}

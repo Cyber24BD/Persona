@@ -106,6 +106,8 @@ Persona/
 | Journal | `internal/modules/journal/**`, `frontend/src/lib/screens/Journal.svelte` | yes | yes | yes | same module/service/UI; responsive editor + calendar + entry grid; Today card |
 | Goals | `internal/modules/goals/**`, `frontend/src/lib/screens/Goals.svelte` | yes | yes | yes | same module/service/UI; responsive cards, filters, goal form modal and milestone detail modal |
 | Note graph | `internal/modules/notes/graph.go`, `frontend/src/lib/components/NoteGraphModal.svelte` | yes | yes | yes | same graph service + responsive SVG modal with touch/keyboard node selection |
+| AI memory + Notes RAG | `internal/ai/memory.go`, `internal/app/app.go` note adapter, `Ai.svelte` | yes | yes | yes | shared service/tools/UI; embeddings call configured OpenAI-compatible endpoint (no platform code) |
+| Desktop shell | `platform_desktop.go`, `platform_android.go`, `internal/app/update.go` | yes | yes | no (hidden; top-bar Quick Capture) | Wails v3 SystemTray/GlobalShortcut/Autostart on desktop; Android stubs return unsupported |
 | App lock PIN | `internal/app/lock.go`, `internal/secrets/**`, `frontend/src/lib/components/LockScreen.svelte` | yes | yes | yes | same PBKDF2 hash + Secrets (`Secure*` on Android) + lock screen with mobile keypad and idle auto-lock |
 | Universal search | `internal/app/search.go`, `appservice.go`, `CommandPalette.svelte` | yes | yes | yes | same read-only service search; command palette works with touch/keyboard on mobile |
 | AI/MCP/analysis | `internal/ai`, `internal/mcp`, `internal/analysis` | yes | yes | yes | same |

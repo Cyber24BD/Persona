@@ -7,7 +7,7 @@ Last updated: 2026-12-23
 
 ## Current Status
 
-**Phase:** M25 Analysis mood & goal insights complete — journal mood/energy trend chart, goals progress/top-goals card, report stats + Markdown review lines; plus M24 ICS import + goal capture, M23 recurring invoices, M22 CSV exports, M21 note graph + Today goals, M20 Goals, M19 exports, M18 universal search, M17 ICS/presets, M16 App lock, M15 Journal, M14 Quick Capture and all earlier milestones complete. See `docs/TODO.md` for external-credential/platform backlog.
+**Phase:** M27 Desktop shell + M26 AI memory & notes RAG complete — persistent memories in system prompt, embeddings index/semantic note search with keyword fallback, desktop tray, global Quick Capture hotkey, start-on-login, GitHub release update check, tests/docs; plus M25 Analysis mood/goals, M24 ICS import + goal capture, M23 recurring invoices, M22 CSV exports, M21 note graph + Today goals, M20 Goals, M19 exports, M18 universal search, M17 ICS/presets, M16 App lock, M15 Journal, M14 Quick Capture and all earlier milestones complete. See `docs/TODO.md` for remaining external-credential/platform backlog (multi-currency, Google/CalDAV sync, Android widgets).
 **Code written:** Yes (app shell, Projects + Kanban boards, Todos, Habits, Notes & Brainstorm, Skills, Schedule, Business, Whiteboards, AI workspace, MCP server + client, Analysis & Updates, Backup & Data, Cloud Sync, Settings, real Today data, Android native host + responsive mobile UI)
 
 ---
@@ -212,6 +212,16 @@ Last updated: 2026-12-23
 - [x] Analysis test setup includes journal/goals modules; checks pass plain + `sqlite_fts5`, `go vet`, `npm run check`, `npm run build`
 - [x] Release binaries rebuilt from current source: `task windows:build` -> `bin/persona.exe` (19,514,368 bytes, SHA-256 `4DA32650…6DCA79`), `task android:package:fat` -> `bin/persona.apk` (19,526,831 bytes, versionCode 5, arm64 + x86_64, SHA-256 `651F1BCE…F9148D`), verified with `aapt2 dump badging` (com.persona.app 0.1.0/5, SDK 35, min 21) and apksigner
 
+### M26 — AI memory & notes RAG
+- [x] AI migration v2 `ai_memories` + `note_embeddings`; memory CRUD (`ListMemories`/`GetMemory`/`SaveMemory`/`DeleteMemory`), pinned ordering, 4000-char limit, injected into `systemPrompt`; AI/MCP tools `ai_memory_list/add/update/delete` with snapshots/undo
+- [x] NoteSource adapter wired in app (`ListActiveNotes`/`SearchNotes`/`GetNoteBrief`); `EmbeddingConfig`/`SetEmbeddingConfig` (default or chosen provider + model), `IndexNotes` (SHA-256 content hash, batches of 8, upsert vectors, skip unchanged, delete stale), `SearchNotesRAG` (cosine similarity + keyword fallback with warning), AI/MCP `notes_semantic_search`
+- [x] Frontend AI Providers tab: **AI memory** card (add/pin/delete/list) and **Notes RAG** card (provider select, model input, Save, Index notes, test search results with mode/warning); tests `internal/ai/memory_test.go` with mock embeddings server
+### M27 — Desktop shell: tray, autostart, global hotkey, update check
+- [x] `platform_desktop.go`: Wails v3 system tray (Show Persona, Quick Capture, Quit; click toggles window), global `CmdOrCtrl+Shift+Space` Quick Capture hotkey, autostart enable/disable/status, startup update check emitting `app:update-available`; Android stubs return unsupported
+- [x] `internal/app/update.go` GitHub Releases check (timeout, size cap, https validation, platform asset match, semver compare, release notes); `DesktopService` (`Status`/`SetAutostart`/`CheckForUpdates`) + main registration; `update_test.go`
+- [x] Frontend App events (`app:quick-capture`, `app:update-available` toasts), Settings **Desktop & updates** card (tray/hotkey chips, start-on-login toggle, Check for updates with notes + download/release buttons), Android unavailable note
+- [x] Checks: full Go tests plain + `sqlite_fts5`, `go vet`, `npm run check`, `npm run build`, production Windows temp build
+
 ---
 
 ## Later Roadmap
@@ -314,6 +324,8 @@ Last updated: 2026-12-23
 | 2026-12-19 | Security audit: local HTTP/MCP server is disabled on Android via `LocalServerSupported() == false` + `server.Options.Disabled`; `/mcp` is not mounted, MCP status reports `Available=false` and hides URL/token, and UI shows an unavailable state. Desktop keeps `127.0.0.1:11436` and existing MCP behavior. |
 | 2026-12-19 | Mobile pixel-perfect pass: shared UI touch targets at least 32 px, mobile-visible hover actions, wrapping toasts with on-screen Dismiss, wrapping whiteboard editor header with labeled inspector controls, Notes library rows/actions, habit mood chips, project tag suggestions, inline inputs, and explicit aria labels; canvas content still scales with whiteboard zoom |
 | 2026-12-19 | SQLite single-connection deadlock fix: business money/time and whiteboards services hydrate related labels only after closing the primary `rows`, preventing nested queries from blocking on `SetMaxOpenConns(1)`; regression tests added for both modules |
+| 2026-12-23 | M26: AI memory/RAG live in the ai module; `note_embeddings` stores float32 vectors as JSON with model/dim/content SHA-256; indexing batches 8 notes with 6000-rune cap, skips unchanged hashes, deletes embeddings for notes no longer active; semantic search compares cosine similarity for the configured model then falls back to notes keyword search with a warning; embeddings only use explicit user-configured provider/model and never log keys/vectors |
+| 2026-12-23 | M27: desktop tray/hotkey/autostart use Wails v3 native managers in `//go:build !android` files; Android parity provides no-op stubs and reports `Desktop=false`; update check queries the public GitHub Releases API with 12s timeout, 1 MB cap, HTTPS-only links, and only surfaces release/download URLs for browser opening (no silent install) |
 | 2026-12-23 | M25: Analysis reads journal and goals tables read-only like other cross-module aggregations; journal averages ignore unset values (0), goals progress is recalculated from milestones when present, and Updates report stats JSON gains optional fields without changing existing stored reports (older reports decode with zero defaults) |
 | 2026-12-23 | Release: Android `versionCode` bumped to 5; Windows portable `bin/persona.exe` and fat `bin/persona.apk` rebuilt from current source (all M14–M25 features) and committed under `bin/`. External-credential/platform backlog tracked in `docs/TODO.md` (multi-currency, Google/CalDAV sync, AI RAG/memory, tray/auto-update/Android widgets). |
 | 2026-12-23 | M24: ICS import reuses the feed parser, keeps original UIDs so re-imports update the same local events, writes through a transaction after normalizing each event, caps 10 MB and 5000 events, never imports into read-only ICS books, and reports skipped invalid blocks; Quick Capture goals reuse target dates/tags and delegate creation/deletion to the goals service with undo + proper `goals` change event |

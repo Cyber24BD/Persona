@@ -115,8 +115,9 @@ func Start(cfg Config) (*Runtime, error) {
 
 	secretsStore := secrets.New(paths.Fallback)
 	aiSvc := ai.NewService(st, secretsStore)
+	aiSvc.SetNoteSource(aiNoteSource{svc: notesSvc})
 	captureSvc := capture.NewService(todosSvc, habitsSvc, notesSvc, scheduleSvc, goalsSvc)
-	aiSvc.SetRegistry(BuildTools(projectsSvc, todosSvc, habitsSvc, notesSvc, skillsSvc, scheduleSvc, businessSvc, whiteboardsSvc, captureSvc, journalSvc, goalsSvc))
+	aiSvc.SetRegistry(BuildTools(projectsSvc, todosSvc, habitsSvc, notesSvc, skillsSvc, scheduleSvc, businessSvc, whiteboardsSvc, captureSvc, journalSvc, goalsSvc, aiSvc))
 	mcpSvc := mcp.NewService(st, secretsStore, aiSvc, Version)
 	analysisSvc := analysis.NewService(st, aiSvc, filepath.Join(paths.DataDir, "exports"))
 	rtCtx := context.Background()
@@ -216,6 +217,43 @@ func Start(cfg Config) (*Runtime, error) {
 		BackupSync:  backupSyncSvc,
 		Capture:     captureSvc,
 	}, nil
+}
+
+// aiNoteSource adapts the notes service for AI memory/RAG without the ai
+// package importing notes.
+type aiNoteSource struct{ svc *notes.Service }
+
+func (a aiNoteSource) ListActiveNotes() ([]ai.NoteDoc, error) {
+	notesList, err := a.svc.ListNotes(notes.NoteFilter{View: "all"})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ai.NoteDoc, 0, len(notesList))
+	for _, n := range notesList {
+		out = append(out, ai.NoteDoc{ID: n.ID, Title: n.Title, BodyMD: n.BodyMD, UpdatedAt: n.UpdatedAt})
+	}
+	return out, nil
+}
+
+func (a aiNoteSource) SearchNotes(query string, limit int) ([]ai.NoteDoc, error) {
+	notesList, err := a.svc.SearchNotes(query, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ai.NoteDoc, 0, len(notesList))
+	for _, n := range notesList {
+		out = append(out, ai.NoteDoc{ID: n.ID, Title: n.Title, BodyMD: n.BodyMD, UpdatedAt: n.UpdatedAt})
+	}
+	return out, nil
+}
+
+func (a aiNoteSource) GetNoteBrief(id int64) (ai.NoteDoc, bool) {
+	detail, err := a.svc.GetNote(id)
+	if err != nil {
+		return ai.NoteDoc{}, false
+	}
+	n := detail.Note
+	return ai.NoteDoc{ID: n.ID, Title: n.Title, BodyMD: n.BodyMD, UpdatedAt: n.UpdatedAt}, true
 }
 
 // noteTaskCreator adapts the todos service for idea-to-task conversion.

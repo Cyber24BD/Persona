@@ -302,3 +302,68 @@ func errf(format string, args ...any) error {
 	}
 	return toolError{msg: fmt.Sprintf(format, args...)}
 }
+
+// Memory is one persistent fact or preference the user wants the AI to keep.
+type Memory struct {
+	ID        int64  `json:"id"`
+	Content   string `json:"content"`
+	Pinned    bool   `json:"pinned"`
+	CreatedAt string `json:"createdAt"`
+	UpdatedAt string `json:"updatedAt"`
+}
+
+// MemoryInput is the editable payload for saving a memory.
+type MemoryInput struct {
+	ID      int64  `json:"id"`
+	Content string `json:"content"`
+	Pinned  bool   `json:"pinned"`
+}
+
+// EmbeddingConfig reports the notes RAG embedding provider/model state.
+type EmbeddingConfig struct {
+	ProviderID   int64  `json:"providerId"`
+	ProviderName string `json:"providerName"`
+	Model        string `json:"model"`
+	Configured   bool   `json:"configured"`
+	IndexedCount int    `json:"indexedCount"`
+}
+
+// RAGHit is one notes semantic/keyword search result.
+type RAGHit struct {
+	NoteID    int64   `json:"noteId"`
+	Title     string  `json:"title"`
+	Excerpt   string  `json:"excerpt"`
+	UpdatedAt string  `json:"updatedAt"`
+	Score     float64 `json:"score"`
+}
+
+// RAGResult reports search mode, warning and note hits.
+type RAGResult struct {
+	Mode    string   `json:"mode"`
+	Warning string   `json:"warning"`
+	Hits    []RAGHit `json:"hits"`
+}
+
+// IndexResult reports a note embedding indexing run.
+type IndexResult struct {
+	Indexed int    `json:"indexed"`
+	Skipped int    `json:"skipped"`
+	Removed int    `json:"removed"`
+	Total   int    `json:"total"`
+	Model   string `json:"model"`
+}
+
+// NoteDoc is the minimal note shape needed for embeddings and fallback search.
+type NoteDoc struct {
+	ID        int64
+	Title     string
+	BodyMD    string
+	UpdatedAt string
+}
+
+// NoteSource is the notes module surface used by AI memory/RAG.
+type NoteSource interface {
+	ListActiveNotes() ([]NoteDoc, error)
+	SearchNotes(query string, limit int) ([]NoteDoc, error)
+	GetNoteBrief(id int64) (NoteDoc, bool)
+}
