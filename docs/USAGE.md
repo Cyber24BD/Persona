@@ -48,11 +48,12 @@ Examples:
 | `Gym 3x a week` | Weekly habit, 3 times per week |
 | `quit: smoking` | Quit/avoid habit |
 | `Note: Launch plan` + Shift+Enter + body text | Note with a title and Markdown body |
+| `Goal: launch Persona 1.0 by Dec 31 #work` | Goal with target date and tag |
 | `meeting in 30 minutes` | Event starting 30 minutes from now |
 
 Syntax cheat sheet:
 
-- **Kind**: default is a todo; use `note:`, `habit:`, `event:`, `todo:`, `task:`, `quit:` / `avoid:` prefixes, or let Persona infer it (event keywords like meeting/lunch/dentist; habit hints like `3x a week`, `every morning`, `30 min every day`).
+- **Kind**: default is a todo; use `note:`, `habit:`, `event:`, `todo:`, `task:`, `goal:`, `quit:` / `avoid:` prefixes, or let Persona infer it (event keywords like meeting/lunch/dentist; habit hints like `3x a week`, `every morning`, `30 min every day`).
 - **Dates**: `today`, `tonight`, `tomorrow`, `yesterday`, weekdays (`friday`, `next monday`), `in 3 days`, `next week`, `Jan 5`, `5 Jan 2027`, `2026-12-31`.
 - **Times**: `3pm`, `3:30 pm`, `15:30`, `noon`, `midnight`, `tomorrow morning`, `in 2 hours`. An event with a date but no time becomes an all-day event; a time that already passed today moves the event to tomorrow.
 - **Repeats**: `daily`, `every day`, `every monday and wednesday`, `every weekday`, `3x a week` / `3 times per week`, `every 2 weeks`, `monthly`.
@@ -157,6 +158,7 @@ The base currency comes from Settings.
 - Views: Day, Week, Month and Agenda.
 - Add an ICS subscription URL to read events from Google Calendar, Outlook and similar tools. ICS events are read-only. Sync now or wait for the refresh interval.
 - Click **.ics** in the Schedule header to export all local events to `exports/persona-calendar-YYYYMMDD-HHmmss.ics` in your data folder (RFC 5545 with escaping/folding, descriptions, locations, categories, RRULE and VALARM reminders). `ScheduleService.ExportICS(bookID)` also exports one book when given a book id.
+- Click **Import** in the Schedule header to pick an `.ics` file (max 10 MB, max 5000 events). It creates a new local calendar named after the file (or imports into an existing local book via `ScheduleService.ImportICS`), maps VEVENT fields, descriptions, locations, categories, repeats, VALARM reminders and all-day dates, dedupes by UID (re-importing updates instead of duplicating), skips invalid blocks and reports created/updated/skipped counts. Imported events are normal editable local events.
 
 ### AI Chat
 - **Providers**: add an OpenAI-compatible provider with name, base URL, API key and default model. Quick presets in the Add provider dialog fill **Ollama** (`http://127.0.0.1:11434/v1`) and **LM Studio** (`http://127.0.0.1:1234/v1`) for local models with no API key, plus OpenAI, OpenRouter, Groq, DeepSeek, xAI and Together endpoints. Fetch models from `GET {base}/models`. Test the connection. Use the KeyRoute preset for `http://127.0.0.1:11435/v1`.

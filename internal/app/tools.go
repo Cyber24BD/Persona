@@ -209,7 +209,7 @@ func BuildTools(p *projects.Service, t *todos.Service, h *habits.Service, n *not
 	// --- Quick Capture ---
 	if cap != nil {
 		addCreate(reg, "capture_quick", "capture",
-			"Create a todo, calendar event, habit or note from one natural-language sentence. Understands dates (today, tomorrow, friday, Jan 5, 2026-01-05), times (3pm, 15:30, noon), durations (for 1h, 30 min), repeats (every day, every weekday, every monday and wednesday, 3x a week, monthly), priorities (!low, !medium, !high, !urgent), tags (#tag), reminders (remind me 15m before) and explicit prefixes (note:, habit:, event:, quit:).",
+			"Create a todo, calendar event, habit, note or goal from one natural-language sentence. Understands dates (today, tomorrow, friday, Jan 5, 2026-01-05), times (3pm, 15:30, noon), durations (for 1h, 30 min), repeats (every day, every weekday, every monday and wednesday, 3x a week, monthly), priorities (!low, !medium, !high, !urgent), tags (#tag), reminders (remind me 15m before) and explicit prefixes (note:, habit:, event:, goal:, quit:).",
 			s(map[string]string{"text": tString}, "text"),
 			func(in captureQuickInput) (capture.Result, error) {
 				return cap.Create(in.Text)

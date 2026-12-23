@@ -18,6 +18,7 @@
   import { onChanged } from "../api/events";
   import { errorMessage } from "../format";
   import { toasts } from "../toast.svelte";
+  import { readFileText } from "../notes";
   import { toneTiles } from "../nav";
   import { addDays, todayISO, formatDay, formatISODate, parseISODate } from "../tasks";
   import {
@@ -73,6 +74,7 @@
     Layers,
     X,
     Download,
+    Upload,
   } from "lucide-svelte";
 
   const HOUR_H = 48;
@@ -100,6 +102,8 @@
   let now = $state(new Date());
   let busyBookId = $state<number | null>(null);
   let exportingICS = $state(false);
+  let importingICS = $state(false);
+  let importICSInput = $state<HTMLInputElement | undefined>();
 
   let managerOpen = $state(false);
   let showForm = $state(false);
@@ -522,6 +526,34 @@
       exportingICS = false;
     }
   }
+
+  function triggerImportICS() {
+    if (!importingICS) importICSInput?.click();
+  }
+
+  async function handleImportICS() {
+    const input = importICSInput;
+    const file = input?.files?.[0];
+    if (input) input.value = "";
+    if (!file || importingICS) return;
+    if (file.size > 10 * 1024 * 1024) {
+      toasts.error("ICS file is larger than the 10 MB limit");
+      return;
+    }
+    importingICS = true;
+    try {
+      const content = await readFileText(file);
+      const name = file.name.replace(/\.ics$/i, "").trim() || "Imported calendar";
+      const res = await ScheduleService.ImportICS(content, 0, name, "#4f46e5");
+      toasts.success(`Imported ${res.created} new and ${res.updated} updated events into "${res.bookName}"${res.skipped ? ` (${res.skipped} skipped)` : ""}`);
+      await loadBooks(true);
+      await reloadEvents(true);
+    } catch (err) {
+      toasts.error(errorMessage(err));
+    } finally {
+      importingICS = false;
+    }
+  }
 </script>
 
 <PageHeader
@@ -569,6 +601,10 @@
       <button class="btn-secondary btn-sm" onclick={() => void exportICS()} disabled={exportingICS} title="Export all local events as an .ics file in the exports folder">
         <Download size={14} /> {exportingICS ? "Exporting…" : ".ics"}
       </button>
+      <button class="btn-secondary btn-sm" onclick={triggerImportICS} disabled={importingICS} title="Import an .ics file into a new local calendar">
+        <Upload size={14} /> {importingICS ? "Importing…" : "Import"}
+      </button>
+      <input bind:this={importICSInput} type="file" accept=".ics,text/calendar" class="hidden" onchange={() => void handleImportICS()} />
     </div>
   {/snippet}
 </PageHeader>

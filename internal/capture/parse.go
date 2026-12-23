@@ -10,7 +10,7 @@ import (
 )
 
 var (
-	prefixRe = regexp.MustCompile(`(?i)^\s*(?:/(note|habit|event|todo|task|meeting|avoid|quit)\s+|(note|habit|event|todo|task|meeting|avoid|quit)\s*:\s*)`)
+	prefixRe = regexp.MustCompile(`(?i)^\s*(?:/(note|habit|event|todo|task|meeting|avoid|quit|goal|okr)\s+|(note|habit|event|todo|task|meeting|avoid|quit|goal|okr)\s*:\s*)`)
 
 	eventStrongRe = regexp.MustCompile(`(?i)\b(meeting|appointment|standup|stand-up|interview|presentation|demo|conference|workshop|webinar|concert|party|birthday|reservation|booking|flight|doctor|dentist|checkup|call\s+(?:with|at))\b`)
 	eventWeakRe   = regexp.MustCompile(`(?i)(?:^|(?:have|grab|go\s+to|join|at|for|with)\s+)(lunch|dinner|breakfast|coffee|drinks?)\b`)
@@ -132,6 +132,8 @@ func Parse(raw string, now time.Time) Parsed {
 			st.habitKind = "avoid"
 		case "event", "meeting":
 			explicit = KindEvent
+		case "goal", "okr":
+			explicit = KindGoal
 		default:
 			explicit = KindTodo
 		}
@@ -479,6 +481,8 @@ func Parse(raw string, now time.Time) Parsed {
 		st.fillEvent(&p)
 	case KindHabit:
 		st.fillHabit(&p)
+	case KindGoal:
+		st.fillGoal(&p)
 	}
 	p.Summary = Summarize(p, st.now)
 	return p
@@ -691,6 +695,12 @@ func (st *parseState) fillEvent(p *Parsed) {
 		p.ReminderMinutes = []int{st.remindBefore}
 	} else if st.remindMe {
 		p.ReminderMinutes = []int{10}
+	}
+}
+
+func (st *parseState) fillGoal(p *Parsed) {
+	if st.hasDate {
+		p.DueDate = st.date.Format("2006-01-02")
 	}
 }
 

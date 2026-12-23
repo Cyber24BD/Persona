@@ -8,6 +8,7 @@ const (
 	KindEvent Kind = "event"
 	KindHabit Kind = "habit"
 	KindNote  Kind = "note"
+	KindGoal  Kind = "goal"
 )
 
 // Parsed is the result of reading a free-form sentence. It is sent to the UI

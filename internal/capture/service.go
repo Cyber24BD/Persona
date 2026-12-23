@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"persona/internal/modules/goals"
 	"persona/internal/modules/habits"
 	"persona/internal/modules/notes"
 	"persona/internal/modules/schedule"
@@ -37,6 +38,12 @@ type ScheduleAPI interface {
 	DeleteEvent(int64) error
 }
 
+// GoalAPI is the part of the goals module that quick capture needs.
+type GoalAPI interface {
+	CreateGoal(goals.GoalInput) (goals.Goal, error)
+	DeleteGoal(int64) error
+}
+
 // Service parses free-form sentences and creates the matching record using
 // the owning module's service. It owns no tables of its own.
 type Service struct {
@@ -44,6 +51,7 @@ type Service struct {
 	habits   HabitAPI
 	notes    NoteAPI
 	schedule ScheduleAPI
+	goals    GoalAPI
 	now      func() time.Time
 	changed  func(module, action string, id int64)
 }
@@ -60,8 +68,8 @@ func (s *Service) notify(module, action string, id int64) {
 }
 
 // NewService wires quick capture to the module services.
-func NewService(t TodoAPI, h HabitAPI, n NoteAPI, s ScheduleAPI) *Service {
-	return &Service{todos: t, habits: h, notes: n, schedule: s, now: time.Now}
+func NewService(t TodoAPI, h HabitAPI, n NoteAPI, s ScheduleAPI, g GoalAPI) *Service {
+	return &Service{todos: t, habits: h, notes: n, schedule: s, goals: g, now: time.Now}
 }
 
 // SetClock overrides the clock (used by tests).
@@ -186,6 +194,24 @@ func (s *Service) Create(text string) (Result, error) {
 		s.notify("notes", "captured", n.ID)
 		return Result{Kind: KindNote, Module: "notes", ID: n.ID, Title: n.Title, Summary: p.Summary, Parsed: p}, nil
 
+	case KindGoal:
+		if s.goals == nil {
+			return Result{}, errors.New("goals are not available")
+		}
+		gr, err := s.goals.CreateGoal(goals.GoalInput{
+			Title:      p.Title,
+			TargetDate: p.DueDate,
+			Status:     "active",
+			Progress:   0,
+			Color:      "#4f46e5",
+			Tags:       p.Tags,
+		})
+		if err != nil {
+			return Result{}, err
+		}
+		s.notify("goals", "captured", gr.ID)
+		return Result{Kind: KindGoal, Module: "goals", ID: gr.ID, Title: gr.Title, Summary: p.Summary, Parsed: p}, nil
+
 	default:
 		if s.todos == nil {
 			return Result{}, errors.New("todos are not available")
@@ -239,6 +265,11 @@ func (s *Service) Undo(res Result) error {
 			return errors.New("notes are not available")
 		}
 		err = s.notes.DeleteNote(res.ID)
+	case "goals":
+		if s.goals == nil {
+			return errors.New("goals are not available")
+		}
+		err = s.goals.DeleteGoal(res.ID)
 	default:
 		return errors.New("nothing to undo")
 	}

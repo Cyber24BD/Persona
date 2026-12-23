@@ -7,6 +7,7 @@ import (
 
 	"persona/internal/capture"
 	"persona/internal/modules"
+	"persona/internal/modules/goals"
 	"persona/internal/modules/habits"
 	"persona/internal/modules/notes"
 	"persona/internal/modules/projects"
@@ -298,19 +299,21 @@ func newService(t *testing.T) (*capture.Service, *todos.Service, *habits.Service
 	todoSvc.SetProjectDirectory(projSvc)
 	projSvc.SetCardStore(todoSvc)
 	habitSvc := habits.NewService(st)
+	goalSvc := goals.NewService(st)
 	noteSvc := notes.NewService(st, dir)
 	schedSvc := schedule.NewService(st)
 	reg := modules.NewRegistry(
 		projects.NewModule(projSvc),
 		todos.NewModule(todoSvc),
 		habits.NewModule(habitSvc),
+		goals.NewModule(goalSvc),
 		notes.NewModule(noteSvc),
 		schedule.NewModule(schedSvc),
 	)
 	if err := reg.ApplyMigrations(st); err != nil {
 		t.Fatal(err)
 	}
-	svc := capture.NewService(todoSvc, habitSvc, noteSvc, schedSvc)
+	svc := capture.NewService(todoSvc, habitSvc, noteSvc, schedSvc, goalSvc)
 	svc.SetClock(testNow)
 	return svc, todoSvc, habitSvc, noteSvc, schedSvc
 }
@@ -394,6 +397,23 @@ func TestServiceCreatesAndUndoes(t *testing.T) {
 		}
 		if detail.Note.Title != "Launch plan" || detail.Note.BodyMD != "Ship the quick capture bar" {
 			t.Fatalf("note = %+v", detail.Note)
+		}
+	})
+
+	t.Run("goal", func(t *testing.T) {
+		preview := svc.Parse("Goal: Launch Persona 1.0 by Dec 31 #work")
+		if preview.Kind != capture.KindGoal || preview.Title != "Launch Persona 1.0" || preview.DueDate != "2026-12-31" {
+			t.Fatalf("goal preview = %+v", preview)
+		}
+		res, err := svc.Create("Goal: Launch Persona 1.0 by Dec 31 #work")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Module != "goals" || res.ID <= 0 {
+			t.Fatalf("goal result = %+v", res)
+		}
+		if err := svc.Undo(res); err != nil {
+			t.Fatal(err)
 		}
 	})
 

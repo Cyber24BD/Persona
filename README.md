@@ -73,7 +73,7 @@ Persona is a **local-first AI personal manager for one person**. It runs as a na
 | **Notes & Brainstorm** | Write Markdown notes in notebooks with live preview, autosave, FTS5 search, wiki links, backlinks, attachments, `.md` import/export, idea boards, and an interactive note knowledge graph of wiki links. |
 | **Whiteboards** | Plan on an infinite canvas with templates, a flow builder with `+` child branches and YES/NO decisions, rich shapes, charts, embeds, and linked Persona cards. |
 | **Business** | Run clients, deals pipeline, products and services, invoices and payments (with print-ready HTML invoice export, recurring invoice series, filtered CSV exports), money entries, categories, and time tracking from one overview. |
-| **Schedule** | Plan with calendar books, categories, birthdays, repeating events, reminders, read-only ICS subscriptions, Month/Week/Day/Agenda/Plan/Birthdays views, and one-click `.ics` export of all local events (with alarms and repeat rules). |
+| **Schedule** | Plan with calendar books, categories, birthdays, repeating events, reminders, read-only ICS subscriptions, one-click `.ics` import into a new local calendar (merge by UID), and `.ics` export of all local events (with alarms and repeat rules). |
 | **AI Chat** | Chat with OpenAI-compatible providers (including KeyRoute preset and quick presets for Ollama, LM Studio, OpenAI, OpenRouter, Groq, DeepSeek, xAI and Together), stream replies, call tools across every module, approve writes, audit actions, and undo changes. |
 | **MCP & Tools** | On desktop, run a local MCP server at `127.0.0.1:11436/mcp` with bearer-token auth and read-only mode; on every platform connect to external `stdio` or `http` MCP servers. Android disables the local listener and shows it as unavailable. |
 | **Analysis & Updates** | Explore cross-module charts and daily/weekly reports with optional AI summaries and Markdown export. |
@@ -83,7 +83,7 @@ Persona is a **local-first AI personal manager for one person**. It runs as a na
 <details>
 <summary><strong>Recent highlights</strong></summary>
 
-- **Quick Capture** (`Ctrl+Shift+Space`): one sentence becomes a task, event, habit or note, with a live preview of the parsed date, time, repeat, priority, tags and reminder — no AI provider needed.
+- **Quick Capture** (`Ctrl+Shift+Space`): one sentence becomes a task, event, habit, note or goal, with a live preview of the parsed date, time, repeat, priority, tags and reminder — no AI provider needed.
 - **Journal**: a daily check-in with mood, energy, gratitude, highlights, challenges and Markdown reflection, a mood-colored month calendar, streaks and averages, search/filter timeline, and a Today prompt.
 - **Goals**: OKR-style goals with periods, categories, tags, milestones, derived progress, due/overdue tracking and AI/MCP tools.
 - **Note graph**: visualize notes and resolved `[[wiki]]` links in an interactive SVG graph with selection highlighting and open-note action.

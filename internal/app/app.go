@@ -115,7 +115,7 @@ func Start(cfg Config) (*Runtime, error) {
 
 	secretsStore := secrets.New(paths.Fallback)
 	aiSvc := ai.NewService(st, secretsStore)
-	captureSvc := capture.NewService(todosSvc, habitsSvc, notesSvc, scheduleSvc)
+	captureSvc := capture.NewService(todosSvc, habitsSvc, notesSvc, scheduleSvc, goalsSvc)
 	aiSvc.SetRegistry(BuildTools(projectsSvc, todosSvc, habitsSvc, notesSvc, skillsSvc, scheduleSvc, businessSvc, whiteboardsSvc, captureSvc, journalSvc, goalsSvc))
 	mcpSvc := mcp.NewService(st, secretsStore, aiSvc, Version)
 	analysisSvc := analysis.NewService(st, aiSvc, filepath.Join(paths.DataDir, "exports"))

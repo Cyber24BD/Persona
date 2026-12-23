@@ -15,6 +15,7 @@
     AlertTriangle,
     X,
     History,
+    Target,
   } from "lucide-svelte";
   import * as CaptureService from "../../../bindings/persona/captureservice";
   import { Kind as CaptureKind, type Parsed } from "../../../bindings/persona/internal/capture/models";
@@ -28,6 +29,7 @@
     { text: "Pay rent tomorrow at 9am #finance !high", label: "Task with date, tag and priority" },
     { text: "Meeting with Alex tomorrow 3pm for 1h", label: "Calendar event with duration" },
     { text: "Habit: read 30 min every day at 9pm", label: "Daily habit with a reminder" },
+    { text: "Goal: launch Persona 1.0 by Dec 31 #work", label: "Goal with target date and tag" },
     { text: "Note: ideas for launch", label: "Quick note" },
   ];
 
@@ -56,6 +58,8 @@
         return { label: "Habit", icon: Flame, badge: "bg-oksoft text-ok", tile: "from-ok to-teal" };
       case CaptureKind.KindNote:
         return { label: "Note", icon: NotebookPen, badge: "bg-rosesoft text-rose", tile: "from-rose to-violet" };
+      case CaptureKind.KindGoal:
+        return { label: "Goal", icon: Target, badge: "bg-violetsoft text-violet", tile: "from-violet to-accent" };
       default:
         return { label: "Task", icon: ListChecks, badge: "bg-infosoft text-info", tile: "from-accent to-violet" };
     }
@@ -119,6 +123,13 @@
     } else if (p.kind === CaptureKind.KindNote) {
       const words = countWords(p.bodyMd) + countWords(p.title);
       out.push({ icon: NotebookPen, label: words > 0 ? `${words} words` : "Empty note", tone: info });
+      for (const tag of p.tags ?? []) {
+        out.push({ icon: Hash, label: tag, tone: info });
+      }
+    } else if (p.kind === CaptureKind.KindGoal) {
+      if (p.dueDate) {
+        out.push({ icon: CalendarDays, label: `Target ${friendlyDate(p.dueDate)}`, tone: "bg-violetsoft text-violet" });
+      }
       for (const tag of p.tags ?? []) {
         out.push({ icon: Hash, label: tag, tone: info });
       }

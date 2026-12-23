@@ -164,6 +164,16 @@ type ICSExport struct {
 	FileName string `json:"fileName"`
 }
 
+// ImportICSResult reports how many events were imported or updated.
+type ImportICSResult struct {
+	BookID   int64  `json:"bookId"`
+	BookName string `json:"bookName"`
+	Created  int    `json:"created"`
+	Updated  int    `json:"updated"`
+	Skipped  int    `json:"skipped"`
+	Total    int    `json:"total"`
+}
+
 // LinkDirectory resolves a human label for an event link. It is wired by the
 // app so the schedule module does not import other modules directly.
 type LinkDirectory interface {

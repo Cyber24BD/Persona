@@ -7,7 +7,7 @@ Last updated: 2026-12-23
 
 ## Current Status
 
-**Phase:** M23 Recurring invoices complete — weekly/monthly/quarterly/yearly invoice series auto-create draft copies with same lines and due offset, advance/end on load, show status in detail and CSV; M22 business CSV exports, M21 note graph + Today goals, M20 Goals, M19 exports, M18 universal search, M17 ICS/presets, M16 App lock, M15 Journal, M14 Quick Capture and all earlier milestones complete
+**Phase:** M24 Calendar `.ics` import + goal Quick Capture complete — merge-by-UID `.ics` import into local calendars and `goal:` natural-language capture with target dates/tags; M23 recurring invoices, M22 CSV exports, M21 note graph + Today goals, M20 Goals, M19 exports, M18 universal search, M17 ICS/presets, M16 App lock, M15 Journal, M14 Quick Capture and all earlier milestones complete
 **Code written:** Yes (app shell, Projects + Kanban boards, Todos, Habits, Notes & Brainstorm, Skills, Schedule, Business, Whiteboards, AI workspace, MCP server + client, Analysis & Updates, Backup & Data, Cloud Sync, Settings, real Today data, Android native host + responsive mobile UI)
 
 ---
@@ -199,6 +199,12 @@ Last updated: 2026-12-23
 - [x] Invoice form Repeats/Next issue/End date fields; detail modal recurrence + next/ended chip + helper `recurrenceLabel`; invoice CSV export includes recurrence columns
 - [x] Docs updated; checks: business/app tests, full Go tests plain + `sqlite_fts5`, `go vet`, `npm run check`, `npm run build`
 
+### M24 — Calendar `.ics` import + goal Quick Capture
+- [x] `schedule.Service.ImportICS(raw, bookID, bookName, color)`: parses existing ICS parser, 10 MB / 5000 event limits, creates a local calendar or targets an existing local book, rejects ICS read-only books, normalizes events, merges by UID (update existing events + reset fired reminders), inserts new editable local events, logs activity, skips invalid/duplicate blocks, returns created/updated/skipped/total; tests `import_test.go`
+- [x] Wails `ScheduleService.ImportICS` + Schedule header **Import** button (hidden `.ics` input via `readFileText`), toast summary, reload books/events; mobile-friendly header wrap
+- [x] Quick Capture `goal:`/`okr:` kind: parser prefix + target date/tags, summary, `capture.Service` creates goals through `goals.API`, undo deletes goal, module change hook notifies `goals`, AI/MCP `capture_quick` description updated, frontend Goal kind badge/chips/example prompt
+- [x] Docs updated; checks: schedule/capture/app tests, full Go tests plain + `sqlite_fts5`, `go vet`, `npm run check`, `npm run build`
+
 ---
 
 ## Later Roadmap
@@ -301,6 +307,7 @@ Last updated: 2026-12-23
 | 2026-12-19 | Security audit: local HTTP/MCP server is disabled on Android via `LocalServerSupported() == false` + `server.Options.Disabled`; `/mcp` is not mounted, MCP status reports `Available=false` and hides URL/token, and UI shows an unavailable state. Desktop keeps `127.0.0.1:11436` and existing MCP behavior. |
 | 2026-12-19 | Mobile pixel-perfect pass: shared UI touch targets at least 32 px, mobile-visible hover actions, wrapping toasts with on-screen Dismiss, wrapping whiteboard editor header with labeled inspector controls, Notes library rows/actions, habit mood chips, project tag suggestions, inline inputs, and explicit aria labels; canvas content still scales with whiteboard zoom |
 | 2026-12-19 | SQLite single-connection deadlock fix: business money/time and whiteboards services hydrate related labels only after closing the primary `rows`, preventing nested queries from blocking on `SetMaxOpenConns(1)`; regression tests added for both modules |
+| 2026-12-23 | M24: ICS import reuses the feed parser, keeps original UIDs so re-imports update the same local events, writes through a transaction after normalizing each event, caps 10 MB and 5000 events, never imports into read-only ICS books, and reports skipped invalid blocks; Quick Capture goals reuse target dates/tags and delegate creation/deletion to the goals service with undo + proper `goals` change event |
 | 2026-12-23 | M23: recurring invoice series are rooted on invoices with `recurrence_parent_id` NULL; only roots generate on `ListInvoices` catch-up (children never generate), each generated draft copies lines/tax/discount/notes/due-date offset with automatic number, root `recurrence_next` advances, next date past `recurrence_end` clears the root series; generation is capped (60/root, 200/run) and uses sequential service calls to stay single-connection safe |
 | 2026-12-23 | M22: CSV exports call existing invoice/money list methods with the user's filter so exported rows match the visible filtered list; CSV uses UTF-8 BOM for spreadsheet apps, RFC 4180 quotes and doubles embedded quotes, escapes commas/newlines, writes CRLF and timestamped files in the shared exports folder |
 | 2026-12-23 | M21: Note graph uses only the notes module tables (`notes`, `notebooks`, `note_links`) with two sequential queries (nodes, then edges) to avoid nested single-connection queries; only active notes and resolved non-self wiki links become nodes/edges; UI computes a deterministic force layout client-side with no external graph library |

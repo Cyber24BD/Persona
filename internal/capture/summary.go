@@ -43,6 +43,19 @@ func Summarize(p Parsed, now time.Time) string {
 			parts = append(parts, "reminder "+p.ReminderTime)
 		}
 		return strings.Join(parts, " · ")
+	case KindGoal:
+		parts := []string{"Goal"}
+		if p.DueDate != "" {
+			parts = append(parts, "target "+friendlyDate(p.DueDate, now))
+		}
+		if len(p.Tags) > 0 {
+			tags := make([]string, len(p.Tags))
+			for i, t := range p.Tags {
+				tags[i] = "#" + t
+			}
+			parts = append(parts, strings.Join(tags, " "))
+		}
+		return strings.Join(parts, " · ")
 	case KindNote:
 		words := len(strings.Fields(p.BodyMD))
 		title := p.Title

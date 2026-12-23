@@ -46,7 +46,7 @@ func TestBuildToolsRegistersAllModules(t *testing.T) {
 	if err := reg.ApplyMigrations(st); err != nil {
 		t.Fatal(err)
 	}
-	cap := capture.NewService(td, hb, nt, sc)
+	cap := capture.NewService(td, hb, nt, sc, gl)
 	tools := BuildTools(p, td, hb, nt, sk, sc, bz, wbs, cap, jr, gl)
 	list := tools.List()
 	if len(list) < 40 {

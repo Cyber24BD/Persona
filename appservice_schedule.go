@@ -128,6 +128,17 @@ func (s *ScheduleService) UpdateICSSubscription(in schedule.ICSSubscriptionUpdat
 	return b, nil
 }
 
+// ImportICS imports a local .ics file into a new or existing local calendar.
+// bookID 0 creates a new calendar named after bookName.
+func (s *ScheduleService) ImportICS(content string, bookID int64, bookName, color string) (schedule.ImportICSResult, error) {
+	res, err := s.rt.Schedule.ImportICS(content, bookID, bookName, color)
+	if err != nil {
+		return schedule.ImportICSResult{}, err
+	}
+	emitScheduleChanged("imported", res.BookID)
+	return res, nil
+}
+
 // ExportICS writes an .ics calendar to the exports folder. bookID 0 exports
 // all local events; a book id exports that calendar.
 func (s *ScheduleService) ExportICS(bookID int64) (ICSExportResult, error) {
