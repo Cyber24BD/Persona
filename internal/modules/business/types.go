@@ -184,6 +184,10 @@ type Invoice struct {
 	Balance    float64       `json:"balance"`
 	Items      []InvoiceItem `json:"items"`
 	Payments   []Payment     `json:"payments"`
+	Recurrence string        `json:"recurrence"` // "" | weekly | monthly | quarterly | yearly
+	RecurrenceNext    string `json:"recurrenceNext"`
+	RecurrenceEnd     string `json:"recurrenceEnd"`
+	RecurrenceParentID int64 `json:"recurrenceParentId"`
 	CreatedAt  string        `json:"createdAt"`
 	UpdatedAt  string        `json:"updatedAt"`
 }
@@ -199,6 +203,10 @@ type InvoiceInput struct {
 	Discount  float64            `json:"discount"`
 	NotesMD   string             `json:"notesMd"`
 	Items     []InvoiceItemInput `json:"items"`
+	Recurrence string            `json:"recurrence"`
+	RecurrenceNext string        `json:"recurrenceNext"`
+	RecurrenceEnd string         `json:"recurrenceEnd"`
+	RecurrenceParentID int64     `json:"recurrenceParentId"`
 }
 
 // InvoiceFilter selects invoices for the list.

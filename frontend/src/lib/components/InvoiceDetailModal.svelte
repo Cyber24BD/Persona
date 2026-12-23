@@ -4,11 +4,11 @@
   import ConfirmDialog from "./ConfirmDialog.svelte";
   import * as BusinessService from "../../../bindings/persona/businessservice";
   import type { Invoice, Payment } from "../../../bindings/persona/internal/modules/business/models";
-  import { invoiceStatusMeta, money } from "../business";
+  import { invoiceStatusMeta, money, recurrenceLabel } from "../business";
   import { formatDay, todayISO } from "../tasks";
   import { errorMessage } from "../format";
   import { toasts } from "../toast.svelte";
-  import { Pencil, Trash2, Plus, X, Download } from "lucide-svelte";
+  import { Pencil, Trash2, Plus, X, Download, Repeat } from "lucide-svelte";
 
   let {
     invoice,
@@ -113,6 +113,12 @@
       <span class="{meta.chip}">{meta.label}</span>
       <span class="text-[12px] text-muted">Issued {formatDay(invoice.issueDate, true)}</span>
       <span class="text-[12px] text-muted">· Due {formatDay(invoice.dueDate, true)}</span>
+      {#if invoice.recurrence}
+        <span class="chip-violet">
+          <Repeat size={11} /> {recurrenceLabel(invoice.recurrence)}
+          {#if invoice.recurrenceNext} · next {formatDay(invoice.recurrenceNext, true)}{:else} · ended{/if}
+        </span>
+      {/if}
       <div class="ml-auto flex flex-wrap items-center gap-2">
         <button class="btn-secondary btn-sm" onclick={() => void exportInvoiceHTML()} disabled={exporting} title="Write a print-ready HTML invoice to the exports folder">
           <Download size={13} /> {exporting ? "Exporting…" : "Export HTML"}

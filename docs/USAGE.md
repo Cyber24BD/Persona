@@ -135,6 +135,7 @@ Tabs inside one screen:
 - **Deals**: pipeline board by editable stages (won and lost stages are marked).
 - **Products**: products and services with price, unit and active flag.
 - **Invoices**: auto numbers (`INV-YYYY-NNNN`), line items, tax, discount, payments and computed status (draft, sent, partially paid, paid, overdue, void).
+- **Recurring invoices**: in the invoice form choose **Repeats** (weekly, monthly, quarterly, yearly), optional next issue date (calculated from the issue date when left empty) and optional end date. When invoices load, every due period creates a draft copy with the same client, lines, tax, discount, notes and due-date offset, assigns the next automatic number, and advances the series. Children point to the root series; ending clears the next date. The detail modal shows recurrence and next issue date; invoice CSV includes recurrence columns.
 - **Invoice export**: open an invoice and click **Export HTML** to write a self-contained, print-ready `exports/invoice-<number>.html` (escaped user fields, no scripts or remote resources, CSP restricted to inline styles, A4 print CSS). Open it in any browser and print to PDF.
 - **CSV export**: Invoices and Money tabs each have a **CSV** button that writes the currently filtered rows to `exports/invoices-YYYYMMDD-HHmmss.csv` or `exports/money-YYYYMMDD-HHmmss.csv` (UTF-8 BOM, RFC 4180 quoting/escaping, amounts to 2 decimals, current currency code, category/client/project/account labels).
 - **Money**: income and expense entries with categories and optional receipts.

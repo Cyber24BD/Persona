@@ -235,14 +235,14 @@ func (s *Service) ExportInvoicesCSV(filter InvoiceFilter) (string, int, error) {
 	}
 	var b strings.Builder
 	b.WriteString("\ufeff")
-	writeCSVRow(&b, "Number", "Client", "Issue Date", "Due Date", "Status", "Currency", "Subtotal", "Discount", "Tax %", "Total", "Paid", "Balance", "Notes")
+	writeCSVRow(&b, "Number", "Client", "Issue Date", "Due Date", "Status", "Currency", "Subtotal", "Discount", "Tax %", "Total", "Paid", "Balance", "Recurrence", "Next Issue", "Recurrence End", "Notes")
 	for _, inv := range list {
 		writeCSVRow(&b,
 			inv.Number, inv.ClientName, inv.IssueDate, inv.DueDate, inv.Status, currency,
 			fmt.Sprintf("%.2f", inv.Subtotal), fmt.Sprintf("%.2f", inv.Discount),
 			strconv.FormatFloat(inv.TaxPct, 'f', -1, 64),
 			fmt.Sprintf("%.2f", inv.Total), fmt.Sprintf("%.2f", inv.Paid), fmt.Sprintf("%.2f", inv.Balance),
-			inv.NotesMD,
+			inv.Recurrence, inv.RecurrenceNext, inv.RecurrenceEnd, inv.NotesMD,
 		)
 	}
 	return b.String(), len(list), nil

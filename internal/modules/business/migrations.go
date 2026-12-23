@@ -162,4 +162,15 @@ CREATE INDEX IF NOT EXISTS idx_time_entries_start ON time_entries(start_at);
 CREATE INDEX IF NOT EXISTS idx_time_entries_project ON time_entries(project_id);
 `,
 	},
+	{
+		Version: 2,
+		Name:    "business: recurring invoices",
+		SQL: `
+ALTER TABLE invoices ADD COLUMN recurrence TEXT NOT NULL DEFAULT '';
+ALTER TABLE invoices ADD COLUMN recurrence_next TEXT NOT NULL DEFAULT '';
+ALTER TABLE invoices ADD COLUMN recurrence_end TEXT NOT NULL DEFAULT '';
+ALTER TABLE invoices ADD COLUMN recurrence_parent_id INTEGER;
+CREATE INDEX IF NOT EXISTS idx_invoices_recurrence_next ON invoices(recurrence_next);
+`,
+	},
 }

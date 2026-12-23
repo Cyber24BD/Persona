@@ -38,6 +38,10 @@
       taxPct: 0,
       discount: 0,
       notesMd: "",
+      recurrence: "",
+      recurrenceNext: "",
+      recurrenceEnd: "",
+      recurrenceParentId: 0,
       items: [] as InvoiceItemInput[],
     };
   });
@@ -49,6 +53,9 @@
   let taxPct = $state(base.taxPct);
   let discount = $state(base.discount);
   let notesMd = $state(base.notesMd);
+  let recurrence = $state(base.recurrence ?? "");
+  let recurrenceNext = $state(base.recurrenceNext ?? "");
+  let recurrenceEnd = $state(base.recurrenceEnd ?? "");
   let items = $state<InvoiceItemInput[]>(
     base.items && base.items.length ? [...base.items] : [{ description: "", quantity: 1, unitPrice: 0, productId: 0 }],
   );
@@ -108,6 +115,10 @@
         taxPct: Math.max(0, Math.min(100, Number(taxPct) || 0)),
         discount: Math.max(0, Number(discount) || 0),
         notesMd: notesMd.trim(),
+        recurrence,
+        recurrenceNext: recurrence ? recurrenceNext : "",
+        recurrenceEnd: recurrence ? recurrenceEnd : "",
+        recurrenceParentId: initial?.recurrenceParentId ?? 0,
         items: items.map((it) => ({
           description: it.description.trim(),
           quantity: Number(it.quantity) || 1,
@@ -163,6 +174,36 @@
         <label class="label" for="inv-due">Due date</label>
         <input id="inv-due" type="date" class="input" aria-label="Due date" bind:value={dueDate} />
       </div>
+    </div>
+
+    <div class="rounded-lg border border-line bg-surface2/40 p-3">
+      <div class="grid gap-3 sm:grid-cols-3">
+        <div>
+          <label class="label" for="inv-recurrence">Repeats</label>
+          <select id="inv-recurrence" class="input" bind:value={recurrence}>
+            <option value="">One-time</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+            <option value="quarterly">Quarterly</option>
+            <option value="yearly">Yearly</option>
+          </select>
+        </div>
+        {#if recurrence}
+          <div>
+            <label class="label" for="inv-rec-next">Next issue date</label>
+            <input id="inv-rec-next" type="date" class="input" bind:value={recurrenceNext} />
+          </div>
+          <div>
+            <label class="label" for="inv-rec-end">End date (optional)</label>
+            <input id="inv-rec-end" type="date" class="input" bind:value={recurrenceEnd} />
+          </div>
+        {/if}
+      </div>
+      {#if recurrence}
+        <p class="mt-2 text-[11px] leading-relaxed text-muted">
+          Leave next issue date empty to calculate it from the issue date. Due copies are created as draft invoices with the same lines and due-date offset whenever invoices load.
+        </p>
+      {/if}
     </div>
 
     <div class="rounded-lg border border-line bg-surface2/40 p-3">

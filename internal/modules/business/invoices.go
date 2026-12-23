@@ -10,7 +10,8 @@ import (
 )
 
 const invoiceSelect = `SELECT i.id, i.number, COALESCE(i.client_id, 0), COALESCE(c.name, ''), i.issue_date, i.due_date,
-	i.status, i.tax_pct, i.discount, i.notes_md, i.created_at, i.updated_at
+	i.status, i.tax_pct, i.discount, i.notes_md, i.created_at, i.updated_at,
+	i.recurrence, i.recurrence_next, i.recurrence_end, COALESCE(i.recurrence_parent_id, 0)
 	FROM invoices i LEFT JOIN clients c ON c.id = i.client_id`
 
 type invoiceRow struct {
@@ -26,12 +27,17 @@ type invoiceRow struct {
 	NotesMD    string
 	CreatedAt  string
 	UpdatedAt  string
+	Recurrence string
+	RecurrenceNext string
+	RecurrenceEnd string
+	RecurrenceParentID int64
 }
 
 func scanInvoiceRow(sc interface{ Scan(dest ...any) error }) (invoiceRow, error) {
 	var r invoiceRow
 	err := sc.Scan(&r.ID, &r.Number, &r.ClientID, &r.ClientName, &r.IssueDate, &r.DueDate,
-		&r.BaseStatus, &r.TaxPct, &r.Discount, &r.NotesMD, &r.CreatedAt, &r.UpdatedAt)
+		&r.BaseStatus, &r.TaxPct, &r.Discount, &r.NotesMD, &r.CreatedAt, &r.UpdatedAt,
+		&r.Recurrence, &r.RecurrenceNext, &r.RecurrenceEnd, &r.RecurrenceParentID)
 	return r, err
 }
 
@@ -133,6 +139,49 @@ func normalizeInvoiceInput(in InvoiceInput) (InvoiceInput, error) {
 	in.Items = clean
 	if _, _, err := calcInvoiceTotals(in.Items, in.TaxPct, in.Discount); err != nil {
 		return in, err
+	}
+	rec := strings.ToLower(strings.TrimSpace(in.Recurrence))
+	if rec == "none" {
+		rec = ""
+	}
+	if rec != "" && !validRecurrence(rec) {
+		return in, errors.New("recurrence must be weekly, monthly, quarterly or yearly")
+	}
+	in.Recurrence = rec
+	in.RecurrenceNext = strings.TrimSpace(in.RecurrenceNext)
+	in.RecurrenceEnd = strings.TrimSpace(in.RecurrenceEnd)
+	if in.Recurrence == "" {
+		in.RecurrenceNext = ""
+		in.RecurrenceEnd = ""
+	} else {
+		if in.RecurrenceNext == "" {
+			if in.RecurrenceParentID > 0 {
+				in.RecurrenceNext = ""
+			} else {
+				next, err := advanceRecurrenceDate(in.IssueDate, in.Recurrence)
+				if err != nil {
+					return in, err
+				}
+				in.RecurrenceNext = next
+			}
+		} else if v, err := normOptionalDate(in.RecurrenceNext, "next issue date"); err != nil {
+			return in, err
+		} else {
+			in.RecurrenceNext = v
+		}
+		if in.RecurrenceEnd != "" {
+			if v, err := normOptionalDate(in.RecurrenceEnd, "recurrence end date"); err != nil {
+				return in, err
+			} else {
+				in.RecurrenceEnd = v
+			}
+			if in.RecurrenceNext != "" && in.RecurrenceEnd < in.RecurrenceNext {
+				return in, errors.New("recurrence end date cannot be before the next issue date")
+			}
+		}
+	}
+	if in.RecurrenceParentID < 0 {
+		in.RecurrenceParentID = 0
 	}
 	return in, nil
 }
@@ -238,6 +287,10 @@ func (s *Service) GetInvoice(id int64) (Invoice, error) {
 		Balance:    balance,
 		Items:      items,
 		Payments:   payments,
+		Recurrence: row.Recurrence,
+		RecurrenceNext: row.RecurrenceNext,
+		RecurrenceEnd: row.RecurrenceEnd,
+		RecurrenceParentID: row.RecurrenceParentID,
 		CreatedAt:  row.CreatedAt,
 		UpdatedAt:  row.UpdatedAt,
 	}, nil
@@ -245,6 +298,10 @@ func (s *Service) GetInvoice(id int64) (Invoice, error) {
 
 // ListInvoices returns invoices, newest first, matching the filter.
 func (s *Service) ListInvoices(filter InvoiceFilter) ([]Invoice, error) {
+	// Catch up any due recurring invoices before listing.
+	if _, err := s.GenerateRecurringInvoices(""); err != nil {
+		return nil, err
+	}
 	where := []string{"1=1"}
 	args := []any{}
 	if filter.ClientID > 0 {
@@ -352,9 +409,11 @@ func (s *Service) CreateInvoice(in InvoiceInput) (Invoice, error) {
 		return Invoice{}, err
 	}
 	res, err := tx.Exec(
-		`INSERT INTO invoices(number, client_id, issue_date, due_date, status, tax_pct, discount, notes_md, created_at, updated_at)
-		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		number, nullID(in.ClientID), in.IssueDate, in.DueDate, in.Status, in.TaxPct, in.Discount, in.NotesMD, now, now,
+		`INSERT INTO invoices(number, client_id, issue_date, due_date, status, tax_pct, discount, notes_md,
+		 recurrence, recurrence_next, recurrence_end, recurrence_parent_id, created_at, updated_at)
+		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		number, nullID(in.ClientID), in.IssueDate, in.DueDate, in.Status, in.TaxPct, in.Discount, in.NotesMD,
+		in.Recurrence, in.RecurrenceNext, in.RecurrenceEnd, nullID(in.RecurrenceParentID), now, now,
 	)
 	if err != nil {
 		return Invoice{}, err
@@ -423,8 +482,9 @@ func (s *Service) UpdateInvoice(in InvoiceInput) (Invoice, error) {
 	defer func() { _ = tx.Rollback() }()
 	if _, err := tx.Exec(
 		`UPDATE invoices SET client_id = ?, issue_date = ?, due_date = ?, status = ?, tax_pct = ?, discount = ?,
-		 notes_md = ?, updated_at = ? WHERE id = ?`,
-		nullID(in.ClientID), in.IssueDate, in.DueDate, in.Status, in.TaxPct, in.Discount, in.NotesMD, now, in.ID,
+		 notes_md = ?, recurrence = ?, recurrence_next = ?, recurrence_end = ?, updated_at = ? WHERE id = ?`,
+		nullID(in.ClientID), in.IssueDate, in.DueDate, in.Status, in.TaxPct, in.Discount, in.NotesMD,
+		in.Recurrence, in.RecurrenceNext, in.RecurrenceEnd, now, in.ID,
 	); err != nil {
 		return Invoice{}, err
 	}

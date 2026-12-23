@@ -171,6 +171,21 @@ export function productToInput(p: Product): ProductInput {
   };
 }
 
+export function recurrenceLabel(value: string): string {
+  switch (value) {
+    case "weekly":
+      return "Weekly";
+    case "monthly":
+      return "Monthly";
+    case "quarterly":
+      return "Quarterly";
+    case "yearly":
+      return "Yearly";
+    default:
+      return "One-time";
+  }
+}
+
 export function invoiceToInput(inv: Invoice): InvoiceInput {
   // paid, partially_paid and overdue map to "sent" on the backend.
   const raw = inv.status === "void" || inv.status === "draft" ? inv.status : "sent";
@@ -183,6 +198,10 @@ export function invoiceToInput(inv: Invoice): InvoiceInput {
     taxPct: inv.taxPct,
     discount: inv.discount,
     notesMd: inv.notesMd,
+    recurrence: inv.recurrence ?? "",
+    recurrenceNext: inv.recurrenceNext ?? "",
+    recurrenceEnd: inv.recurrenceEnd ?? "",
+    recurrenceParentId: inv.recurrenceParentId ?? 0,
     items: (inv.items ?? []).map((it) => ({
       description: it.description,
       quantity: it.quantity,
