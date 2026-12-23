@@ -115,8 +115,8 @@ func clearSpecs() []clearSpec {
 		{
 			key:         "notes",
 			label:       "Notes & notebooks",
-			description: "Notes, notebooks, links, brainstorm cards and their attachments.",
-			tables:      []string{"brainstorm_cards", "note_links", "notes", "notebooks"},
+			description: "Notes, notebooks, links, templates, Obsidian vault mappings, brainstorm cards and their attachments.",
+			tables:      []string{"brainstorm_cards", "note_links", "notes", "notebooks", "note_templates", "obsidian_files", "obsidian_vaults"},
 			attachments: []attachRule{{owner: "notes", dir: "notes"}},
 			tagModules:  []string{"notes"},
 			activity:    []string{"notes"},

@@ -83,6 +83,7 @@ var tableOrder = []string{
 	"goals",
 	"goal_milestones",
 	"notebooks",
+	"note_templates",
 	"notes",
 	"note_links",
 	"brainstorm_cards",
@@ -356,6 +357,20 @@ func buildSpecs() []*Spec {
 		{
 			Name:   "notebooks",
 			Module: "notes",
+		},
+		{
+			Name:   "note_templates",
+			Module: "notes",
+			CanSync: func(row map[string]any) bool {
+				return intVal(row["built_in"]) == 0
+			},
+			Natural: func(row map[string]any, _ uidResolver) (string, error) {
+				name := strings.TrimSpace(strVal(row["name"]))
+				if name == "" {
+					return "", nil
+				}
+				return strings.ToLower(name), nil
+			},
 		},
 		{
 			Name:   "notes",

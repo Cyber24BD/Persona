@@ -120,6 +120,9 @@ Persona/
 | Data directory | `internal/app/paths.go` | `%APPDATA%\Persona` | XDG data dir | `filesDir/Persona` | `internal/app/paths_android.go` |
 | AI provider/API keys | shared settings/secrets | yes | yes | yes | secure storage |
 | Notes/Skills/Business attachments | shared modules | yes | yes | yes | same sandbox attachments; synced attachments on demand |
+| Note templates | `internal/modules/notes/templates.go`, `frontend/src/lib/components/NoteTemplatesModal.svelte` | yes | yes | yes | same templates/UI; custom templates sync via `note_templates` spec (built-ins ship locally via migration) |
+| Obsidian vault sync | `internal/modules/notes/obsidian.go`, `frontend/src/lib/components/ObsidianVaultsModal.svelte` | yes | yes | import-only | desktop uses native folder picker + local filesystem two-way sync (manual + 5-minute background loop for enabled vaults); Android hides folder path sync and documents **Import folder** one-way `.md` copy with frontmatter tags |
+| Note graph enhancements | `internal/modules/notes/graph.go`, `frontend/src/lib/components/NoteGraphModal.svelte` | yes | yes | yes | same graph/UI: unresolved ghosts, entity links, filters, drag/zoom, neighbor lists, spatial-hash layout |
 | Svelte UI/screens | `frontend/src/**` | desktop layout | desktop layout | responsive mobile layout | shared media queries + mobile nav |
 | System back navigation | `frontend/src/lib/back.svelte.ts` | n/a (Escape/UI close) | n/a (Escape/UI close) | closes overlays, editors and detail views before exiting | `MainActivity` `OnBackPressedCallback` dispatches `persona:back` |
 | Reminders | shared hooks + `persona:changed`/events | in-app toast | in-app toast | in-app toast; local notification when backgrounded | `platform_android.go` |

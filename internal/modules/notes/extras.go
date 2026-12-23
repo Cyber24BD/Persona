@@ -236,18 +236,19 @@ func (s *Service) ImportMarkdown(files []ImportFile, notebookID int64) (ImportRe
 			return ImportResult{}, err
 		}
 	}
-	result := ImportResult{Notes: []Note{}}
+	result := ImportResult{Notes: []Note{}, Skipped: []string{}}
 	for _, f := range files {
 		if len(f.Content) > maxBodyLen {
 			return result, fmt.Errorf("%s: file is too large", f.FileName)
 		}
 		title, body := splitMarkdownTitle(f.FileName, f.Content)
+		tags := append([]string{"imported"}, parseFrontmatterTags(f.Content)...)
 		n, err := s.CreateNote(NoteInput{
 			Title:      title,
 			BodyMD:     body,
 			NotebookID: notebookID,
 			Type:       "note",
-			Tags:       []string{"imported"},
+			Tags:       tags,
 		})
 		if err != nil {
 			return result, fmt.Errorf("%s: %w", f.FileName, err)

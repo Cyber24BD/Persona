@@ -74,6 +74,9 @@ func main() {
 	rt.Analysis.SetEmit(func(name string, payload any) {
 		emit(name, payload)
 	})
+	rt.Notes.SetChangedHook(func(module, action string, id int64) {
+		emitChanged(module, action, id)
+	})
 	rt.Backup.SetEmit(func(name string, payload any) {
 		emit(name, payload)
 	})

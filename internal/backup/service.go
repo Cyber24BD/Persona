@@ -29,7 +29,7 @@ var moduleTables = map[string][]string{
 	"habits":      {"habits", "habit_logs", "habit_slips", "habit_urges"},
 	"journal":     {"journal_entries"},
 	"goals":       {"goals", "goal_milestones"},
-	"notes":       {"notebooks", "notes", "note_links", "brainstorm_cards"},
+	"notes":       {"notebooks", "notes", "note_links", "brainstorm_cards", "note_templates", "obsidian_vaults", "obsidian_files"},
 	"skills":      {"skills", "skill_logs", "skill_goals", "skill_resources", "skill_certificates"},
 	"schedule":    {"calendar_books", "ics_subscriptions", "events", "event_links", "event_reminder_fires"},
 	"business":    {"clients", "deal_stages", "deals", "products", "invoices", "invoice_items", "payments", "money_categories", "money_entries", "time_entries"},

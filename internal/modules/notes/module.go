@@ -22,8 +22,16 @@ func (m *Module) Name() string { return "notes" }
 // Migrations returns the notes tables.
 func (m *Module) Migrations() []store.Migration { return migrations }
 
-// Start prepares the full-text index once the tables exist.
+// Start prepares the full-text index once the tables exist and starts the
+// background Obsidian vault sync loop.
 func (m *Module) Start(ctx context.Context) error {
 	m.svc.ensureFTS()
+	m.svc.StartObsidianSyncLoop()
+	return nil
+}
+
+// Stop stops the background Obsidian vault sync loop.
+func (m *Module) Stop(ctx context.Context) error {
+	m.svc.StopObsidianSyncLoop()
 	return nil
 }

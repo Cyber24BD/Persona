@@ -127,8 +127,18 @@ The first screen. It shows active projects, tasks due today and overdue tasks, t
 
 ### Notes & Brainstorm
 - Notebooks hold notes. Notes are Markdown with a toolbar, live preview and autosave.
-- Search notes with the search box (SQLite FTS5). `[[Note title]]` creates wiki links; backlinks show on the note.
-- **Graph** opens the note knowledge graph: active notes are nodes (colored by note/notebook color, ring for pinned), resolved `[[wiki]]` links are directed edges. Select a node to highlight its neighbors, inspect notebook/link count, and open it directly; stats show notes, links and unlinked notes. The layout scales to mobile screens and supports keyboard selection.
+- Search notes with the search box (SQLite FTS5). `[[Note title]]` creates wiki links; Obsidian-style `[[Note|alias]]`, `[[Note#Heading]]`, `[[Folder/Note]]` and `[[Note.md]]` resolve to the note title, while image/file embeds like `![[photo.png]]` are ignored. Backlinks show on the note with a **context snippet** of the linking line.
+- **Templates**: click **Templates** (or **New note → From template…**) to start from built-in templates — Daily Journal, Meeting Notes, Project Plan, Weekly Review, Book Notes, Decision Log and a Brainstorm Board — or custom templates. Templates support placeholders `{{title}}`, `{{date}}`, `{{time}}`, `{{datetime}}`, `{{week_start}}` and `{{weekday}}`, default tags and note/brainstorm type. Built-ins are read-only (duplicate to customize); custom templates can be created, edited and deleted. Templates are stored locally and in backups/Cloud Sync (custom templates sync across devices).
+- **Obsidian vault sync**: click **Obsidian** to connect a local vault folder (desktop folder picker or manual path). **Sync now** performs two-way sync of `.md` files:
+  - skipped: hidden folders/files (`.obsidian`, `.trash`, etc.), non-Markdown files; limits: 5,000 notes and 2 MB per note;
+  - new vault files pull in as notes (filename becomes the title; YAML frontmatter tags are imported on first pull; folder paths are kept in the mapping for round-tripping);
+  - local edits push to the mapped vault file; a Persona rename renames the vault file; vault edits pull into Persona;
+  - deletes propagate in both directions (deleting a mapped Persona note removes its vault file on the next sync; deleting an unchanged vault file removes the note);
+  - if both sides changed, the newer version wins and the note is listed under **Conflicts** in the sync details; file-level errors are listed too;
+  - enable **Push new Persona notes into this vault** to copy unlinked Persona notes into the vault root as new `.md` files;
+  - settings allow enabling automatic background sync (enabled vaults sync every 5 minutes while Persona is running), renaming, removing a vault (notes and vault files are kept), and show last sync time, scanned/pulled/updated/pushed/deleted/renamed/conflict/skipped counts and errors. Manual **Sync now** always works.
+  - On Android, use **Import folder** for a one-way copy of Markdown files (frontmatter tags are imported too); native folder-path sync is desktop-only.
+- **Graph** opens the note knowledge graph: active notes are nodes (colored by note/notebook color, pinned ring, small violet marker for Obsidian notes), resolved wiki links are solid arrows, entity links to notes are dotted, and unresolved wiki targets appear as dashed ghost nodes. Select a node to highlight its neighbors, inspect outgoing links and backlinks (clickable to walk the graph), notebook, tags, source, incoming/outgoing/degree counts and updated date; create a missing note directly from a ghost node; toggle **Focus neighbors**; filter by title/tag/notebook; show/hide unresolved nodes and unlinked notes; drag nodes; zoom; open the note; stats show notes, links, backlinks, unresolved targets, isolated notes and the top hub. The layout uses spatial-hash repulsion so large graphs stay responsive, and supports keyboard selection.
 - Attach files to a note, import `.md` files and export a single note or all notes.
 - Brainstorm notes open a board of idea cards. Convert a card into a note, task, project or skill.
 

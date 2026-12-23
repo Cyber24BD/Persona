@@ -32,6 +32,8 @@ type Note struct {
 	CreatedAt  string `json:"createdAt"`
 	UpdatedAt  string `json:"updatedAt"`
 	ArchivedAt string `json:"archivedAt"`
+	Source     string `json:"source"`
+	SourceRef  string `json:"sourceRef"`
 
 	Tags            []string `json:"tags"`
 	NotebookName    string   `json:"notebookName"`
@@ -85,6 +87,7 @@ type Backlink struct {
 	NoteID    int64  `json:"noteId"`
 	Title     string `json:"title"`
 	Excerpt   string `json:"excerpt"`
+	Context   string `json:"context"`
 	Kind      string `json:"kind"`
 	UpdatedAt string `json:"updatedAt"`
 }
@@ -132,28 +135,44 @@ type CardInput struct {
 	Y      float64 `json:"y"`
 }
 
-// GraphNode is one note in the knowledge graph.
+// GraphNode is one note in the knowledge graph. Missing/unresolved wiki targets
+// are included as synthetic nodes with Kind "missing" and negative IDs.
 type GraphNode struct {
-	ID       int64  `json:"id"`
-	Title    string `json:"title"`
-	Notebook string `json:"notebook"`
-	Color    string `json:"color"`
-	Pinned   bool   `json:"pinned"`
-	Degree   int    `json:"degree"`
+	ID         int64    `json:"id"`
+	Title      string   `json:"title"`
+	Notebook   string   `json:"notebook"`
+	Color      string   `json:"color"`
+	Pinned     bool     `json:"pinned"`
+	Degree     int      `json:"degree"`
+	Incoming   int      `json:"incoming"`
+	Outgoing   int      `json:"outgoing"`
+	Kind       string   `json:"kind"` // note | missing
+	Source     string   `json:"source"`
+	Tags       []string `json:"tags"`
+	UpdatedAt  string   `json:"updatedAt"`
+	Unresolved bool     `json:"unresolved"`
 }
 
-// GraphEdge is one resolved wiki link between two notes.
+// GraphEdge is one resolved wiki/entity link or unresolved target edge.
 type GraphEdge struct {
-	From int64 `json:"from"`
-	To   int64 `json:"to"`
+	From  int64  `json:"from"`
+	To    int64  `json:"to"`
+	Kind  string `json:"kind"` // wiki | entity | mixed | unresolved
+	Count int    `json:"count"`
 }
 
 // NoteGraph is the notes + wiki-link graph for the graph view.
 type NoteGraph struct {
-	Nodes  []GraphNode `json:"nodes"`
-	Edges  []GraphEdge `json:"edges"`
-	Links  int         `json:"links"`
-	Isolated int       `json:"isolated"`
+	Nodes           []GraphNode `json:"nodes"`
+	Edges           []GraphEdge `json:"edges"`
+	Links           int         `json:"links"`
+	Isolated        int         `json:"isolated"`
+	Notes           int         `json:"notes"`
+	Missing         int         `json:"missing"`
+	UnresolvedLinks int         `json:"unresolvedLinks"`
+	EntityLinks     int         `json:"entityLinks"`
+	Backlinks       int         `json:"backlinks"`
+	Hub             GraphNode   `json:"hub"`
 }
 
 // NoteDetail is the full payload for the open note editor.
@@ -171,10 +190,97 @@ type ImportFile struct {
 	Content  string `json:"content"`
 }
 
-// ImportResult reports the notes created by an import.
+// ImportResult reports the notes created by an import. Skipped lists files or
+// folders that could not be imported.
 type ImportResult struct {
-	Imported int    `json:"imported"`
-	Notes    []Note `json:"notes"`
+	Imported int      `json:"imported"`
+	Notes    []Note   `json:"notes"`
+	Skipped  []string `json:"skipped"`
+}
+
+// NoteTemplate is a reusable note skeleton with optional default tags.
+type NoteTemplate struct {
+	ID          int64    `json:"id"`
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Icon        string   `json:"icon"`
+	Color       string   `json:"color"`
+	Type        string   `json:"type"` // note | brainstorm
+	BodyMD      string   `json:"bodyMd"`
+	Tags        []string `json:"tags"`
+	BuiltIn     bool     `json:"builtIn"`
+	Position    int      `json:"position"`
+	CreatedAt   string   `json:"createdAt"`
+	UpdatedAt   string   `json:"updatedAt"`
+}
+
+// NoteTemplateInput is the editable payload for creating or updating a template.
+type NoteTemplateInput struct {
+	ID          int64    `json:"id"`
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Icon        string   `json:"icon"`
+	Color       string   `json:"color"`
+	Type        string   `json:"type"`
+	BodyMD      string   `json:"bodyMd"`
+	Tags        []string `json:"tags"`
+	Position    int      `json:"position"`
+}
+
+// ApplyNoteTemplateInput creates a note from a template. Title is optional and
+// defaults to the template name; Date defaults to today.
+type ApplyNoteTemplateInput struct {
+	TemplateID int64    `json:"templateId"`
+	Title      string   `json:"title"`
+	NotebookID int64    `json:"notebookId"`
+	Tags       []string `json:"tags"`
+}
+
+// ObsidianVault is a configured local Obsidian vault folder.
+type ObsidianVault struct {
+	ID         int64             `json:"id"`
+	Name       string            `json:"name"`
+	Path       string            `json:"path"`
+	Enabled    bool              `json:"enabled"`
+	PushLocal  bool              `json:"pushLocal"`
+	LastSyncAt string            `json:"lastSyncAt"`
+	LastError  string            `json:"lastError"`
+	LastStats  ObsidianSyncStats `json:"lastStats"`
+	CreatedAt  string            `json:"createdAt"`
+	UpdatedAt  string            `json:"updatedAt"`
+}
+
+// ObsidianVaultInput is the editable vault configuration.
+type ObsidianVaultInput struct {
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	Path      string `json:"path"`
+	Enabled   bool   `json:"enabled"`
+	PushLocal bool   `json:"pushLocal"`
+}
+
+// ObsidianSyncStats summarizes one sync run.
+type ObsidianSyncStats struct {
+	VaultID       int64    `json:"vaultId"`
+	TotalFiles    int      `json:"totalFiles"`
+	Pulled        int      `json:"pulled"`
+	Updated       int      `json:"updated"`
+	Pushed        int      `json:"pushed"`
+	DeletedLocal  int      `json:"deletedLocal"`
+	DeletedRemote int      `json:"deletedRemote"`
+	Renamed       int      `json:"renamed"`
+	Conflicts     int      `json:"conflicts"`
+	Skipped       int      `json:"skipped"`
+	Errors        []string `json:"errors"`
+	ConflictNotes []string `json:"conflictNotes"`
+	DurationMs    int64    `json:"durationMs"`
+	SyncedAt      string   `json:"syncedAt"`
+}
+
+// ObsidianSyncResult is returned by SyncObsidianVault.
+type ObsidianSyncResult struct {
+	Vault ObsidianVault     `json:"vault"`
+	Stats ObsidianSyncStats `json:"stats"`
 }
 
 // ExportResult reports where an export file was written.

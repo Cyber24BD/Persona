@@ -310,9 +310,12 @@ Notes module:
 | Table | Main columns |
 |---|---|
 | `notebooks` | id, name, color, position |
-| `notes` | id, title, body_md, notebook_id, pinned, color, type (`note`/`brainstorm`), created_at, updated_at, archived_at |
-| `note_links` | id, from_note_id FK, to_note_id (NULL for non-note links), to_module, to_id |
+| `notes` | id, title, body_md, notebook_id, pinned, color, type (`note`/`brainstorm`), source (`''`/`obsidian`), source_ref (vault-id:relative-path for Obsidian mapping), created_at, updated_at, archived_at |
+| `note_links` | id, from_note_id FK, kind (`wiki`/`entity`), to_note_id (NULL for unresolved/non-note links), to_module, to_id, to_title, created_at |
 | `brainstorm_cards` | id, note_id FK, text, color, x, y, converted_to_module, converted_to_id, created_at, updated_at |
+| `note_templates` | id, name (unique, case-insensitive), description, icon, color, type, body_md, tags JSON, built_in, position, created_at, updated_at — 7 built-in templates seeded in migration v2; built-ins are read-only and local presets |
+| `obsidian_vaults` | id, name, path (unique), enabled, push_local, last_sync_at, last_error, last_stats_json, created_at, updated_at — local device config (not synced) |
+| `obsidian_files` | vault_id FK, rel_path, note_id, last_file_hash, last_note_hash, last_title, last_file_mod_time, synced_at, PK(vault_id, rel_path) — local sync mapping (not synced) |
 | `notes_fts` | FTS5(title, body_md), synced by triggers or service on save |
 
 Business module:

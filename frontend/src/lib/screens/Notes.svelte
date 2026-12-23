@@ -9,6 +9,8 @@
   import BrainstormBoard from "../components/BrainstormBoard.svelte";
   import NoteLinkModal from "../components/NoteLinkModal.svelte";
   import NoteGraphModal from "../components/NoteGraphModal.svelte";
+  import NoteTemplatesModal from "../components/NoteTemplatesModal.svelte";
+  import ObsidianVaultsModal from "../components/ObsidianVaultsModal.svelte";
   import * as NotesService from "../../../bindings/persona/notesservice";
   import type {
     Attachment,
@@ -77,6 +79,8 @@
   let error = $state("");
   let selectedId = $state<number | null>(null);
   let graphOpen = $state(false);
+  let templatesOpen = $state(false);
+  let obsidianOpen = $state(false);
   let detail = $state<NoteDetail | null>(null);
   let detailLoading = $state(false);
   let detailError = $state("");
@@ -622,6 +626,25 @@
     }
   }
 
+  // --- Templates / Obsidian ---
+
+  async function onTemplateCreated(note: Note) {
+    templatesOpen = false;
+    await flushAutosave();
+    view = "all";
+    tagFilter = null;
+    search = "";
+    searchInput = "";
+    await loadLists(true);
+    if (mobile) mobilePane = "editor";
+    await selectNote(note.id);
+  }
+
+  async function onObsidianChanged() {
+    await loadLists(true);
+    if (selectedId != null) void refreshDetailMeta(selectedId);
+  }
+
   async function confirmDeleteNote() {
     if (!deletingNote || deleteBusy) return;
     deleteBusy = true;
@@ -819,6 +842,12 @@
     <button class="btn-secondary" onclick={() => (graphOpen = true)} title="Visualize notes and wiki links">
       <Network size={15} /> Graph
     </button>
+    <button class="btn-secondary" onclick={() => (templatesOpen = true)} title="Create a note from a template">
+      <NotebookPen size={15} /> Templates
+    </button>
+    <button class="btn-secondary" onclick={() => (obsidianOpen = true)} title="Import or sync an Obsidian vault">
+      <FolderOpen size={15} /> Obsidian
+    </button>
     <div class="relative">
       <button class="btn-secondary" aria-haspopup="menu" aria-expanded={openMenu === "data"} onclick={(e) => { e.stopPropagation(); toggleMenu("data"); }} disabled={exportingAll || importing}>
         {#if importing || exportingAll}<LoaderCircle size={15} class="animate-spin" />{:else}<Download size={15} />{/if}
@@ -862,6 +891,9 @@
           </button>
           <button class="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[12.5px] text-ink transition hover:bg-surface2" role="menuitem" onclick={() => void createNote("brainstorm")}>
             <Lightbulb size={14} class="text-rose" /> New brainstorm board
+          </button>
+          <button class="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[12.5px] text-ink transition hover:bg-surface2" role="menuitem" onclick={() => { openMenu = null; templatesOpen = true; }}>
+            <NotebookPen size={14} class="text-rose" /> From template…
           </button>
           <div class="my-1 h-px bg-line"></div>
           <button class="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[12.5px] text-ink transition hover:bg-surface2" role="menuitem" onclick={() => { openMenu = null; showNotebookModal = true; }}>
@@ -1051,6 +1083,7 @@
                   {/if}
                   <span class="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink">{displayTitle(n)}</span>
                   {#if n.pinned}<Pin size={12} class="shrink-0 text-rose" />{/if}
+                  {#if n.source === "obsidian"}<span class="chip-violet !px-1.5 !py-0 !text-[9px]">Obsidian</span>{/if}
                 </div>
                 {#if n.excerpt}
                   <p class="mt-0.5 line-clamp-2 text-[11.5px] leading-snug text-muted">{n.excerpt}</p>
@@ -1122,6 +1155,9 @@
             {/if}
             {#if detail.note.backlinkCount > 0}
               <span>{detail.note.backlinkCount} {(detail.note.backlinkCount ?? 0) === 1 ? "backlink" : "backlinks"}</span>
+            {/if}
+            {#if detail.note.source === "obsidian"}
+              <span class="chip-violet" title={detail.note.sourceRef || "Synced from Obsidian"}>Obsidian</span>
             {/if}
             {#if detail.note.notebookName}
               <span class="inline-flex items-center gap-1">
@@ -1326,7 +1362,7 @@
                       <StickyNote size={13} class="mt-0.5 shrink-0 text-rose" />
                       <span class="min-w-0 flex-1">
                         <span class="block truncate text-[12px] font-medium text-ink">{displayTitle(b)}</span>
-                        {#if b.excerpt}<span class="mt-0.5 block line-clamp-1 text-[11px] text-muted">{b.excerpt}</span>{/if}
+                        {#if b.context || b.excerpt}<span class="mt-0.5 block line-clamp-2 text-[11px] leading-snug text-muted">{b.context || b.excerpt}</span>{/if}
                       </span>
                     </button>
                   {/each}
@@ -1352,6 +1388,9 @@
             </button>
             <button class="btn-secondary" onclick={() => void createNote("brainstorm")}>
               <Lightbulb size={15} /> New brainstorm
+            </button>
+            <button class="btn-secondary" onclick={() => (templatesOpen = true)}>
+              <NotebookPen size={15} /> From template
             </button>
           </div>
         {/snippet}
@@ -1414,6 +1453,19 @@
       graphOpen = false;
       void openNoteById(id);
     }}
+  />
+{/if}
+{#if templatesOpen}
+  <NoteTemplatesModal
+    notebookId={notebookFilter ?? 0}
+    onclose={() => (templatesOpen = false)}
+    onuse={(note) => void onTemplateCreated(note)}
+  />
+{/if}
+{#if obsidianOpen}
+  <ObsidianVaultsModal
+    onclose={() => (obsidianOpen = false)}
+    onsynced={onObsidianChanged}
   />
 {/if}
 {#if preview}

@@ -1,6 +1,11 @@
 package main
 
 import (
+	"errors"
+	"runtime"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+
 	"persona/internal/app"
 	"persona/internal/modules/notes"
 )
@@ -183,6 +188,99 @@ func (s *NotesService) ExportAllMarkdown() (notes.ExportResult, error) {
 // ExportNoteMarkdown writes one note as a .md file in the exports folder.
 func (s *NotesService) ExportNoteMarkdown(id int64) (notes.ExportResult, error) {
 	return s.rt.Notes.ExportNoteMarkdown(id)
+}
+
+// --- Templates ---
+
+// ListNoteTemplates returns built-in and custom note templates.
+func (s *NotesService) ListNoteTemplates() ([]notes.NoteTemplate, error) {
+	return s.rt.Notes.ListNoteTemplates()
+}
+
+// SaveNoteTemplate creates or updates a note template.
+func (s *NotesService) SaveNoteTemplate(in notes.NoteTemplateInput) (notes.NoteTemplate, error) {
+	t, err := s.rt.Notes.SaveNoteTemplate(in)
+	if err != nil {
+		return notes.NoteTemplate{}, err
+	}
+	emitNoteChanged("template_saved", t.ID)
+	return t, nil
+}
+
+// DeleteNoteTemplate removes a note template.
+func (s *NotesService) DeleteNoteTemplate(id int64) error {
+	if err := s.rt.Notes.DeleteNoteTemplate(id); err != nil {
+		return err
+	}
+	emitNoteChanged("template_deleted", id)
+	return nil
+}
+
+// CreateNoteFromTemplate creates a note from a template.
+func (s *NotesService) CreateNoteFromTemplate(in notes.ApplyNoteTemplateInput) (notes.Note, error) {
+	n, err := s.rt.Notes.CreateNoteFromTemplate(in)
+	if err != nil {
+		return notes.Note{}, err
+	}
+	emitNoteChanged("created", n.ID)
+	return n, nil
+}
+
+// --- Obsidian vault sync ---
+
+// ListObsidianVaults returns configured Obsidian vault folders.
+func (s *NotesService) ListObsidianVaults() ([]notes.ObsidianVault, error) {
+	return s.rt.Notes.ListObsidianVaults()
+}
+
+// SaveObsidianVault creates or updates a vault folder configuration.
+func (s *NotesService) SaveObsidianVault(in notes.ObsidianVaultInput) (notes.ObsidianVault, error) {
+	v, err := s.rt.Notes.SaveObsidianVault(in)
+	if err != nil {
+		return notes.ObsidianVault{}, err
+	}
+	emitNoteChanged("obsidian_vault", v.ID)
+	return v, nil
+}
+
+// DeleteObsidianVault removes a vault configuration; notes and vault files stay.
+func (s *NotesService) DeleteObsidianVault(id int64) error {
+	if err := s.rt.Notes.DeleteObsidianVault(id); err != nil {
+		return err
+	}
+	emitNoteChanged("obsidian_vault_deleted", id)
+	return nil
+}
+
+// PickObsidianVaultFolder opens a native folder picker for an Obsidian vault.
+func (s *NotesService) PickObsidianVaultFolder() (string, error) {
+	if runtime.GOOS == "android" {
+		return "", errors.New("folder sync is only available on desktop; use Import folder to copy Markdown files instead")
+	}
+	a := application.Get()
+	if a == nil || a.Dialog == nil {
+		return "", errors.New("the folder picker is only available in the desktop app")
+	}
+	dir, err := a.Dialog.OpenFile().
+		CanChooseFiles(false).
+		CanChooseDirectories(true).
+		CanCreateDirectories(false).
+		SetTitle("Choose an Obsidian vault folder").
+		PromptForSingleSelection()
+	if err != nil {
+		return "", err
+	}
+	return dir, nil
+}
+
+// SyncObsidianVault syncs Persona notes with an Obsidian vault folder.
+func (s *NotesService) SyncObsidianVault(id int64) (notes.ObsidianSyncResult, error) {
+	res, err := s.rt.Notes.SyncObsidianVault(id)
+	if err != nil {
+		return notes.ObsidianSyncResult{}, err
+	}
+	emitNoteChanged("obsidian_synced", res.Vault.ID)
+	return res, nil
 }
 
 // --- Brainstorm ---

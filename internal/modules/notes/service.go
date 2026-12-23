@@ -39,6 +39,13 @@ type Service struct {
 
 	ftsOnce sync.Once
 	ftsOn   bool
+
+	changedHook func(module, action string, id int64)
+
+	obsStartOnce sync.Once
+	obsStopOnce  sync.Once
+	obsStopCh    chan struct{}
+	obsSyncMu    sync.Mutex
 }
 
 // NewService builds the notes service. dataDir is Persona's data folder; note
@@ -50,8 +57,12 @@ func NewService(st *store.Store, dataDir string) *Service {
 		dataDir:    dataDir,
 		attachDir:  filepath.Join(dataDir, "attachments"),
 		exportsDir: filepath.Join(dataDir, "exports"),
+		obsStopCh:  make(chan struct{}),
 	}
 }
+
+// SetChangedHook lets background Obsidian sync notify the UI shell of changes.
+func (s *Service) SetChangedHook(fn func(module, action string, id int64)) { s.changedHook = fn }
 
 // SetTaskCreator wires the todos module for idea conversion.
 func (s *Service) SetTaskCreator(t TaskCreator) { s.tasks = t }
@@ -294,7 +305,7 @@ func (s *Service) DeleteNotebook(id int64) error {
 // --- Notes ---
 
 const noteSelect = `SELECT n.id, n.title, n.body_md, COALESCE(n.notebook_id, 0), n.pinned, n.color, n.type,
-	n.created_at, n.updated_at, n.archived_at,
+	n.created_at, n.updated_at, n.archived_at, n.source, n.source_ref,
 	COALESCE(nb.name, ''), COALESCE(nb.color, ''),
 	(SELECT COUNT(*) FROM attachments a WHERE a.owner_module = 'notes' AND a.owner_id = n.id),
 	(SELECT COUNT(*) FROM brainstorm_cards c WHERE c.note_id = n.id)
@@ -305,7 +316,7 @@ func scanNote(sc rowScanner) (Note, error) {
 	var pinned int
 	err := sc.Scan(
 		&n.ID, &n.Title, &n.BodyMD, &n.NotebookID, &pinned, &n.Color, &n.Type,
-		&n.CreatedAt, &n.UpdatedAt, &n.ArchivedAt,
+		&n.CreatedAt, &n.UpdatedAt, &n.ArchivedAt, &n.Source, &n.SourceRef,
 		&n.NotebookName, &n.NotebookColor, &n.AttachmentCount, &n.CardCount,
 	)
 	n.Pinned = pinned != 0
@@ -453,13 +464,36 @@ func normalizeNoteInput(in NoteInput) (NoteInput, error) {
 
 var wikiRe = regexp.MustCompile(`\[\[([^\[\]\n]+?)\]\]`)
 
-// wikiTargets extracts unique wiki link targets from a Markdown body.
+// normalizeWikiTarget turns Obsidian-style wiki link syntax into the note title
+// used for resolution: it drops aliases (|), headings/block refs (#, ^), .md
+// suffixes, folder prefixes and non-note embeds (images, PDFs, audio, canvas).
+func normalizeWikiTarget(raw string) string {
+	t := strings.TrimSpace(raw)
+	if i := strings.IndexAny(t, "|#^"); i >= 0 {
+		t = strings.TrimSpace(t[:i])
+	}
+	if len(t) > 3 && strings.EqualFold(t[len(t)-3:], ".md") {
+		t = strings.TrimSpace(t[:len(t)-3])
+	}
+	if i := strings.LastIndex(t, "/"); i >= 0 {
+		t = strings.TrimSpace(t[i+1:])
+	}
+	switch strings.ToLower(filepath.Ext(t)) {
+	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp", ".pdf",
+		".mp3", ".wav", ".ogg", ".m4a", ".mp4", ".webm", ".mov", ".canvas",
+		".zip", ".csv", ".xlsx", ".docx":
+		return ""
+	}
+	return t
+}
+
+// wikiTargets extracts unique normalized wiki link targets from a Markdown body.
 func wikiTargets(body string) []string {
 	matches := wikiRe.FindAllStringSubmatch(body, -1)
 	out := []string{}
 	seen := map[string]bool{}
 	for _, m := range matches {
-		target := strings.TrimSpace(m[1])
+		target := normalizeWikiTarget(m[1])
 		if target == "" {
 			continue
 		}
@@ -698,9 +732,9 @@ func (s *Service) listLinks(noteID int64) ([]NoteLink, error) {
 	return out, rows.Err()
 }
 
-func (s *Service) listBacklinks(noteID int64) ([]Backlink, error) {
+func (s *Service) listBacklinks(noteID int64, title string) ([]Backlink, error) {
 	rows, err := s.db.DB().Query(
-		`SELECT n.id, n.title, n.body_md, n.updated_at, nl.kind
+		`SELECT n.id, n.title, n.body_md, n.updated_at, nl.kind, nl.to_title
 		 FROM note_links nl JOIN notes n ON n.id = nl.from_note_id
 		 WHERE n.archived_at = '' AND nl.from_note_id != ?
 		   AND ((nl.kind = 'wiki' AND nl.to_note_id = ?)
@@ -716,8 +750,8 @@ func (s *Service) listBacklinks(noteID int64) ([]Backlink, error) {
 	seen := map[int64]bool{}
 	for rows.Next() {
 		var b Backlink
-		var body string
-		if err := rows.Scan(&b.NoteID, &b.Title, &body, &b.UpdatedAt, &b.Kind); err != nil {
+		var body, targetTitle string
+		if err := rows.Scan(&b.NoteID, &b.Title, &body, &b.UpdatedAt, &b.Kind, &targetTitle); err != nil {
 			return nil, err
 		}
 		if seen[b.NoteID] {
@@ -725,9 +759,44 @@ func (s *Service) listBacklinks(noteID int64) ([]Backlink, error) {
 		}
 		seen[b.NoteID] = true
 		b.Excerpt = excerptOf(body, 140)
+		if b.Kind == "wiki" {
+			b.Context = backlinkContext(body, title, targetTitle, 200)
+		}
+		if b.Context == "" {
+			b.Context = b.Excerpt
+		}
 		out = append(out, b)
 	}
 	return out, rows.Err()
+}
+
+// backlinkContext returns the Markdown line that contains the link to title,
+// which gives much better backlink snippets than a generic note excerpt.
+func backlinkContext(body, title, linkTarget string, limit int) string {
+	targets := []string{}
+	for _, t := range []string{title, linkTarget} {
+		if n := normalizeWikiTarget(t); n != "" {
+			targets = append(targets, strings.ToLower(n))
+			targets = append(targets, strings.ToLower(strings.TrimSpace(t)))
+		}
+	}
+	lines := strings.Split(strings.ReplaceAll(strings.ReplaceAll(body, "\r\n", "\n"), "\r", "\n"), "\n")
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if !strings.Contains(trimmed, "[[") {
+			continue
+		}
+		lower := strings.ToLower(trimmed)
+		for _, t := range targets {
+			if t != "" && strings.Contains(lower, t) {
+				if utf8.RuneCountInString(trimmed) > limit {
+					trimmed = string([]rune(trimmed)[:limit]) + "…"
+				}
+				return trimmed
+			}
+		}
+	}
+	return ""
 }
 
 func (s *Service) listAttachments(noteID int64) ([]Attachment, error) {
@@ -771,7 +840,7 @@ func (s *Service) GetNote(id int64) (NoteDetail, error) {
 	if err != nil {
 		return NoteDetail{}, err
 	}
-	backlinks, err := s.listBacklinks(id)
+	backlinks, err := s.listBacklinks(id, n.Title)
 	if err != nil {
 		return NoteDetail{}, err
 	}
