@@ -5,6 +5,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"net/url"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -52,6 +53,20 @@ func platformAfterStart(wailsApp *application.App, rt *app.Runtime) {
 // Android does not have the desktop tray, autostart, global hotkey or update
 // check shell; these hooks return safe unavailable values.
 func platformDesktopSetup(*application.App, *application.WebviewWindow, *app.Runtime) {}
+
+// platformOpenURL opens an http(s) URL in the Android system browser through
+// the hardened Wails bridge (ExternalLinks validates scheme/host).
+func platformOpenURL(rawURL string) error {
+	if !strings.HasPrefix(rawURL, "https://") && !strings.HasPrefix(rawURL, "http://") {
+		return errors.New("only http and https links can be opened")
+	}
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Host == "" {
+		return errors.New("the sign-in link is invalid")
+	}
+	application.Android.OpenURL(rawURL)
+	return nil
+}
 
 // Android has no desktop notifications service; it uses the native
 // application.Android.Notify bridge in platformNotifyReminder below.

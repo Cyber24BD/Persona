@@ -94,6 +94,7 @@ func Start(cfg Config) (*Runtime, error) {
 	}
 
 	projectsSvc := projects.NewService(st)
+	secretsStore := secrets.New(paths.Fallback)
 	todosSvc := todos.NewService(st)
 	habitsSvc := habits.NewService(st)
 	journalSvc := journal.NewService(st)
@@ -101,6 +102,7 @@ func Start(cfg Config) (*Runtime, error) {
 	notesSvc := notes.NewService(st, paths.DataDir)
 	skillsSvc := skills.NewService(st, paths.DataDir)
 	scheduleSvc := schedule.NewService(st)
+	scheduleSvc.SetSecretStore(secretsStore)
 	businessSvc := business.NewService(st, paths.DataDir)
 	whiteboardsSvc := whiteboards.NewService(st)
 	plannerSvc := planner.NewService(st)
@@ -117,7 +119,6 @@ func Start(cfg Config) (*Runtime, error) {
 	})
 	plannerSvc.SetTaskDirectory(plannerTaskDirectory{svc: todosSvc})
 
-	secretsStore := secrets.New(paths.Fallback)
 	aiSvc := ai.NewService(st, secretsStore)
 	aiSvc.SetNoteSource(aiNoteSource{svc: notesSvc})
 	captureSvc := capture.NewService(todosSvc, habitsSvc, notesSvc, scheduleSvc, goalsSvc)

@@ -6,12 +6,13 @@ type CalendarBook struct {
 	Name      string `json:"name"`
 	Color     string `json:"color"`
 	Visible   bool   `json:"visible"`
-	Kind      string `json:"kind"` // local | ics
+	Kind      string `json:"kind"` // local | ics | google | caldav
 	CreatedAt string `json:"createdAt"`
 	UpdatedAt string `json:"updatedAt"`
 
 	EventCount   int              `json:"eventCount"`
 	Subscription *ICSSubscription `json:"subscription"`
+	AccountID    int64            `json:"accountId"`
 }
 
 // BookInput is the editable payload for a local calendar book.
@@ -178,4 +179,112 @@ type ImportICSResult struct {
 // app so the schedule module does not import other modules directly.
 type LinkDirectory interface {
 	DescribeLink(module string, id int64) (label string, found bool)
+}
+
+// CalendarAccount connects one Persona calendar book to a two-way remote
+// calendar (Google Calendar or a CalDAV collection). Credentials and OAuth
+// tokens are stored in internal/secrets, never in these rows.
+type CalendarAccount struct {
+	ID             int64  `json:"id"`
+	Provider       string `json:"provider"` // google | caldav
+	Name           string `json:"name"`
+	BookID         int64  `json:"bookId"`
+	CalendarID     string `json:"calendarId"`
+	ServerURL      string `json:"serverUrl"`
+	Username       string `json:"username"`
+	SyncEnabled    bool   `json:"syncEnabled"`
+	RefreshMinutes int    `json:"refreshMinutes"`
+	Color          string `json:"color"`
+	LastSyncedAt   string `json:"lastSyncedAt"`
+	LastError      string `json:"lastError"`
+	SyncToken      string `json:"syncToken"`
+	DeltaToken     string `json:"deltaToken"`
+	CreatedAt      string `json:"createdAt"`
+	UpdatedAt      string `json:"updatedAt"`
+
+	Connected          bool `json:"connected"`
+	PasswordConfigured bool `json:"passwordConfigured"`
+	EventCount         int  `json:"eventCount"`
+}
+
+// CalendarAccountInput creates a synced calendar account. For Google the
+// calendar must already be selected and OAuth connected; for CalDAV provide
+// the calendar collection URL, username and password.
+type CalendarAccountInput struct {
+	Provider       string `json:"provider"`
+	Name           string `json:"name"`
+	CalendarID     string `json:"calendarId"`
+	ServerURL      string `json:"serverUrl"`
+	Username       string `json:"username"`
+	Password       string `json:"password"`
+	Color          string `json:"color"`
+	SyncEnabled    bool   `json:"syncEnabled"`
+	RefreshMinutes int    `json:"refreshMinutes"`
+}
+
+// CalendarAccountUpdateInput edits an existing account without changing its
+// provider, remote calendar or book. Password empty keeps the saved one.
+type CalendarAccountUpdateInput struct {
+	ID             int64  `json:"id"`
+	Name           string `json:"name"`
+	Color          string `json:"color"`
+	Username       string `json:"username"`
+	Password       string `json:"password"`
+	SyncEnabled    bool   `json:"syncEnabled"`
+	RefreshMinutes int    `json:"refreshMinutes"`
+}
+
+// CalendarSyncSummary reports one sync run between a local book and a remote
+// calendar.
+type CalendarSyncSummary struct {
+	AccountID      int64           `json:"accountId"`
+	BookID         int64           `json:"bookId"`
+	Provider       string          `json:"provider"`
+	Pulled         int             `json:"pulled"`
+	Pushed         int             `json:"pushed"`
+	DeletedLocal   int             `json:"deletedLocal"`
+	DeletedRemote  int             `json:"deletedRemote"`
+	Conflicts      int             `json:"conflicts"`
+	ConflictTitles []string        `json:"conflictTitles"`
+	Skipped        int             `json:"skipped"`
+	LastSyncedAt   string          `json:"lastSyncedAt"`
+	Error          string          `json:"error"`
+	Account        CalendarAccount `json:"account"`
+}
+
+// GoogleOAuthStart is returned after Persona opens a temporary loopback
+// callback listener for a Google OAuth authorization request.
+type GoogleOAuthStart struct {
+	AuthURL     string `json:"authUrl"`
+	RedirectURI string `json:"redirectUri"`
+	ExpiresIn   int    `json:"expiresIn"`
+}
+
+// GoogleOAuthStatus reports the current Google connection state without ever
+// returning the client secret or tokens.
+type GoogleOAuthStatus struct {
+	ClientConfigured bool   `json:"clientConfigured"`
+	ClientID         string `json:"clientId"`
+	Connected        bool   `json:"connected"`
+	Authorized       bool   `json:"authorized"`
+	Email            string `json:"email"`
+	Pending          bool   `json:"pending"`
+	Error            string `json:"error"`
+	RedirectURI      string `json:"redirectUri"`
+}
+
+// GoogleCalendarChoice is one calendar available to the connected Google
+// account.
+type GoogleCalendarChoice struct {
+	ID      string `json:"id"`
+	Summary string `json:"summary"`
+	Primary bool   `json:"primary"`
+	Color   string `json:"color"`
+}
+
+// CalDAVCalendarChoice is one collection discovered on a CalDAV server.
+type CalDAVCalendarChoice struct {
+	URL   string `json:"url"`
+	Name  string `json:"name"`
+	Color string `json:"color"`
 }

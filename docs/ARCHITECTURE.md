@@ -338,9 +338,11 @@ Schedule module:
 
 | Table | Main columns |
 |---|---|
-| `calendar_books` | id, name, color, visible, kind (`local`/`ics`), created_at, updated_at |
+| `calendar_books` | id, name, color, visible, kind (`local`/`ics`/`google`/`caldav`), created_at, updated_at |
 | `ics_subscriptions` | id, book_id FK, url, refresh_minutes, etag, last_synced_at, last_error, created_at, updated_at |
-| `events` | id, book_id FK, uid, source (`local`/`ics`), title, description, location, start_at, end_at, all_day, color, rrule, rrule_until, reminder_minutes_json, created_at, updated_at, UNIQUE(book_id, uid) |
+| `calendar_accounts` | id, provider (`google`/`caldav`), name, book_id FK UNIQUE, calendar_id, server_url, username, sync_enabled, refresh_minutes, color, last_synced_at, last_error, sync_token, delta_token, created_at, updated_at (device-local; not Cloud Synced; credentials never stored here) |
+| `calendar_event_map` | account_id FK, event_id (kept after local delete until remote delete propagates), remote_id, remote_etag, remote_updated_at, local_hash, last_synced_at, UNIQUE(account_id, remote_id) (device-local) |
+| `events` | id, book_id FK, uid, source (`local`/`ics`/`google`/`caldav`), title, description, location, category, start_at, end_at, all_day, color, rrule, rrule_until, reminder_minutes_json, created_at, updated_at, UNIQUE(book_id, uid) |
 | `event_links` | id, event_id FK, module, entity_id |
 
 Derived data (project progress, streaks, invoice totals) is computed in Go/SQL and never stored stale. Exceptions: invoice totals are snapshotted on save for history.
@@ -502,12 +504,15 @@ A small in-process job runner (ticker + job list, no external dependency):
 | Journal reminder | every 30 s scan; once/day after set time when no entry exists | journal |
 | Weekly review nudge | every 30 s scan; configured weekday/time, skipped if week review saved | analysis |
 | ICS refresh | per subscription `refresh_minutes` (default 60) | schedule |
+| Google Calendar / CalDAV sync | every 60 s poll; each enabled connection syncs when `refresh_minutes` (default 15, min 5) elapsed | schedule |
+| Google/CalDAV local save push | immediate best-effort background sync after event create/update/delete in a synced book | schedule/appservice |
 | Auto backup | daily at set time (default 02:00) + on start if stale | backup |
 | Daily report | 21:00 local | analysis |
 | Weekly report | Sunday 18:00 local | analysis |
 | Cloud Sync | every 60 s while open (enabled + auto + configured only) | backupsync |
 
 - Jobs are registered by modules in `Start(ctx)`.
+- Google Calendar and CalDAV two-way sync live in the shared schedule module (`google.go`, `caldav.go`, `sync.go`, `accounts.go`). Google uses user-supplied OAuth desktop client credentials with PKCE S256 + a loopback callback on `127.0.0.1:53682`, `access_type=offline` and `prompt=consent`; access tokens refresh automatically, disconnect revokes the token. Google `events.list` uses `syncToken` incrementally (410 triggers a full resync), and create/update/delete push with `If-Match` ETags. CalDAV discovers collections via PROPFIND principal/calendar-home-set, reads via RFC 6578 `sync-collection` REPORT with `sync-token` (legacy PROPFIND fallback when unsupported), and writes events as iCalendar PUT/DELETE with `If-Match`; passwords use HTTP Basic auth. Local event changes hash the synced fields; conflicts compare local `updated_at` with remote `updated/last-modified` (newer wins, titles reported); remote deletion of a locally edited event keeps the local copy and recreates it remotely. Client ID/secret, Google tokens and per-account CalDAV passwords are stored only in `internal/secrets`; sync tokens and mapping rows are device-local and excluded from Cloud Sync. OAuth URLs are opened through `platformOpenURL` (desktop Wails browser manager, Android `OpenURL` bridge).
 - Reminders emit `reminder:fired` (+ `analysis:weekly-nudge` for review nudges) and show an in-app toast. Desktop also sends a native notification through Wails `services/notifications` (Windows Toast, Linux D-Bus, macOS Notification Center) started once in `platform_desktop.go`; Android posts `application.Android.Notify` while backgrounded. Habit reminders check once per day per habit (`reminder_fired_date`), journal reminders once per day via `journal_reminder_fired_date` only when today's entry is missing, and weekly review nudges once per day via `weekly_review_nudge_fired_date` only when the current week has no `weekly_reviews` row. Missed reminders while the app was closed are not replayed in v1 (they are shown as "overdue" in Today instead).
 - Job failures are logged and shown in Settings as last error; they never crash the app.
 

@@ -32,6 +32,18 @@ var (
 
 func platformAfterStart(*application.App, *app.Runtime) {}
 
+// platformOpenURL opens an http(s) URL in the operating system browser.
+func platformOpenURL(rawURL string) error {
+	if !strings.HasPrefix(rawURL, "https://") && !strings.HasPrefix(rawURL, "http://") {
+		return errors.New("only http and https links can be opened")
+	}
+	a := application.Get()
+	if a == nil || a.Browser == nil {
+		return errors.New("the desktop browser integration is not ready")
+	}
+	return a.Browser.OpenURL(rawURL)
+}
+
 // platformDesktopSetup installs the desktop-only shell features: tray icon,
 // global Quick Capture hotkey and a startup update check.
 func platformDesktopSetup(wailsApp *application.App, win *application.WebviewWindow, rt *app.Runtime) {

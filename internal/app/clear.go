@@ -32,22 +32,23 @@ type attachRule struct {
 }
 
 type clearSpec struct {
-	key          string
-	label        string
-	description  string
-	tables       []string
-	countSQL     []string
-	attachments  []attachRule
-	allFiles     bool
-	settings     bool
-	secrets      []string
-	providerRefs bool
-	tagModules   []string
-	activity     []string
-	linkModules  []string
-	stopAI       bool
-	syncMCP      bool
-	modules      []string
+	key           string
+	label         string
+	description   string
+	tables        []string
+	countSQL      []string
+	attachments   []attachRule
+	allFiles      bool
+	settings      bool
+	secrets       []string
+	secretQueries []string
+	providerRefs  bool
+	tagModules    []string
+	activity      []string
+	linkModules   []string
+	stopAI        bool
+	syncMCP       bool
+	modules       []string
 }
 
 // appSecretKeys are the app-level secret names stored outside the database.
@@ -58,7 +59,12 @@ var appSecretKeys = []string{
 	"sync_supabase_anon_key",
 	"sync_firebase_api_key",
 	"app_lock",
+	"calendar_google_client_id",
+	"calendar_google_client_secret",
+	"calendar_google_oauth",
 }
+
+var calendarSecretQueries = []string{`SELECT 'calendar_password_' || id FROM calendar_accounts`}
 
 // clearSpecs is the canonical, ordered list of data groups that can be cleared.
 func clearSpecs() []clearSpec {
@@ -143,12 +149,13 @@ func clearSpecs() []clearSpec {
 			modules:     []string{"skills"},
 		},
 		{
-			key:         "schedule",
-			label:       "Schedule & calendars",
-			description: "Calendar books, ICS subscriptions, events, links and reminder history.",
-			tables:      []string{"event_reminder_fires", "event_links", "events", "ics_subscriptions", "calendar_books"},
-			activity:    []string{"schedule"},
-			modules:     []string{"schedule"},
+			key:           "schedule",
+			label:         "Schedule & calendars",
+			description:   "Calendar books, ICS subscriptions, Google/CalDAV sync connections, events, links and reminder history.",
+			tables:        []string{"calendar_event_map", "calendar_accounts", "event_reminder_fires", "event_links", "events", "ics_subscriptions", "calendar_books"},
+			secretQueries: calendarSecretQueries,
+			activity:      []string{"schedule"},
+			modules:       []string{"schedule"},
 		},
 		{
 			key:         "business",
@@ -225,12 +232,13 @@ func clearSpecs() []clearSpec {
 			modules:     []string{"notes", "skills", "business"},
 		},
 		{
-			key:          "secrets",
-			label:        "API keys, tokens, sync key & app lock",
-			description:  "AI provider API keys, the local MCP token, Cloud Sync keys and the app lock PIN stored in the OS keychain or secure storage.",
-			secrets:      append([]string(nil), appSecretKeys...),
-			providerRefs: true,
-			modules:      []string{"ai", "mcp"},
+			key:           "secrets",
+			label:         "API keys, tokens, sync key & app lock",
+			description:   "AI provider API keys, the local MCP token, Cloud Sync keys, Google/CalDAV credentials and the app lock PIN stored in the OS keychain or secure storage.",
+			secrets:       append([]string(nil), appSecretKeys...),
+			secretQueries: calendarSecretQueries,
+			providerRefs:  true,
+			modules:       []string{"ai", "mcp", "schedule"},
 		},
 		{
 			key:         "settings",
@@ -324,6 +332,19 @@ func (rt *Runtime) countSecrets(spec clearSpec) int {
 	for _, k := range spec.secrets {
 		count(k)
 	}
+	for _, q := range spec.secretQueries {
+		rows, err := rt.Store.DB().Query(q)
+		if err != nil {
+			continue
+		}
+		for rows.Next() {
+			var key string
+			if err := rows.Scan(&key); err == nil {
+				count(key)
+			}
+		}
+		_ = rows.Close()
+	}
 	if spec.providerRefs {
 		refs, err := readProviderRefs(rt.Store.DB())
 		if err == nil {
@@ -385,6 +406,19 @@ func (rt *Runtime) ClearData(keys []string) (ClearResult, error) {
 		}
 		for _, k := range spec.secrets {
 			addSecret(k)
+		}
+		for _, q := range spec.secretQueries {
+			rows, err := rt.Store.DB().Query(q)
+			if err != nil {
+				continue
+			}
+			for rows.Next() {
+				var key string
+				if err := rows.Scan(&key); err == nil {
+					addSecret(key)
+				}
+			}
+			_ = rows.Close()
 		}
 	}
 	if stopAI {

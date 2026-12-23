@@ -139,7 +139,7 @@
 
   {#snippet footer()}
     <div class="text-[11px] text-muted">
-      {#if isRepeating}Repeating series{:else if isICS}ICS calendar{:else}Local event{/if}
+      {#if isRepeating}Repeating series{:else if isICS}ICS calendar{:else if occ.bookKind === "google"}Google Calendar{:else if occ.bookKind === "caldav"}CalDAV calendar{:else}Local event{/if}
     </div>
     <div class="flex items-center gap-2">
       {#if !isICS}

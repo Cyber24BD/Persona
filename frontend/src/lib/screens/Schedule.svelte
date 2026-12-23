@@ -61,6 +61,7 @@
     ChevronLeft,
     ChevronRight,
     CalendarDays,
+    Cloud,
     RefreshCw,
     Lock,
     Repeat,
@@ -194,7 +195,7 @@
   });
 
   const visibleBooks = $derived(books.filter((b) => b.visible).length);
-  const hasLocalBook = $derived(books.some((b) => b.kind === "local"));
+  const hasWritableBook = $derived(books.some((b) => b.kind !== "ics"));
 
   onMount(() => {
     void (async () => {
@@ -331,8 +332,8 @@
   }
 
   function openNew(dateKey: string, hour = 9, overrides: Partial<EventInput> = {}) {
-    const locals = books.filter((b) => b.kind === "local");
-    const book = locals.find((b) => b.visible) ?? locals[0];
+    const writable = books.filter((b) => b.kind !== "ics");
+    const book = writable.find((b) => b.visible) ?? writable[0];
     const baseCategory = normalizeCategoryName(overrides.category || categoryFilter || "General");
     const isBirthday = categoryKey(baseCategory) === "birthday";
     const allDay = overrides.allDay ?? isBirthday;
@@ -436,11 +437,26 @@
     if (busyBookId != null) return;
     busyBookId = b.id;
     try {
-      const updated = await ScheduleService.SyncICSSubscription(b.id);
-      if (updated.subscription?.lastError) {
-        toasts.error(errorMessage(updated.subscription.lastError));
+      if (b.kind === "ics") {
+        const updated = await ScheduleService.SyncICSSubscription(b.id);
+        if (updated.subscription?.lastError) {
+          toasts.error(errorMessage(updated.subscription.lastError));
+        } else {
+          toasts.success(`"${b.name}" synced`);
+        }
       } else {
-        toasts.success(`"${b.name}" synced`);
+        const sum = await ScheduleService.SyncCalendarBook(b.id);
+        if (sum.error) {
+          toasts.error(sum.error);
+        } else {
+          const bits: string[] = [];
+          if (sum.pulled) bits.push(`${sum.pulled} pulled`);
+          if (sum.pushed) bits.push(`${sum.pushed} pushed`);
+          if (sum.deletedLocal) bits.push(`${sum.deletedLocal} removed locally`);
+          if (sum.deletedRemote) bits.push(`${sum.deletedRemote} removed remotely`);
+          if (sum.conflicts) bits.push(`${sum.conflicts} conflict${sum.conflicts === 1 ? "" : "s"} resolved`);
+          toasts.success(bits.length ? `Synced: ${bits.join(" · ")}` : "Calendar is up to date");
+        }
       }
       await loadBooks(true);
       await reloadEvents(true);
@@ -587,7 +603,7 @@
       <button
         class="btn-accent btn-sm"
         onclick={() => (view === "birthdays" ? openNewBirthday() : view === "plan" ? openNewPlan() : openNew(anchor))}
-        disabled={!hasLocalBook}
+        disabled={!hasWritableBook}
       >
         {#if view === "birthdays"}
           <Cake size={14} /> Add birthday
@@ -842,7 +858,7 @@
               tone={toneTiles.teal}
             >
               {#snippet action()}
-                <button class="btn-accent btn-sm" onclick={() => openNew(anchor)} disabled={!hasLocalBook}>
+                <button class="btn-accent btn-sm" onclick={() => openNew(anchor)} disabled={!hasWritableBook}>
                   <Plus size={14} /> New event
                 </button>
               {/snippet}
@@ -940,7 +956,7 @@
               tone={toneTiles.info}
             >
               {#snippet action()}
-                <button class="btn-accent btn-sm" onclick={() => openNewPlan()} disabled={!hasLocalBook}>
+                <button class="btn-accent btn-sm" onclick={() => openNewPlan()} disabled={!hasWritableBook}>
                   <Plus size={14} /> New plan
                 </button>
               {/snippet}
@@ -971,7 +987,7 @@
                       title={`Add ${group.meta.name} plan`}
                       aria-label={`Add ${group.meta.name} plan`}
                       onclick={() => openNewPlan(group.meta.name)}
-                      disabled={!hasLocalBook}
+                      disabled={!hasWritableBook}
                     >
                       <Plus size={14} />
                     </button>
@@ -1010,7 +1026,7 @@
               tone={toneTiles.rose}
             >
               {#snippet action()}
-                <button class="btn-accent btn-sm" onclick={openNewBirthday} disabled={!hasLocalBook}>
+                <button class="btn-accent btn-sm" onclick={openNewBirthday} disabled={!hasWritableBook}>
                   <Cake size={14} /> Add birthday
                 </button>
               {/snippet}
@@ -1074,7 +1090,7 @@
               tone={toneTiles.teal}
             >
               {#snippet action()}
-                <button class="btn-accent btn-sm" onclick={() => openNew(anchor)} disabled={!hasLocalBook}>
+                <button class="btn-accent btn-sm" onclick={() => openNew(anchor)} disabled={!hasWritableBook}>
                   <Plus size={14} /> New event
                 </button>
               {/snippet}
@@ -1179,7 +1195,7 @@
         >
           <Cake size={12} /> Birthdays
         </button>
-        {#if hasLocalBook}
+        {#if hasWritableBook}
           <button
             type="button"
             class="btn-ghost !h-8 !w-8 !px-0"
@@ -1245,6 +1261,7 @@
         <div class="space-y-0.5">
           {#each books as b (b.id)}
             {@const sub = b.subscription}
+            {@const isSynced = b.kind === "google" || b.kind === "caldav"}
             <div class="flex items-start gap-2 rounded-lg px-1.5 py-1.5 transition hover:bg-surface2/60 {b.visible ? '' : 'opacity-60'}">
               <label class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center">
                 <input
@@ -1275,7 +1292,7 @@
                   </div>
                 {/if}
               </div>
-              {#if b.kind === "ics"}
+              {#if b.kind === "ics" || isSynced}
                 <button
                   type="button"
                   class="btn-ghost !h-8 !w-8 shrink-0 !px-0"
@@ -1296,8 +1313,8 @@
         <button class="btn-secondary btn-sm w-full" onclick={() => (managerOpen = true)}>
           <CalendarDays size={13} /> Manage calendars
         </button>
-        {#if books.some((b) => b.kind === "ics")}
-          <p class="mt-2 px-1 text-[10.5px] leading-relaxed text-muted">ICS calendars are read-only and sync in the background.</p>
+        {#if books.some((b) => b.kind === "ics") || books.some((b) => b.kind === "google" || b.kind === "caldav")}
+          <p class="mt-2 px-1 text-[10.5px] leading-relaxed text-muted">ICS calendars are read-only. Google and CalDAV calendars sync both ways in the background.</p>
         {/if}
       </div>
     </div>
@@ -1384,7 +1401,7 @@
       <div class="text-[11px] text-muted">{formatDayLong(detailDay)}</div>
       <div class="flex items-center gap-2">
         <button class="btn-secondary" onclick={() => (dayDetail = null)}>Close</button>
-        {#if hasLocalBook}
+        {#if hasWritableBook}
           <button
             class="btn-accent"
             onclick={() => {

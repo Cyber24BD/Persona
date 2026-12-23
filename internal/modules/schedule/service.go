@@ -8,12 +8,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
 
+	"persona/internal/secrets"
 	"persona/internal/store"
 )
 
@@ -44,16 +46,38 @@ type Service struct {
 	db    *store.Store
 	links LinkDirectory
 
+	secretMu sync.RWMutex
+	secrets  *secrets.Store
+
 	mu       sync.Mutex
 	cancel   context.CancelFunc
 	reminder func(Reminder)
 
 	syncMu sync.Mutex
+
+	oauthMu      sync.Mutex
+	oauthServer  *http.Server
+	oauthPending bool
+	oauthError   string
 }
 
 // NewService builds the schedule service.
 func NewService(st *store.Store) *Service {
 	return &Service{db: st}
+}
+
+// SetSecretStore wires the shared secure store for OAuth tokens and CalDAV
+// passwords. Secrets are never written to the database.
+func (s *Service) SetSecretStore(sec *secrets.Store) {
+	s.secretMu.Lock()
+	s.secrets = sec
+	s.secretMu.Unlock()
+}
+
+func (s *Service) secretStore() *secrets.Store {
+	s.secretMu.RLock()
+	defer s.secretMu.RUnlock()
+	return s.secrets
 }
 
 // SetLinkDirectory wires optional label lookup for event links.
@@ -268,7 +292,8 @@ func decodeReminders(raw string) []int {
 
 const bookSelect = `SELECT b.id, b.name, b.color, b.visible, b.kind, b.created_at, b.updated_at,
 	(SELECT COUNT(*) FROM events e WHERE e.book_id = b.id),
-	s.id, s.book_id, s.url, s.refresh_minutes, s.etag, s.last_synced_at, s.last_error, s.created_at, s.updated_at
+	s.id, s.book_id, s.url, s.refresh_minutes, s.etag, s.last_synced_at, s.last_error, s.created_at, s.updated_at,
+	(SELECT COALESCE(a.id, 0) FROM calendar_accounts a WHERE a.book_id = b.id)
 	FROM calendar_books b LEFT JOIN ics_subscriptions s ON s.book_id = b.id`
 
 func scanBook(scanner interface{ Scan(dest ...any) error }) (CalendarBook, error) {
@@ -276,13 +301,18 @@ func scanBook(scanner interface{ Scan(dest ...any) error }) (CalendarBook, error
 	var visible int
 	var subID, subBookID, subRefresh sql.NullInt64
 	var subURL, subETag, subLastSynced, subLastError, subCreated, subUpdated sql.NullString
+	var accountID sql.NullInt64
 	if err := scanner.Scan(
 		&b.ID, &b.Name, &b.Color, &visible, &b.Kind, &b.CreatedAt, &b.UpdatedAt, &b.EventCount,
 		&subID, &subBookID, &subURL, &subRefresh, &subETag, &subLastSynced, &subLastError, &subCreated, &subUpdated,
+		&accountID,
 	); err != nil {
 		return CalendarBook{}, err
 	}
 	b.Visible = visible != 0
+	if accountID.Valid {
+		b.AccountID = accountID.Int64
+	}
 	if subID.Valid {
 		b.Subscription = &ICSSubscription{
 			ID:             subID.Int64,
@@ -394,6 +424,13 @@ func (s *Service) DeleteCalendarBook(id int64) error {
 	}
 	if _, err := s.bookKind(id); err != nil {
 		return err
+	}
+	// Remove any per-account CalDAV password before the account row cascades.
+	var accountID int64
+	if err := s.db.DB().QueryRow(`SELECT id FROM calendar_accounts WHERE book_id = ?`, id).Scan(&accountID); err == nil && accountID > 0 {
+		if sec := s.secretStore(); sec != nil {
+			_ = sec.Delete(calendarPasswordSecret(accountID))
+		}
 	}
 	_, err := s.db.DB().Exec(`DELETE FROM calendar_books WHERE id = ?`, id)
 	return err
@@ -822,13 +859,17 @@ func (s *Service) GetEvent(id int64) (Event, error) {
 	return rowToEvent(row, links), nil
 }
 
-// CreateEvent creates a local event.
+func writableBookKind(kind string) bool {
+	return kind == "local" || kind == "google" || kind == "caldav"
+}
+
+// CreateEvent creates a local event or an event in a synced calendar.
 func (s *Service) CreateEvent(in EventInput) (Event, error) {
 	kind, err := s.bookKind(in.BookID)
 	if err != nil {
 		return Event{}, err
 	}
-	if kind != "local" {
+	if !writableBookKind(kind) {
 		return Event{}, errors.New("events in ICS calendars are read-only")
 	}
 	in.ID = 0
@@ -843,8 +884,8 @@ func (s *Service) CreateEvent(in EventInput) (Event, error) {
 	}
 	res, err := tx.Exec(
 		`INSERT INTO events(book_id, uid, source, title, description, location, category, start_at, end_at, all_day, color, rrule, rrule_until, reminder_minutes_json, created_at, updated_at)
-		 VALUES(?, ?, 'local', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		in.BookID, randomUID(), in.Title, in.Description, in.Location, in.Category, in.StartAt, in.EndAt,
+		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		in.BookID, randomUID(), kind, in.Title, in.Description, in.Location, in.Category, in.StartAt, in.EndAt,
 		boolInt(in.AllDay), in.Color, in.RRule, in.RRuleUntil, encodeReminders(in.ReminderMinutes), now, now,
 	)
 	if err != nil {
@@ -879,15 +920,22 @@ func (s *Service) UpdateEvent(in EventInput) (Event, error) {
 	if err != nil {
 		return Event{}, err
 	}
-	if old.Source != "local" {
+	if old.Source != "local" && old.Source != "google" && old.Source != "caldav" {
 		return Event{}, errors.New("ICS events are read-only")
 	}
 	kind, err := s.bookKind(in.BookID)
 	if err != nil {
 		return Event{}, err
 	}
-	if kind != "local" {
+	if !writableBookKind(kind) {
 		return Event{}, errors.New("events in ICS calendars are read-only")
+	}
+	if old.BookID != in.BookID && (old.Source == "google" || old.Source == "caldav") {
+		return Event{}, errors.New("events in synced calendars cannot be moved to another calendar")
+	}
+	newSource := old.Source
+	if old.BookID != in.BookID && old.Source == "local" {
+		newSource = kind
 	}
 	in, err = normalizeEventInput(in)
 	if err != nil {
@@ -903,10 +951,10 @@ func (s *Service) UpdateEvent(in EventInput) (Event, error) {
 		return Event{}, err
 	}
 	if _, err := tx.Exec(
-		`UPDATE events SET book_id = ?, title = ?, description = ?, location = ?, category = ?, start_at = ?, end_at = ?,
+		`UPDATE events SET book_id = ?, source = ?, title = ?, description = ?, location = ?, category = ?, start_at = ?, end_at = ?,
 		 all_day = ?, color = ?, rrule = ?, rrule_until = ?, reminder_minutes_json = ?, updated_at = ?
 		 WHERE id = ?`,
-		in.BookID, in.Title, in.Description, in.Location, in.Category, in.StartAt, in.EndAt, boolInt(in.AllDay),
+		in.BookID, newSource, in.Title, in.Description, in.Location, in.Category, in.StartAt, in.EndAt, boolInt(in.AllDay),
 		in.Color, in.RRule, in.RRuleUntil, encodeReminders(in.ReminderMinutes), now, in.ID,
 	); err != nil {
 		_ = tx.Rollback()
@@ -945,7 +993,7 @@ func (s *Service) DeleteEvent(id int64) error {
 	if err != nil {
 		return err
 	}
-	if row.Source != "local" {
+	if row.Source == "ics" {
 		return errors.New("ICS events are read-only")
 	}
 	if _, err := s.db.DB().Exec(`DELETE FROM events WHERE id = ?`, id); err != nil {
@@ -1112,6 +1160,7 @@ func (s *Service) startBackground(ctx context.Context) {
 
 	go s.reminderLoop(ctx)
 	go s.icsLoop(ctx)
+	go s.accountSyncLoop(ctx)
 }
 
 func (s *Service) stopBackground() {

@@ -84,25 +84,39 @@ func (s *ScheduleService) CreateEvent(in schedule.EventInput) (schedule.Event, e
 		return schedule.Event{}, err
 	}
 	emitScheduleChanged("event_created", ev.ID)
+	s.rt.Schedule.QueueAccountSyncForBook(ev.BookID)
 	return ev, nil
 }
 
 // UpdateEvent edits a local event.
 func (s *ScheduleService) UpdateEvent(in schedule.EventInput) (schedule.Event, error) {
+	oldBookID := int64(0)
+	if old, err := s.rt.Schedule.GetEvent(in.ID); err == nil {
+		oldBookID = old.BookID
+	}
 	ev, err := s.rt.Schedule.UpdateEvent(in)
 	if err != nil {
 		return schedule.Event{}, err
 	}
 	emitScheduleChanged("event_updated", ev.ID)
+	s.rt.Schedule.QueueAccountSyncForBook(oldBookID)
+	if ev.BookID != oldBookID {
+		s.rt.Schedule.QueueAccountSyncForBook(ev.BookID)
+	}
 	return ev, nil
 }
 
 // DeleteEvent removes a local event.
 func (s *ScheduleService) DeleteEvent(id int64) error {
+	oldBookID := int64(0)
+	if old, err := s.rt.Schedule.GetEvent(id); err == nil {
+		oldBookID = old.BookID
+	}
 	if err := s.rt.Schedule.DeleteEvent(id); err != nil {
 		return err
 	}
 	emitScheduleChanged("event_deleted", id)
+	s.rt.Schedule.QueueAccountSyncForBook(oldBookID)
 	return nil
 }
 
@@ -167,4 +181,134 @@ func (s *ScheduleService) SyncICSSubscription(bookID int64) (schedule.CalendarBo
 	}
 	emitScheduleChanged("ics_synced", bookID)
 	return b, nil
+}
+
+// --- Google Calendar / CalDAV two-way sync ---
+
+// ListCalendarAccounts returns configured sync connections.
+func (s *ScheduleService) ListCalendarAccounts() ([]schedule.CalendarAccount, error) {
+	return s.rt.Schedule.ListCalendarAccounts()
+}
+
+// GoogleOAuthStatus reports whether Google client credentials are saved and
+// whether the account is connected.
+func (s *ScheduleService) GoogleOAuthStatus() schedule.GoogleOAuthStatus {
+	return s.rt.Schedule.GoogleOAuthStatus()
+}
+
+// SaveGoogleOAuthClient stores the user's own Google OAuth client credentials
+// in the OS keychain / secure storage.
+func (s *ScheduleService) SaveGoogleOAuthClient(clientID, clientSecret string) error {
+	return s.rt.Schedule.SaveGoogleOAuthClient(clientID, clientSecret)
+}
+
+// BeginGoogleOAuth starts the loopback OAuth flow and opens the consent page
+// in the system browser.
+func (s *ScheduleService) BeginGoogleOAuth() (schedule.GoogleOAuthStart, error) {
+	start, err := s.rt.Schedule.BeginGoogleOAuth()
+	if err != nil {
+		return schedule.GoogleOAuthStart{}, err
+	}
+	if err := platformOpenURL(start.AuthURL); err != nil {
+		s.rt.Schedule.CancelGoogleOAuth()
+		return schedule.GoogleOAuthStart{}, err
+	}
+	return start, nil
+}
+
+// CancelGoogleOAuth stops a pending Google sign-in listener.
+func (s *ScheduleService) CancelGoogleOAuth() {
+	s.rt.Schedule.CancelGoogleOAuth()
+}
+
+// DisconnectGoogle revokes and removes the saved Google token.
+func (s *ScheduleService) DisconnectGoogle() error {
+	if err := s.rt.Schedule.DisconnectGoogle(); err != nil {
+		return err
+	}
+	emitScheduleChanged("google_disconnected", 0)
+	return nil
+}
+
+// ClearGoogleOAuthClient removes the saved Google client credentials and token.
+func (s *ScheduleService) ClearGoogleOAuthClient() error {
+	if err := s.rt.Schedule.ClearGoogleOAuthClient(); err != nil {
+		return err
+	}
+	emitScheduleChanged("google_cleared", 0)
+	return nil
+}
+
+// GoogleCalendarList lists calendars available to the connected Google account.
+func (s *ScheduleService) GoogleCalendarList() ([]schedule.GoogleCalendarChoice, error) {
+	return s.rt.Schedule.GoogleCalendarList()
+}
+
+// DiscoverCalDAV finds calendar collections reachable from a CalDAV URL.
+func (s *ScheduleService) DiscoverCalDAV(serverURL, username, password string) ([]schedule.CalDAVCalendarChoice, error) {
+	return s.rt.Schedule.DiscoverCalDAV(serverURL, username, password)
+}
+
+// CreateCalendarAccount creates a synced calendar book and runs a first sync.
+func (s *ScheduleService) CreateCalendarAccount(in schedule.CalendarAccountInput) (schedule.CalendarAccount, error) {
+	acc, err := s.rt.Schedule.CreateCalendarAccount(in)
+	if err != nil {
+		return schedule.CalendarAccount{}, err
+	}
+	emitScheduleChanged("account_created", acc.BookID)
+	return acc, nil
+}
+
+// UpdateCalendarAccount edits an account's name, color, credentials and sync
+// settings.
+func (s *ScheduleService) UpdateCalendarAccount(in schedule.CalendarAccountUpdateInput) (schedule.CalendarAccount, error) {
+	acc, err := s.rt.Schedule.UpdateCalendarAccount(in)
+	if err != nil {
+		return schedule.CalendarAccount{}, err
+	}
+	emitScheduleChanged("account_updated", acc.BookID)
+	s.rt.Schedule.QueueAccountSyncForBook(acc.BookID)
+	return acc, nil
+}
+
+// DeleteCalendarAccount removes a sync connection. When deleteBook is true its
+// local calendar and events are removed too.
+func (s *ScheduleService) DeleteCalendarAccount(id int64, deleteBook bool) error {
+	if err := s.rt.Schedule.DeleteCalendarAccount(id, deleteBook); err != nil {
+		return err
+	}
+	emitScheduleChanged("account_deleted", id)
+	return nil
+}
+
+// SyncCalendarAccount runs a two-way sync for one connected calendar.
+func (s *ScheduleService) SyncCalendarAccount(id int64) (schedule.CalendarSyncSummary, error) {
+	sum, err := s.rt.Schedule.SyncCalendarAccount(id)
+	if err != nil {
+		emitScheduleChanged("account_error", sum.BookID)
+		return sum, err
+	}
+	emitScheduleChanged("account_synced", sum.BookID)
+	return sum, nil
+}
+
+// SyncCalendarBook runs a two-way sync for the account that owns a book.
+func (s *ScheduleService) SyncCalendarBook(bookID int64) (schedule.CalendarSyncSummary, error) {
+	sum, err := s.rt.Schedule.SyncCalendarBook(bookID)
+	if err != nil {
+		emitScheduleChanged("account_error", bookID)
+		return sum, err
+	}
+	emitScheduleChanged("account_synced", bookID)
+	return sum, nil
+}
+
+// SyncAllCalendarAccounts syncs every enabled connected calendar.
+func (s *ScheduleService) SyncAllCalendarAccounts() ([]schedule.CalendarSyncSummary, error) {
+	out, err := s.rt.Schedule.SyncAllCalendarAccounts()
+	if err != nil {
+		return nil, err
+	}
+	emitScheduleChanged("accounts_synced", 0)
+	return out, nil
 }

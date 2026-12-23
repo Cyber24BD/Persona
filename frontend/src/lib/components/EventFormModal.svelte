@@ -59,7 +59,8 @@
   const initial = untrack(() => event);
   const isEdit = initial != null;
   const base = untrack(() => (initial ? eventToInput(initial) : emptyEventInput(defaults)));
-  const localBooks = $derived((books ?? []).filter((b) => b.kind === "local"));
+  const writableBooks = $derived((books ?? []).filter((b) => b.kind !== "ics"));
+  const bookLocked = untrack(() => initial?.source === "google" || initial?.source === "caldav");
 
   const fallbackStart = untrack(() => {
     if (base.startAt) return base.startAt;
@@ -79,7 +80,7 @@
   let title = $state(base.title);
   let bookId = $state(
     base.bookId ||
-      untrack(() => localBooks.find((b) => b.visible)?.id ?? localBooks[0]?.id ?? 0),
+      untrack(() => writableBooks.find((b) => b.visible)?.id ?? writableBooks[0]?.id ?? 0),
   );
   let allDay = $state(base.allDay);
   let startDate = $state(initialStartDate);
@@ -118,7 +119,7 @@
   const previewColor = $derived(
     color ||
       (activeCategory.key !== "general" ? activeCategory.color : "") ||
-      localBooks.find((b) => b.id === bookId)?.color ||
+      writableBooks.find((b) => b.id === bookId)?.color ||
       calendarColors[0],
   );
 
@@ -257,7 +258,7 @@
       return;
     }
     if (!bookId) {
-      error = "Choose a local calendar book first.";
+      error = "Choose a calendar first.";
       return;
     }
     if (!startDate) {
@@ -406,14 +407,17 @@
     <div class="grid gap-3 sm:grid-cols-2">
       <div>
         <label class="label" for="event-book">Calendar</label>
-        <select id="event-book" class="input" bind:value={bookId}>
-          {#if localBooks.length === 0}
-            <option value={0}>No local calendars</option>
+        <select id="event-book" class="input" bind:value={bookId} disabled={bookLocked}>
+          {#if writableBooks.length === 0}
+            <option value={0}>No writable calendars</option>
           {/if}
-          {#each localBooks as b (b.id)}
-            <option value={b.id}>{b.name}</option>
+          {#each writableBooks as b (b.id)}
+            <option value={b.id}>{b.name}{b.kind === "google" ? " · Google" : b.kind === "caldav" ? " · CalDAV" : ""}</option>
           {/each}
         </select>
+        {#if bookLocked}
+          <p class="mt-1 text-[11px] text-muted">Synced events stay in their calendar. To move one, delete it and create it in another calendar.</p>
+        {/if}
       </div>
       <div>
         <span class="label">Time</span>

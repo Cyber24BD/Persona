@@ -195,6 +195,21 @@ The base currency comes from Settings.
 - Click **.ics** in the Schedule header to export all local events to `exports/persona-calendar-YYYYMMDD-HHmmss.ics` in your data folder (RFC 5545 with escaping/folding, descriptions, locations, categories, RRULE and VALARM reminders). `ScheduleService.ExportICS(bookID)` also exports one book when given a book id.
 - Click **Import** in the Schedule header to pick an `.ics` file (max 10 MB, max 5000 events). It creates a new local calendar named after the file (or imports into an existing local book via `ScheduleService.ImportICS`), maps VEVENT fields, descriptions, locations, categories, repeats, VALARM reminders and all-day dates, dedupes by UID (re-importing updates instead of duplicating), skips invalid blocks and reports created/updated/skipped counts. Imported events are normal editable local events.
 
+#### Two-way Google Calendar sync
+- Open **Schedule → Calendars → Google Calendar**. In Google Cloud Console enable **Google Calendar API**, create an **OAuth client ID** of type **Desktop app**, and paste the client ID + client secret into Persona. Web clients must register `http://127.0.0.1:53682/oauth/google/callback`.
+- Click **Save & connect Google**: Persona opens a temporary loopback callback listener on `127.0.0.1:53682` and opens the Google consent page in your system browser. Complete sign-in; the modal updates automatically and lists your calendars. Pick a calendar, adjust local name/color/auto-sync interval and click **Add Google calendar**.
+- Client secret and OAuth tokens are stored only in the OS keychain (desktop) or Android Keystore-backed secure storage — never in SQLite, backups, logs or Cloud Sync. **Disconnect** revokes the token; your local synced events stay as a normal calendar.
+
+#### Two-way CalDAV sync
+- Open **Schedule → Calendars → CalDAV**. Enter a server URL (for example a Nextcloud, Fastmail, iCloud or Radicale CalDAV URL), username and password/app password, then **Find calendars** to discover collections and pick one. You can also paste a calendar collection URL directly. Click **Add CalDAV calendar**.
+- CalDAV passwords are stored only in `internal/secrets` (OS keychain / Android secure storage). Deleting the connection removes the saved password and local book; the remote calendar is never deleted.
+
+#### How sync behaves
+- Synced calendars appear as normal editable books in Schedule and its sidebar; new events can be created there. Local saves also queue an immediate background push and the auto-sync loop checks enabled connections every minute when their interval (default 15 min) is due.
+- Local creates/edits/deletes push to the remote calendar. Remote creates/edits/deletes pull into Persona incrementally: Google uses `syncToken` (retrying a full sync when Google returns 410), CalDAV uses RFC 6578 `sync-collection` with `sync-token` and falls back to a full `PROPFIND` listing when the server does not support it.
+- Updates send `If-Match` where supported. If both sides changed the same event, the newer edit wins and the Sync summary/toast lists the conflict titles. A remote deletion combined with a local edit keeps the local edit and recreates it remotely. All-day events, recurring rules, locations, descriptions and reminders are mapped both ways; colors and (for Google) categories stay local.
+- `Sync now` in the calendar list/sidebar runs a sync immediately; errors are stored on the connection and shown under the calendar. Sync tokens and mappings are device-local (not included in Cloud Sync); the local event copies are normal synced rows in backups.
+
 ### AI Chat
 - **Providers**: add an OpenAI-compatible provider with name, base URL, API key and default model. Quick presets in the Add provider dialog fill **Ollama** (`http://127.0.0.1:11434/v1`) and **LM Studio** (`http://127.0.0.1:1234/v1`) for local models with no API key, plus OpenAI, OpenRouter, Groq, DeepSeek, xAI and Together endpoints. Fetch models from `GET {base}/models`. Test the connection. Use the KeyRoute preset for `http://127.0.0.1:11435/v1`.
 - **Chat**: pick a model, send a message and watch the streamed answer. Stop a message or regenerate the last answer. Delete old sessions.

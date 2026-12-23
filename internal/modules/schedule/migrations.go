@@ -85,4 +85,42 @@ ALTER TABLE events ADD COLUMN category TEXT NOT NULL DEFAULT 'General';
 CREATE INDEX IF NOT EXISTS idx_events_category ON events(category);
 `,
 	},
+	{
+		Version: 3,
+		Name:    "schedule: two-way calendar sync accounts",
+		SQL: `
+CREATE TABLE IF NOT EXISTS calendar_accounts (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	provider TEXT NOT NULL,
+	name TEXT NOT NULL,
+	book_id INTEGER NOT NULL UNIQUE REFERENCES calendar_books(id) ON DELETE CASCADE,
+	calendar_id TEXT NOT NULL DEFAULT '',
+	server_url TEXT NOT NULL DEFAULT '',
+	username TEXT NOT NULL DEFAULT '',
+	sync_enabled INTEGER NOT NULL DEFAULT 1,
+	refresh_minutes INTEGER NOT NULL DEFAULT 15,
+	color TEXT NOT NULL DEFAULT '',
+	last_synced_at TEXT NOT NULL DEFAULT '',
+	last_error TEXT NOT NULL DEFAULT '',
+	sync_token TEXT NOT NULL DEFAULT '',
+	delta_token TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS calendar_event_map (
+	account_id INTEGER NOT NULL REFERENCES calendar_accounts(id) ON DELETE CASCADE,
+	event_id INTEGER NOT NULL,
+	remote_id TEXT NOT NULL,
+	remote_etag TEXT NOT NULL DEFAULT '',
+	remote_updated_at TEXT NOT NULL DEFAULT '',
+	local_hash TEXT NOT NULL DEFAULT '',
+	last_synced_at TEXT NOT NULL DEFAULT '',
+	PRIMARY KEY (account_id, event_id),
+	UNIQUE(account_id, remote_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_calendar_event_map_event ON calendar_event_map(event_id);
+`,
+	},
 }

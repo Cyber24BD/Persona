@@ -32,7 +32,7 @@ func (s *Service) ExportICS(bookID int64) (ICSExport, error) {
 		query += ` WHERE book_id = ?`
 		args = append(args, bookID)
 	} else {
-		query += ` WHERE source = 'local'`
+		query += ` WHERE source != 'ics'`
 	}
 	query += ` ORDER BY start_at, id`
 	rows, err := s.db.DB().Query(query, args...)
@@ -41,8 +41,8 @@ func (s *Service) ExportICS(bookID int64) (ICSExport, error) {
 	}
 	type exportRow struct {
 		uid, title, description, location, category string
-		startAt, endAt, rrule, reminders             string
-		allDay                                       bool
+		startAt, endAt, rrule, reminders            string
+		allDay                                      bool
 	}
 	items := []exportRow{}
 	for rows.Next() {
