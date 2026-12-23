@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"time"
 
 	"persona/internal/app"
 	"persona/internal/modules/business"
@@ -12,6 +13,13 @@ import (
 // tracking to the Wails frontend.
 type BusinessService struct {
 	rt *app.Runtime
+}
+
+// CSVExportResult reports a CSV file written to the exports folder.
+type CSVExportResult struct {
+	Path     string `json:"path"`
+	FileName string `json:"fileName"`
+	Count    int    `json:"count"`
 }
 
 // InvoiceExportResult reports the printable HTML invoice file written.
@@ -225,6 +233,37 @@ func (s *BusinessService) DeleteInvoice(id int64) error {
 	}
 	emitBusinessChanged("invoice_deleted", id)
 	return nil
+}
+
+// ExportInvoicesCSV writes filtered invoices to a CSV file in exports.
+func (s *BusinessService) ExportInvoicesCSV(filter business.InvoiceFilter) (CSVExportResult, error) {
+	content, count, err := s.rt.Business.ExportInvoicesCSV(filter)
+	if err != nil {
+		return CSVExportResult{}, err
+	}
+	return s.writeCSVExport("invoices", content, count)
+}
+
+// ExportMoneyCSV writes filtered money entries to a CSV file in exports.
+func (s *BusinessService) ExportMoneyCSV(filter business.MoneyFilter) (CSVExportResult, error) {
+	content, count, err := s.rt.Business.ExportMoneyCSV(filter)
+	if err != nil {
+		return CSVExportResult{}, err
+	}
+	return s.writeCSVExport("money", content, count)
+}
+
+func (s *BusinessService) writeCSVExport(prefix, content string, count int) (CSVExportResult, error) {
+	dir := filepath.Join(s.rt.Paths.DataDir, "exports")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return CSVExportResult{}, err
+	}
+	fileName := prefix + "-" + time.Now().Format("20060102-150405") + ".csv"
+	path := filepath.Join(dir, fileName)
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		return CSVExportResult{}, err
+	}
+	return CSVExportResult{Path: path, FileName: fileName, Count: count}, nil
 }
 
 // ExportInvoiceHTML writes a print-ready HTML invoice to the exports folder.

@@ -223,6 +223,70 @@ func formatQty(q float64) string {
 	return strconv.FormatFloat(q, 'f', 2, 64)
 }
 
+// ExportInvoicesCSV builds an RFC 4180 CSV of invoices matching the filter.
+func (s *Service) ExportInvoicesCSV(filter InvoiceFilter) (string, int, error) {
+	list, err := s.ListInvoices(filter)
+	if err != nil {
+		return "", 0, err
+	}
+	currency := "USD"
+	if cur, ok, _ := s.db.GetSetting("currency"); ok && strings.TrimSpace(cur) != "" {
+		currency = strings.ToUpper(strings.TrimSpace(cur))
+	}
+	var b strings.Builder
+	b.WriteString("\ufeff")
+	writeCSVRow(&b, "Number", "Client", "Issue Date", "Due Date", "Status", "Currency", "Subtotal", "Discount", "Tax %", "Total", "Paid", "Balance", "Notes")
+	for _, inv := range list {
+		writeCSVRow(&b,
+			inv.Number, inv.ClientName, inv.IssueDate, inv.DueDate, inv.Status, currency,
+			fmt.Sprintf("%.2f", inv.Subtotal), fmt.Sprintf("%.2f", inv.Discount),
+			strconv.FormatFloat(inv.TaxPct, 'f', -1, 64),
+			fmt.Sprintf("%.2f", inv.Total), fmt.Sprintf("%.2f", inv.Paid), fmt.Sprintf("%.2f", inv.Balance),
+			inv.NotesMD,
+		)
+	}
+	return b.String(), len(list), nil
+}
+
+// ExportMoneyCSV builds an RFC 4180 CSV of money entries matching the filter.
+func (s *Service) ExportMoneyCSV(filter MoneyFilter) (string, int, error) {
+	list, err := s.ListMoneyEntries(filter)
+	if err != nil {
+		return "", 0, err
+	}
+	currency := "USD"
+	if cur, ok, _ := s.db.GetSetting("currency"); ok && strings.TrimSpace(cur) != "" {
+		currency = strings.ToUpper(strings.TrimSpace(cur))
+	}
+	var b strings.Builder
+	b.WriteString("\ufeff")
+	writeCSVRow(&b, "Date", "Kind", "Amount", "Currency", "Category", "Client", "Project", "Account", "Notes")
+	for _, m := range list {
+		writeCSVRow(&b,
+			m.Date, m.Kind, fmt.Sprintf("%.2f", m.Amount), currency,
+			m.CategoryName, m.ClientName, m.ProjectName, m.AccountLabel, m.NotesMD,
+		)
+	}
+	return b.String(), len(list), nil
+}
+
+func writeCSVRow(b *strings.Builder, fields ...string) {
+	for i, f := range fields {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		b.WriteString(csvField(f))
+	}
+	b.WriteString("\r\n")
+}
+
+func csvField(s string) string {
+	if !strings.ContainsAny(s, ",\"\r\n") {
+		return s
+	}
+	return `"` + strings.ReplaceAll(s, `"`, `""`) + `"`
+}
+
 func formatMoney(amount float64, currency string) string {
 	neg := amount < 0
 	if neg {

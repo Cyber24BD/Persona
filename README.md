@@ -72,7 +72,7 @@ Persona is a **local-first AI personal manager for one person**. It runs as a na
 | **Skills** | Log progress, set goals, collect resources, and attach certificates to the skills you are building. |
 | **Notes & Brainstorm** | Write Markdown notes in notebooks with live preview, autosave, FTS5 search, wiki links, backlinks, attachments, `.md` import/export, idea boards, and an interactive note knowledge graph of wiki links. |
 | **Whiteboards** | Plan on an infinite canvas with templates, a flow builder with `+` child branches and YES/NO decisions, rich shapes, charts, embeds, and linked Persona cards. |
-| **Business** | Run clients, deals pipeline, products and services, invoices and payments (with print-ready HTML invoice export), money entries, categories, and time tracking from one overview. |
+| **Business** | Run clients, deals pipeline, products and services, invoices and payments (with print-ready HTML invoice export and filtered CSV exports for invoices/money), money entries, categories, and time tracking from one overview. |
 | **Schedule** | Plan with calendar books, categories, birthdays, repeating events, reminders, read-only ICS subscriptions, Month/Week/Day/Agenda/Plan/Birthdays views, and one-click `.ics` export of all local events (with alarms and repeat rules). |
 | **AI Chat** | Chat with OpenAI-compatible providers (including KeyRoute preset and quick presets for Ollama, LM Studio, OpenAI, OpenRouter, Groq, DeepSeek, xAI and Together), stream replies, call tools across every module, approve writes, audit actions, and undo changes. |
 | **MCP & Tools** | On desktop, run a local MCP server at `127.0.0.1:11436/mcp` with bearer-token auth and read-only mode; on every platform connect to external `stdio` or `http` MCP servers. Android disables the local listener and shows it as unavailable. |
@@ -88,7 +88,7 @@ Persona is a **local-first AI personal manager for one person**. It runs as a na
 - **Goals**: OKR-style goals with periods, categories, tags, milestones, derived progress, due/overdue tracking and AI/MCP tools.
 - **Note graph**: visualize notes and resolved `[[wiki]]` links in an interactive SVG graph with selection highlighting and open-note action.
 - **Universal search**: `Ctrl+K` searches screens, actions and your workspace (projects, todos, journal, notes, habits, clients) as you type.
-- **Exports**: Schedule `.ics` calendar export, Journal Markdown export, and print-ready HTML invoice export (open the saved file in a browser and print to PDF).
+- **Exports**: Schedule `.ics` calendar export, Journal Markdown export, print-ready HTML invoice export, and filtered invoices/money CSV exports (open saved files in a browser/spreadsheet; invoices print to PDF).
 - **App lock**: optional salted-PIN screen lock stored in OS keychain / Android Keystore secure storage, with lock screen keypad, failed-attempt lockout, manual lock (`Ctrl+Shift+L`), and idle auto-lock (1–60 minutes).
 - **Projects** now include categories, tags, clients, collaborators, project updates, and a rich article editor with image uploads, image URLs, and video embeds.
 - **Schedule** now includes event categories, a dedicated Birthday category and yearly birthdays, upcoming birthday lists, category filters, and category-grouped planning views.

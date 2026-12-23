@@ -66,6 +66,7 @@
     Phone,
     Layers,
     Settings2,
+    Download,
   } from "lucide-svelte";
 
   type Tab = "overview" | "clients" | "deals" | "products" | "invoices" | "money" | "time";
@@ -156,6 +157,7 @@
 
   let deleting = $state<{ kind: "client" | "deal" | "product" | "invoice" | "money" | "time"; id: number; label: string } | null>(null);
   let deleteBusy = $state(false);
+  let csvBusy = $state<"" | "invoices" | "money">("");
 
   // --- Timer start form ---
   let timerDesc = $state("");
@@ -226,6 +228,43 @@
     } finally {
       loading = false;
       refreshing = false;
+    }
+  }
+
+  async function exportInvoicesCSV() {
+    if (csvBusy) return;
+    csvBusy = "invoices";
+    try {
+      const res = await BusinessService.ExportInvoicesCSV({
+        status: invoiceStatusFilter,
+        clientId: 0,
+        search: invoiceSearch.trim(),
+      });
+      toasts.success(`Exported ${res.count} invoice${res.count === 1 ? "" : "s"} to exports/${res.fileName}`);
+    } catch (e) {
+      toasts.error(errorMessage(e));
+    } finally {
+      csvBusy = "";
+    }
+  }
+
+  async function exportMoneyCSV() {
+    if (csvBusy) return;
+    csvBusy = "money";
+    try {
+      const res = await BusinessService.ExportMoneyCSV({
+        kind: moneyKindFilter,
+        categoryId: moneyCategoryFilter,
+        clientId: 0,
+        from: "",
+        to: "",
+        search: moneySearch.trim(),
+      });
+      toasts.success(`Exported ${res.count} money entr${res.count === 1 ? "y" : "ies"} to exports/${res.fileName}`);
+    } catch (e) {
+      toasts.error(errorMessage(e));
+    } finally {
+      csvBusy = "";
     }
   }
 
@@ -886,6 +925,9 @@
       <option value="void">Void</option>
     </select>
     <span class="ml-auto text-[11.5px] text-muted">{filteredInvoices.length} {filteredInvoices.length === 1 ? "invoice" : "invoices"}</span>
+    <button class="btn-secondary" onclick={() => void exportInvoicesCSV()} disabled={csvBusy !== ""} title="Export filtered invoices as CSV to the exports folder">
+      <Download size={14} /> {csvBusy === "invoices" ? "Exporting…" : "CSV"}
+    </button>
     <button class="btn-accent" onclick={() => (invoiceModal = { open: true, invoice: null })}>
       <Plus size={15} /> New invoice
     </button>
@@ -955,7 +997,10 @@
         <option value={c.id}>{c.name}</option>
       {/each}
     </select>
-    <div class="ml-auto flex items-center gap-2">
+    <div class="ml-auto flex flex-wrap items-center gap-2">
+      <button class="btn-secondary" onclick={() => void exportMoneyCSV()} disabled={csvBusy !== ""} title="Export filtered money entries as CSV to the exports folder">
+        <Download size={14} /> {csvBusy === "money" ? "Exporting…" : "CSV"}
+      </button>
       <button class="btn-secondary" onclick={() => (categoriesModal = true)}>
         <Layers size={14} /> Categories
       </button>

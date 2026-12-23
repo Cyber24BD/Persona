@@ -63,3 +63,55 @@ func TestExportInvoiceHTMLIsSafeAndComplete(t *testing.T) {
 		t.Fatal("expected an error for an unknown invoice")
 	}
 }
+
+func TestExportCSVsEscapeFieldsAndRespectFilters(t *testing.T) {
+	svc, _ := newTestService(t)
+	if err := svc.db.SetSetting("currency", "GBP"); err != nil {
+		t.Fatal(err)
+	}
+	client, err := svc.CreateClient(ClientInput{Name: `Acme, "Ltd"`, Kind: "company", Status: "active"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.CreateInvoice(InvoiceInput{
+		ClientID: client.ID, IssueDate: "2026-12-23", DueDate: "2026-12-30", Status: "sent",
+		NotesMD: "Line one\nLine two", Items: []InvoiceItemInput{{Description: "Work", Quantity: 1, UnitPrice: 50}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.CreateMoneyEntry(MoneyEntryInput{
+		Date: "2026-12-23", Kind: "expense", Amount: 12.5, AccountLabel: `Checking, "main"`, NotesMD: "coffee, team",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	invCSV, invCount, err := svc.ExportInvoicesCSV(InvoiceFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if invCount != 1 || !strings.HasPrefix(invCSV, "\ufeff") || !strings.Contains(invCSV, "Number,Client,Issue Date") {
+		t.Fatalf("invoice csv = %q count=%d", invCSV, invCount)
+	}
+	for _, want := range []string{`"Acme, ""Ltd"""`, "GBP", `"Line one` + "\n" + `Line two"`, "50.00"} {
+		if !strings.Contains(invCSV, want) {
+			t.Errorf("invoice CSV missing %q\n%s", want, invCSV)
+		}
+	}
+	if _, count, err := svc.ExportInvoicesCSV(InvoiceFilter{Status: "draft"}); err != nil || count != 0 {
+		t.Fatalf("draft filter count=%d err=%v", count, err)
+	}
+	moneyCSV, moneyCount, err := svc.ExportMoneyCSV(MoneyFilter{Kind: "expense"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if moneyCount != 1 || !strings.Contains(moneyCSV, "Date,Kind,Amount,Currency") {
+		t.Fatalf("money csv = %q count=%d", moneyCSV, moneyCount)
+	}
+	for _, want := range []string{`"Checking, ""main"""`, `"coffee, team"`, "12.50", "GBP"} {
+		if !strings.Contains(moneyCSV, want) {
+			t.Errorf("money CSV missing %q\n%s", want, moneyCSV)
+		}
+	}
+	if _, count, err := svc.ExportMoneyCSV(MoneyFilter{Kind: "income"}); err != nil || count != 0 {
+		t.Fatalf("income filter count=%d err=%v", count, err)
+	}
+}
