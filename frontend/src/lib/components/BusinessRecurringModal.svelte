@@ -213,7 +213,7 @@
         <input type="checkbox" bind:checked={isSubscription} />
         <span>
           <span class="block font-medium text-ink">Subscription</span>
-          <span class="block text-[11px] text-muted">Include in the subscriptions summary and monthly/yearly totals.</span>
+          <span class="block text-[11px] text-muted">Include in the subscriptions summary and monthly/yearly totals. Price and frequency changes are logged for Analysis.</span>
         </span>
       </label>
       <label class="flex items-center gap-2 rounded-lg border border-line bg-surface2/40 px-3 py-2 text-[12.5px] text-ink2">

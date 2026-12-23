@@ -311,7 +311,7 @@ func buildInsights(a Analysis) []string {
 		case over > 0:
 			budgetInsights = append(budgetInsights, fmt.Sprintf("%d of %d budgets are over their limit (%s %.2f of %s %.2f budgeted this month).", over, len(f.Budgets), cur, f.TotalSpent, cur, f.TotalBudgeted))
 		case warning > 0:
-			budgetInsights = append(budgetInsights, fmt.Sprintf("%d budget(s) are at 80%% or more of their limit; %.1f%% of the monthly budget is used.", warning, f.OverallPercent))
+			budgetInsights = append(budgetInsights, fmt.Sprintf("%d budget(s) are at their warning threshold or more; %.1f%% of the monthly budget is used.", warning, f.OverallPercent))
 		case f.MonthToDateExpense > 0:
 			budgetInsights = append(budgetInsights, fmt.Sprintf("%.1f%% of the monthly budget is used so far (%s %.2f of %s %.2f).", f.OverallPercent, cur, f.TotalSpent, cur, f.TotalBudgeted))
 		}
@@ -324,7 +324,27 @@ func buildInsights(a Analysis) []string {
 		if cur == "" {
 			cur = "USD"
 		}
-		budgetInsights = append(budgetInsights, fmt.Sprintf("%d active subscription(s) cost %s %.2f per month (%s %.2f per year).", f.SubscriptionCount, cur, f.SubscriptionMonthly, cur, f.SubscriptionYearly))
+		subscriptionLine := fmt.Sprintf("%d active subscription(s) cost %s %.2f per month (%s %.2f per year).", f.SubscriptionCount, cur, f.SubscriptionMonthly, cur, f.SubscriptionYearly)
+		if f.SubscriptionPriceChangeCount > 0 {
+			sign := "+"
+			if f.SubscriptionPriceMonthlyDelta < 0 {
+				sign = ""
+			}
+			subscriptionLine = fmt.Sprintf("%d active subscription(s) cost %s %.2f per month (%s %.2f per year); %d price change(s) in this range net %s%s %.2f/mo.",
+				f.SubscriptionCount, cur, f.SubscriptionMonthly, cur, f.SubscriptionYearly,
+				f.SubscriptionPriceChangeCount, sign, cur, f.SubscriptionPriceMonthlyDelta)
+		}
+		budgetInsights = append(budgetInsights, subscriptionLine)
+	} else if f.SubscriptionPriceChangeCount > 0 {
+		cur := a.Currency
+		if cur == "" {
+			cur = "USD"
+		}
+		sign := "+"
+		if f.SubscriptionPriceMonthlyDelta < 0 {
+			sign = ""
+		}
+		budgetInsights = append(budgetInsights, fmt.Sprintf("%d subscription price change(s) in this range net %s%s %.2f per month.", f.SubscriptionPriceChangeCount, sign, cur, f.SubscriptionPriceMonthlyDelta))
 	}
 	if f.UpcomingBillsTotal > 0 && len(budgetInsights) < 3 {
 		cur := a.Currency

@@ -100,6 +100,7 @@ var tableOrder = []string{
 	"event_links",
 	"clients",
 	"recurring_money_rules",
+	"subscription_price_history",
 	"deals",
 	"products",
 	"invoices",
@@ -221,6 +222,12 @@ func buildSpecs() []*Spec {
 		{
 			Name:   "budgets",
 			Module: "business",
+			LocalOnly: []string{
+				"alert_fired_period", "alert_fired_status",
+			},
+			InsertDefaults: map[string]any{
+				"alert_fired_period": "", "alert_fired_status": "",
+			},
 			Refs: []RefSpec{
 				{Column: "category_id", Kind: RefForeignKey, Table: "money_categories", Nullable: true},
 			},
@@ -531,6 +538,28 @@ func buildSpecs() []*Spec {
 			Refs: []RefSpec{
 				{Column: "category_id", Kind: RefForeignKey, Table: "money_categories", Nullable: true},
 				{Column: "client_id", Kind: RefForeignKey, Table: "clients", Nullable: true},
+			},
+		},
+		{
+			Name:   "subscription_price_history",
+			Module: "business",
+			Refs: []RefSpec{
+				{Column: "rule_id", Kind: RefForeignKey, Table: "recurring_money_rules", Required: true},
+			},
+			Natural: func(row map[string]any, resolve uidResolver) (string, error) {
+				ruleUID, err := resolve("recurring_money_rules", intVal(row["rule_id"]))
+				if err != nil || ruleUID == "" {
+					return "", err
+				}
+				parts := []string{
+					ruleUID,
+					strings.TrimSpace(strVal(row["changed_at"])),
+					strVal(row["old_amount"]),
+					strVal(row["new_amount"]),
+					strings.TrimSpace(strVal(row["old_frequency"])),
+					strings.TrimSpace(strVal(row["new_frequency"])),
+				}
+				return strings.Join(parts, "|"), nil
 			},
 		},
 		{

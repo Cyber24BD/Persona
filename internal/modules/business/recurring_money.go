@@ -36,6 +36,22 @@ type RecurringRule struct {
 	UpdatedAt        string  `json:"updatedAt"`
 }
 
+// SubscriptionPriceChange is one logged subscription price or frequency change
+// (or the initial price snapshot when IsInitial is true).
+type SubscriptionPriceChange struct {
+	ID            int64   `json:"id"`
+	RuleID        int64   `json:"ruleId"`
+	RuleName      string  `json:"ruleName"`
+	OldAmount     float64 `json:"oldAmount"`
+	NewAmount     float64 `json:"newAmount"`
+	ChangeAmount  float64 `json:"changeAmount"`
+	OldFrequency  string  `json:"oldFrequency"`
+	NewFrequency  string  `json:"newFrequency"`
+	MonthlyDelta  float64 `json:"monthlyDelta"`
+	ChangedAt     string  `json:"changedAt"`
+	IsInitial     bool    `json:"isInitial"`
+}
+
 // RecurringRuleInput is the editable payload for a recurring money rule.
 type RecurringRuleInput struct {
 	ID             int64   `json:"id"`
@@ -231,6 +247,11 @@ func (s *Service) CreateRule(in RecurringRuleInput) (RecurringRule, error) {
 	if err := storeLog(tx, "business_recurring_rules", id, "created", "Recurring rule created: "+in.Name); err != nil {
 		return RecurringRule{}, err
 	}
+	if in.IsSubscription {
+		if err := insertSubscriptionPriceHistory(tx, id, in.Name, 0, in.Amount, "", in.Frequency, now); err != nil {
+			return RecurringRule{}, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return RecurringRule{}, err
 	}
@@ -277,10 +298,79 @@ func (s *Service) UpdateRule(in RecurringRuleInput) (RecurringRule, error) {
 	if err := storeLog(tx, "business_recurring_rules", in.ID, "updated", "Recurring rule updated: "+in.Name); err != nil {
 		return RecurringRule{}, err
 	}
+	if in.IsSubscription && (!cur.IsSubscription || cur.Amount != in.Amount || cur.Frequency != in.Frequency) {
+		oldAmount, oldFreq := 0.0, ""
+		if cur.IsSubscription {
+			oldAmount, oldFreq = cur.Amount, cur.Frequency
+		}
+		if err := insertSubscriptionPriceHistory(tx, in.ID, in.Name, oldAmount, in.Amount, oldFreq, in.Frequency, nowRFC()); err != nil {
+			return RecurringRule{}, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return RecurringRule{}, err
 	}
 	return s.GetRule(in.ID)
+}
+
+func insertSubscriptionPriceHistory(tx *sql.Tx, ruleID int64, name string, oldAmount, newAmount float64, oldFreq, newFreq, changedAt string) error {
+	_, err := tx.Exec(
+		`INSERT INTO subscription_price_history(rule_id, rule_name, old_amount, new_amount, old_frequency, new_frequency, changed_at)
+		 VALUES(?, ?, ?, ?, ?, ?, ?)`,
+		ruleID, name, round2(oldAmount), round2(newAmount), oldFreq, newFreq, changedAt,
+	)
+	return err
+}
+
+// ListSubscriptionPriceHistory returns logged price/frequency changes, newest
+// first. ruleID 0 lists all rules. limit defaults to 50 (max 200).
+func (s *Service) ListSubscriptionPriceHistory(ruleID int64, limit int) ([]SubscriptionPriceChange, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	if limit > 200 {
+		limit = 200
+	}
+	where := "1=1"
+	args := []any{}
+	if ruleID > 0 {
+		where = "h.rule_id = ?"
+		args = append(args, ruleID)
+	}
+	args = append(args, limit)
+	rows, err := s.db.DB().Query(
+		`SELECT h.id, h.rule_id, COALESCE(r.name, h.rule_name), h.old_amount, h.new_amount,
+		        h.old_frequency, h.new_frequency, h.changed_at
+		 FROM subscription_price_history h
+		 LEFT JOIN recurring_money_rules r ON r.id = h.rule_id
+		 WHERE `+where+`
+		 ORDER BY h.changed_at DESC, h.id DESC LIMIT ?`, args...,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []SubscriptionPriceChange{}
+	for rows.Next() {
+		var c SubscriptionPriceChange
+		if err := rows.Scan(&c.ID, &c.RuleID, &c.RuleName, &c.OldAmount, &c.NewAmount,
+			&c.OldFrequency, &c.NewFrequency, &c.ChangedAt); err != nil {
+			return nil, err
+		}
+		c.OldAmount = round2(c.OldAmount)
+		c.NewAmount = round2(c.NewAmount)
+		c.ChangeAmount = round2(c.NewAmount - c.OldAmount)
+		c.IsInitial = c.OldAmount == 0 && strings.TrimSpace(c.OldFrequency) == ""
+		oldMonthly, _ := normalizedSubscriptionCost(c.OldAmount, c.OldFrequency)
+		newMonthly, _ := normalizedSubscriptionCost(c.NewAmount, c.NewFrequency)
+		if c.IsInitial {
+			c.MonthlyDelta = 0
+		} else {
+			c.MonthlyDelta = round2(newMonthly - oldMonthly)
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
 }
 
 // DeleteRule removes a recurring money rule. Money entries it already posted
@@ -557,4 +647,14 @@ func (s *Service) backgroundTick(now time.Time) {
 		}
 	}
 	_, _ = s.GenerateRecurringMoney(now.Format(dateLayout))
+	s.budgetAlertMu.Lock()
+	alertHook := s.budgetAlertHook
+	s.budgetAlertMu.Unlock()
+	if alertHook != nil {
+		if alerts, err := s.CheckBudgetAlertsAt(now); err == nil {
+			for _, a := range alerts {
+				alertHook(a)
+			}
+		}
+	}
 }

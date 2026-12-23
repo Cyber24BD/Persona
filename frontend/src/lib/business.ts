@@ -308,6 +308,14 @@ export function formatPercent(value: number | null | undefined): string {
   return `${rounded % 1 === 0 ? rounded.toFixed(0) : rounded.toFixed(1)}%`;
 }
 
+export const budgetWarningOptions = [
+  { value: 50, label: "50%" },
+  { value: 60, label: "60%" },
+  { value: 70, label: "70%" },
+  { value: 80, label: "80% (default)" },
+  { value: 90, label: "90%" },
+];
+
 export function emptyBudgetInput(overrides: Partial<BudgetInput> = {}): BudgetInput {
   return {
     id: 0,
@@ -315,6 +323,8 @@ export function emptyBudgetInput(overrides: Partial<BudgetInput> = {}): BudgetIn
     categoryId: 0,
     period: "monthly",
     amount: 0,
+    rollover: false,
+    warningPct: 80,
     enabled: true,
     ...overrides,
   };
@@ -327,6 +337,8 @@ export function budgetToInput(b: Budget): BudgetInput {
     categoryId: b.categoryId,
     period: b.period,
     amount: b.amount,
+    rollover: b.rollover ?? false,
+    warningPct: b.warningPct || 80,
     enabled: b.enabled,
   };
 }

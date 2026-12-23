@@ -3,7 +3,7 @@
   import Modal from "./Modal.svelte";
   import * as BusinessService from "../../../bindings/persona/businessservice";
   import type { Budget, MoneyCategory } from "../../../bindings/persona/internal/modules/business/models";
-  import { budgetPeriods, budgetToInput, emptyBudgetInput } from "../business";
+  import { budgetPeriods, budgetToInput, budgetWarningOptions, emptyBudgetInput } from "../business";
   import { errorMessage } from "../format";
   import { toasts } from "../toast.svelte";
 
@@ -27,6 +27,8 @@
   let categoryId = $state(base.categoryId);
   let period = $state(base.period || "monthly");
   let amount = $state(base.amount);
+  let rollover = $state(base.rollover ?? false);
+  let warningPct = $state(base.warningPct || 80);
   let enabled = $state(base.enabled);
   let busy = $state(false);
   let error = $state("");
@@ -39,6 +41,11 @@
       error = "Amount must be more than zero.";
       return;
     }
+    const warn = Math.round(Number(warningPct) || 80);
+    if (warn < 50 || warn > 99) {
+      error = "Warning threshold must be between 50 and 99.";
+      return;
+    }
     busy = true;
     error = "";
     try {
@@ -48,6 +55,8 @@
         categoryId: Number(categoryId) || 0,
         period,
         amount: Math.round(value * 100) / 100,
+        rollover,
+        warningPct: warn,
         enabled,
       };
       const saved = isEdit ? await BusinessService.UpdateBudget(payload) : await BusinessService.CreateBudget(payload);
@@ -64,7 +73,7 @@
 
 <Modal
   title={isEdit ? "Edit budget" : "New budget"}
-  subtitle="Set a spending limit for all expenses or one category. Status turns amber at 80% and red over 100%."
+  subtitle="Set a spending limit for all expenses or one category, with an optional rollover and custom warning threshold."
   onclose={busy ? () => {} : onclose}
 >
   <form class="space-y-3.5" onsubmit={save}>
@@ -103,6 +112,28 @@
           {/each}
         </select>
       </div>
+    </div>
+
+    <div class="grid gap-3 sm:grid-cols-2">
+      <div>
+        <label class="label" for="budget-warning">Warning threshold</label>
+        <select id="budget-warning" class="input" bind:value={warningPct}>
+          {#each budgetWarningOptions as opt (opt.value)}
+            <option value={opt.value}>{opt.label}</option>
+          {/each}
+          {#if ![50, 60, 70, 80, 90].includes(Number(warningPct))}
+            <option value={warningPct}>{warningPct}%</option>
+          {/if}
+        </select>
+        <p class="mt-1 text-[11px] text-muted">Status turns amber at this percentage and red over 100%. Alerts fire once per period.</p>
+      </div>
+      <label class="flex items-center gap-2 self-start rounded-lg border border-line bg-surface2/40 px-3 py-2.5 text-[12.5px] text-ink2">
+        <input type="checkbox" bind:checked={rollover} />
+        <span>
+          <span class="block font-medium text-ink">Roll over unspent budget</span>
+          <span class="block text-[11px] text-muted">Unspent amount from prior periods carries into this one (a deficit resets it).</span>
+        </span>
+      </label>
     </div>
 
     <p class="text-[11.5px] leading-relaxed text-muted">

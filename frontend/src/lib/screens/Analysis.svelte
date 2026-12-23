@@ -71,6 +71,7 @@
   const focusTopProjects = $derived(focus?.topProjects ?? []);
   const forecastBudgets = $derived(forecast?.budgets ?? []);
   const forecastBills = $derived(forecast?.upcomingBills ?? []);
+  const forecastPriceChanges = $derived(forecast?.subscriptionPriceChanges ?? []);
   let forecastBudgetLimit = $state(8);
   const visibleForecastBudgets = $derived(forecastBudgets.slice(0, forecastBudgetLimit));
   const remainingForecastBudgets = $derived(Math.max(0, forecastBudgets.length - visibleForecastBudgets.length));
@@ -109,6 +110,13 @@
     const [y, m] = month.split("-").map(Number);
     if (!y || !m) return month;
     return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  }
+
+  function signedMoney(value: number, curr: string): string {
+    const n = Number(value) || 0;
+    if (n > 0) return `+${formatMoney(n, curr)}`;
+    if (n < 0) return `-${formatMoney(Math.abs(n), curr)}`;
+    return formatMoney(0, curr);
   }
 
   const journalChart = $derived.by(() => {
@@ -490,6 +498,11 @@
                       <span class="h-2 w-2 shrink-0 rounded-full" style={`background:${b.categoryColor || (b.categoryId > 0 ? "#64748b" : "#4f46e5")}`}></span>
                       <span class="min-w-0 truncate font-medium text-ink">{b.name || "Overall budget"}</span>
                       <span class="shrink-0 text-[10.5px] text-muted">{b.period}</span>
+                      {#if b.rollover && b.rolloverAmount > 0}
+                        <span class="chip-info !text-[10px]" title={`${formatMoney(b.baseAmount, currency)} base + ${formatMoney(b.rolloverAmount, currency)} rollover`}>
+                          +{formatMoney(b.rolloverAmount, currency)} rollover
+                        </span>
+                      {/if}
                       <span class="chip {forecastStatusChip(b.status)} !text-[10px]">{forecastStatusLabel(b.status)}</span>
                     </span>
                     <span class="num min-w-0 max-w-full truncate text-[11px] text-muted">
@@ -580,6 +593,36 @@
               </div>
             {:else if forecast.subscriptionCount === 0}
               <div class="mt-1.5 text-[10.5px] text-muted">Mark recurring rules as subscriptions on the Business screen to see normalized monthly and yearly costs.</div>
+            {/if}
+            {#if forecastPriceChanges.length > 0}
+              <div class="mt-2.5 border-t border-line pt-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">Subscription price changes in range</span>
+                  <span class="num text-[10.5px] text-muted">
+                    {forecast.subscriptionPriceChangeCount} change{forecast.subscriptionPriceChangeCount === 1 ? "" : "s"}
+                    {#if (forecast.subscriptionPriceMonthlyDelta ?? 0) !== 0}
+                      · net {signedMoney(forecast.subscriptionPriceMonthlyDelta, currency)}/mo
+                    {/if}
+                  </span>
+                </div>
+                <div class="mt-1.5 space-y-1">
+                  {#each forecastPriceChanges.slice(0, 5) as c (c.id)}
+                    <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-md border border-line bg-bg/30 px-2 py-1 text-[11px]">
+                      <span class="min-w-0 flex-1 truncate font-medium text-ink" title={c.name}>{c.name}</span>
+                      <span class="num shrink-0 text-[10.5px] text-muted">{c.changedAt.slice(0, 10)}</span>
+                      <span class="num shrink-0 font-medium text-ink2">
+                        {formatMoney(c.oldAmount, currency)} → {formatMoney(c.newAmount, currency)}
+                      </span>
+                      <span class="chip {c.changeAmount > 0 ? 'chip-bad' : c.changeAmount < 0 ? 'chip-ok' : 'chip-neutral'} !text-[10px]" title={`${signedMoney(c.monthlyDelta, currency)}/mo normalized`}>
+                        {signedMoney(c.changeAmount, currency)}
+                      </span>
+                    </div>
+                  {/each}
+                  {#if forecastPriceChanges.length > 5}
+                    <div class="text-[10.5px] text-muted">+ {forecastPriceChanges.length - 5} more price change{forecastPriceChanges.length - 5 === 1 ? "" : "s"} in this range</div>
+                  {/if}
+                </div>
+              </div>
             {/if}
           </div>
         </div>

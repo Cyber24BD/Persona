@@ -29,6 +29,9 @@ func TestBudgetAndRecurringToolsDefaultsPartialUpdateAndUndo(t *testing.T) {
 	if !b.Enabled || b.Period != "monthly" || b.Name != "Overall budget" || b.Amount != 100 {
 		t.Fatalf("budget create defaults wrong: %+v", b)
 	}
+	if b.Rollover || b.WarningPct != 80 {
+		t.Fatalf("budget rollover/warning defaults wrong: %+v", b)
+	}
 	afterBudget, _ := json.Marshal(b)
 	if err := createBudget.Undo(context.Background(), nil, afterBudget); err != nil {
 		t.Fatal(err)

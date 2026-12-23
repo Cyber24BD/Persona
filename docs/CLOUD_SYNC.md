@@ -24,10 +24,10 @@ Cloud Sync is end-to-end encrypted on device:
 
 - All user data across modules: projects, boards, tasks (including `start_date` and
   `task_dependencies`), habits, notes (including audio memo attachments), skills,
-  business records (including budgets, recurring money rules and money-entry
-  recurring links), calendar events, whiteboards, AI chats, AI automations and
-  their run history, completed/cancelled focus sessions, tags, attachments
-  metadata and so on.
+  business records (including budgets with rollover/threshold, recurring money rules,
+  money-entry recurring links and subscription price history), calendar events,
+  whiteboards, AI chats, AI automations and their run history, completed/cancelled
+  focus sessions, tags, attachments metadata and so on.
 - Non-secret settings (preferences, theme, module options).
 - Attachment files are uploaded as encrypted, content-addressed blobs. Metadata
   syncs immediately; files download on demand when you open a preview, from the
@@ -44,8 +44,9 @@ Never synced:
 - Operational logs (`activity_log`, `audit_log`, `mcp_call_log`, reminder fire
   records), schema metadata and device-local sync metadata.
 - Device-local columns such as attachment stored filenames, reminder-fired
-  markers (including `recurring_money_rules.reminder_fired_for` and
-  `focus_sessions.break_fired_at`), ICS sync status and AI/MCP secret references.
+  markers (including `recurring_money_rules.reminder_fired_for`,
+  `focus_sessions.break_fired_at` and `budgets.alert_fired_period`/`alert_fired_status`),
+  ICS sync status and AI/MCP secret references.
 - Local provider-id binding settings (`ai_transcription_provider_id`,
   `ai_embedding_provider_id`) because local `ai_providers` row IDs differ per
   device; model names still sync.

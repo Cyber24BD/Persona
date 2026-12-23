@@ -231,4 +231,28 @@ CREATE INDEX IF NOT EXISTS idx_money_entries_recurring_rule ON money_entries(rec
 CREATE INDEX IF NOT EXISTS idx_money_entries_kind_date_category ON money_entries(kind, date, category_id, amount);
 `,
 	},
+	{
+		Version: 5,
+		Name:    "business: budget rollover, thresholds, alerts and subscription price history",
+		SQL: `
+ALTER TABLE budgets ADD COLUMN rollover INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE budgets ADD COLUMN warning_pct INTEGER NOT NULL DEFAULT 80;
+ALTER TABLE budgets ADD COLUMN alert_fired_period TEXT NOT NULL DEFAULT '';
+ALTER TABLE budgets ADD COLUMN alert_fired_status TEXT NOT NULL DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS subscription_price_history (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	rule_id INTEGER NOT NULL REFERENCES recurring_money_rules(id) ON DELETE CASCADE,
+	rule_name TEXT NOT NULL DEFAULT '',
+	old_amount REAL NOT NULL DEFAULT 0,
+	new_amount REAL NOT NULL,
+	old_frequency TEXT NOT NULL DEFAULT '',
+	new_frequency TEXT NOT NULL DEFAULT '',
+	changed_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_subscription_price_history_rule ON subscription_price_history(rule_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_subscription_price_history_changed ON subscription_price_history(changed_at);
+`,
+	},
 }

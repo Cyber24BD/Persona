@@ -32,13 +32,18 @@ type Service struct {
 	attachDir       string
 	fetchAttachment func(int64) error
 
-	// Budgets, recurring money rules and bill reminders.
-	recurringMu      sync.Mutex
-	bgMu             sync.Mutex
-	bgCancel         context.CancelFunc
-	bgDone           chan struct{}
-	billReminderMu   sync.Mutex
-	billReminderHook func(BillReminder)
+	/*
+		Budgets, recurring money rules, bill reminders and budget alerts.
+	*/
+	recurringMu       sync.Mutex
+	bgMu              sync.Mutex
+	bgCancel          context.CancelFunc
+	bgDone            chan struct{}
+	billReminderMu    sync.Mutex
+	billReminderHook  func(BillReminder)
+	budgetAlertMu     sync.Mutex
+	budgetAlertHook   func(BudgetAlert)
+	budgetAlertCheckMu sync.Mutex
 }
 
 // NewService builds the business service. dataDir is Persona's data folder;

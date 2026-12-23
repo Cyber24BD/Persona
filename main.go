@@ -81,6 +81,16 @@ func main() {
 			DueDate: b.DueDate,
 		})
 	})
+	rt.Business.SetBudgetAlertHook(func(a business.BudgetAlert) {
+		title := "Budget alert"
+		if a.Name != "" {
+			title = "Budget alert: " + a.Name
+		}
+		emitReminder(ReminderEvent{
+			Module: "business", EntityID: a.BudgetID, Title: title, Message: a.Message,
+			DueDate: a.PeriodEnd,
+		})
+	})
 	rt.Focus.SetReminderHook(func(ev focus.FocusEvent) {
 		emitReminder(ReminderEvent{
 			Module: "focus", EntityID: ev.SessionID, Title: ev.Title, Message: ev.Message,

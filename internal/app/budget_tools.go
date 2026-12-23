@@ -54,9 +54,10 @@ func registerBudgetTools(reg *ai.Registry, b *business.Service) {
 			return b.BudgetStatus(strings.TrimSpace(in.Month))
 		})
 	addUpdate(reg, "budgets_update", "business",
-		"Update a budget. Send id plus only the fields to change (name, categoryId 0=overall, period monthly/weekly/yearly, amount, enabled).",
+		"Update a budget. Send id plus only the fields to change (name, categoryId 0=overall, period monthly/weekly/yearly, amount, rollover, warningPct 50-99, enabled).",
 		s(map[string]string{
-			"id": tInteger, "name": tString, "categoryId": tInteger, "period": tString, "amount": tNumber, "enabled": tBool,
+			"id": tInteger, "name": tString, "categoryId": tInteger, "period": tString, "amount": tNumber,
+			"rollover": tBool, "warningPct": tInteger, "enabled": tBool,
 		}, "id"),
 		b.UpdateBudget, b.GetBudget)
 	addDelete(reg, "budgets_delete", "business",
@@ -122,6 +123,19 @@ func registerBudgetTools(reg *ai.Registry, b *business.Service) {
 		"Summarize active subscription rules: count, normalized monthly and yearly totals (weekly*52/12, monthly, quarterly/3, yearly/12), item list and next renewal.",
 		s(map[string]string{}),
 		func(ctx context.Context, raw json.RawMessage) (any, error) { return b.SubscriptionSummary() })
+	addRead(reg, "subscription_price_history_list", "business",
+		"List logged subscription price/frequency changes newest first (ruleId 0 = all rules, limit default 50 max 200), including old/new amounts, monthly delta and change date.",
+		s(map[string]string{"ruleId": tInteger, "limit": tInteger}),
+		func(ctx context.Context, raw json.RawMessage) (any, error) {
+			var in struct {
+				RuleID int64 `json:"ruleId"`
+				Limit  int   `json:"limit"`
+			}
+			if err := decodeArgs(raw, &in); err != nil {
+				return nil, err
+			}
+			return b.ListSubscriptionPriceHistory(in.RuleID, in.Limit)
+		})
 
 	// Recurring rule creation needs raw key detection so omitted booleans
 	// default to autoPost=true, active=true and reminderDays=3.
@@ -133,9 +147,10 @@ func registerBudgetTools(reg *ai.Registry, b *business.Service) {
 func registerBudgetCreateTool(reg *ai.Registry, b *business.Service) {
 	reg.MustRegister(ai.Tool{
 		Name: "budgets_create", Module: "business", Kind: ai.KindWrite,
-		Description: "Create a spending budget. categoryId 0 (or omitted) means an overall budget across all expenses. period: monthly (default), weekly or yearly. amount is the limit. Name defaults to the category name or 'Overall budget'. enabled defaults to true.",
+		Description: "Create a spending budget. categoryId 0 (or omitted) means an overall budget across all expenses. period: monthly (default), weekly or yearly. amount is the limit. rollover carries unspent budget into the next period (default false). warningPct sets the warning threshold (50-99, default 80). Name defaults to the category name or 'Overall budget'. enabled defaults to true.",
 		InputSchema: s(map[string]string{
-			"name": tString, "categoryId": tInteger, "period": tString, "amount": tNumber, "enabled": tBool,
+			"name": tString, "categoryId": tInteger, "period": tString, "amount": tNumber,
+			"rollover": tBool, "warningPct": tInteger, "enabled": tBool,
 		}, "amount"),
 		Handler: func(ctx context.Context, raw json.RawMessage) (any, error) {
 			var in business.BudgetInput

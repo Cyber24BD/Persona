@@ -297,7 +297,7 @@ func (s *Service) computeAnalysis(preset, from, to, today string) (Analysis, err
 	if out.Goals, err = s.goalsAnalysis(from, to, today); err != nil {
 		return Analysis{}, err
 	}
-	if out.SpendForecast, err = s.spendForecast(today); err != nil {
+	if out.SpendForecast, err = s.spendForecast(today, from, to); err != nil {
 		return Analysis{}, err
 	}
 	if out.Focus, err = s.focusAnalysis(from, to, today); err != nil {

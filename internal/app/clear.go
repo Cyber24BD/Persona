@@ -169,9 +169,9 @@ func clearSpecs() []clearSpec {
 		{
 			key:         "business",
 			label:       "Business",
-			description: "Clients, deals, products, invoices, payments, money entries, budgets, recurring bills, subscriptions, time entries and receipts.",
+			description: "Clients, deals, products, invoices, payments, money entries, budgets, recurring bills, subscriptions, subscription price history, time entries and receipts.",
 			tables: []string{
-				"budgets", "recurring_money_rules",
+				"subscription_price_history", "budgets", "recurring_money_rules",
 				"invoice_items", "payments", "invoices", "deals", "money_entries", "time_entries",
 				"products", "money_categories", "deal_stages", "clients",
 			},

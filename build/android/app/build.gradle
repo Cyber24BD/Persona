@@ -32,7 +32,7 @@ android {
         applicationId "com.persona.app"
         minSdk 21
         targetSdk 35
-        versionCode 12
+        versionCode 13
         versionName "0.1.0"
 
         // Package only the Go shared libraries that androidtool compiled into

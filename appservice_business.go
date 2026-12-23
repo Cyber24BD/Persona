@@ -553,7 +553,13 @@ func (s *BusinessService) UpcomingBills(days int) ([]business.UpcomingBill, erro
 }
 
 // SubscriptionSummary totals active subscription rules with normalized monthly
-// and yearly costs.
+// and yearly costs, and reports the next renewal.
 func (s *BusinessService) SubscriptionSummary() (business.SubscriptionSummary, error) {
 	return s.rt.Business.SubscriptionSummary()
+}
+
+// ListSubscriptionPriceHistory returns logged subscription price/frequency
+// changes, newest first. ruleID 0 lists every rule.
+func (s *BusinessService) ListSubscriptionPriceHistory(ruleID int64, limit int) ([]business.SubscriptionPriceChange, error) {
+	return s.rt.Business.ListSubscriptionPriceHistory(ruleID, limit)
 }

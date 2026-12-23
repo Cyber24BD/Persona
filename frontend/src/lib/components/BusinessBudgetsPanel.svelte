@@ -226,6 +226,9 @@
                 {:else}
                   <span class="chip-accent">Overall</span>
                 {/if}
+                {#if b.rollover}
+                  <span class="chip-info !text-[10px]">Rollover</span>
+                {/if}
                 {#if !b.enabled}
                   <span class="chip-neutral">Paused</span>
                 {:else if st}
@@ -233,11 +236,16 @@
                 {/if}
               </div>
               <div class="mt-1 text-[11.5px] break-words text-muted">
-                Limit {money(b.amount, currency)} · {budgetPeriodLabel(b.period).toLowerCase()}
+                Limit {money(b.amount, currency)} · {budgetPeriodLabel(b.period).toLowerCase()} · warns at {b.warningPct || 80}%
                 {#if st && b.enabled}
                   · {st.periodStart} → {st.periodEnd}
                 {/if}
               </div>
+              {#if st && b.enabled && b.rollover && st.rolloverAmount > 0}
+                <div class="mt-0.5 text-[11px] text-info">
+                  + {money(st.rolloverAmount, currency)} rolled over · {money(st.amount, currency)} available this period
+                </div>
+              {/if}
             </div>
             <div class="flex shrink-0 items-center gap-0.5">
               <button class="btn-ghost !h-8 !w-8 !px-0" aria-label={`Edit ${b.name}`} onclick={() => (modal = { open: true, budget: b })}>
@@ -295,7 +303,7 @@
     {/if}
     <p class="mt-3 flex items-center gap-1.5 text-[11px] text-muted">
       <CalendarDays size={12} /> Weekly budgets use the Monday–Sunday week containing today for the current month, or the last day of the
-      selected month otherwise. Totals sum each enabled budget's own spending.
+      selected month otherwise. Totals sum each enabled budget's own spending; rollover adds prior unspent budget to the period limit.
     </p>
   {/if}
 {/if}

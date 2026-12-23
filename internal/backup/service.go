@@ -32,7 +32,7 @@ var moduleTables = map[string][]string{
 	"notes":       {"notebooks", "notes", "note_links", "brainstorm_cards", "note_templates", "obsidian_vaults", "obsidian_files"},
 	"skills":      {"skills", "skill_logs", "skill_goals", "skill_resources", "skill_certificates"},
 	"schedule":    {"calendar_books", "ics_subscriptions", "events", "event_links", "event_reminder_fires"},
-	"business":    {"clients", "deal_stages", "deals", "products", "invoices", "invoice_items", "payments", "money_categories", "money_entries", "time_entries", "budgets", "recurring_money_rules"},
+	"business":    {"clients", "deal_stages", "deals", "products", "invoices", "invoice_items", "payments", "money_categories", "money_entries", "time_entries", "budgets", "recurring_money_rules", "subscription_price_history"},
 	"whiteboards": {"whiteboards", "whiteboard_nodes", "whiteboard_edges"},
 	"ai":          {"ai_providers", "ai_models", "ai_chat_sessions", "ai_chat_messages", "audit_log", "ai_automations", "ai_automation_runs"},
 	"mcp":         {"mcp_servers", "mcp_server_tools", "mcp_call_log"},

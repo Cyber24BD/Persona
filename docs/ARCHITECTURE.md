@@ -269,7 +269,7 @@ Core tables (owned by `store` / `ai` / `mcp` / `backup`):
 | `weekly_reviews` | id, week_start (unique), week_end, rating, wins, challenges, lessons, next_focus, habit_plan, goal_plan, gratitude, stats_json, summary_md, report_id, created_at, updated_at |
 | `backup_runs` | id, path, size_bytes, trigger (`manual`/`schedule`/`pre_restore`), status, error, created_at |
 
-Analysis (`internal/analysis`) reads the other modules' tables read-only, aggregates in Go with bounded windows (habit heatmap ≤ 121 days, correlations ≤ 180 days, weekly habit trend ≤ 52 weeks, completion trend ≤ range), and caches `GetAnalysis` results keyed by range + `Store.DataVersion()` (`total_changes()` + reopen epoch). Analytics covering indexes are owned by the modules whose tables they cover (habits v3, journal v2, goals v2, todos v2, business v3, skills v2). Weekly reviews live in `weekly_reviews`; saving one upserts the matching `reports` weekly row with user-authored Markdown. Forecasts use least-squares linear fits over ≥ 3 points and clamp mood/energy to 1–5 and habit rates to 0–100. `SpendForecast` (current month) joins budget status, month-to-date expense/daily pace/projected month-end, upcoming 30-day bills, subscription monthly/yearly totals and next renewal; it uses cached grouped aggregations per period window and is independent of the selected analysis range.
+Analysis (`internal/analysis`) reads the other modules' tables read-only, aggregates in Go with bounded windows (habit heatmap ≤ 121 days, correlations ≤ 180 days, weekly habit trend ≤ 52 weeks, completion trend ≤ range), and caches `GetAnalysis` results keyed by range + `Store.DataVersion()` (`total_changes()` + reopen epoch). Analytics covering indexes are owned by the modules whose tables they cover (habits v3, journal v2, goals v2, todos v2, business v3, skills v2). Weekly reviews live in `weekly_reviews`; saving one upserts the matching `reports` weekly row with user-authored Markdown. Forecasts use least-squares linear fits over ≥ 3 points and clamp mood/energy to 1–5 and habit rates to 0–100. `SpendForecast` (current month) joins budget status (with rollover and custom warning threshold), month-to-date expense/daily pace/projected month-end, upcoming 30-day bills, subscription monthly/yearly totals and next renewal, plus subscription price/frequency changes inside the selected range (old/new amount, delta, normalized monthly delta); it uses cached grouped aggregations per period window and is independent of the selected analysis range except the price-change list.
 
 Projects module:
 
@@ -296,6 +296,8 @@ Focus module (`internal/modules/focus`, registered after planner):
 | `focus_sessions` | id, label, task_id (soft ref todos), project_id, planner_block_id, habit_id (all soft refs, 0 = none), planned_min (5..480), break_min (0..120), focus_seconds (capped at planned), state (`running`/`paused`/`completed`/`cancelled`), started_at (current running segment), ended_at, paused_at, time_entry_id (idempotent auto-log), time_log_error, habit_logged, habit_log_error, break_due_at, break_fired_at (device-local marker), created_at, updated_at; indexes on state/started, state/created, task, project, planner_block, partial break_due |
 
 Focus sessions run a 15 s background scanner: auto-completes due running/paused sessions, emits completion/break-start/break-end `FocusEvent`s, caps accumulated time, logs one Business time entry (≥60 s) and optional build-habit check-in, marks a linked planner block done, and never lets side-effect failures lose the completed session. Only terminal (`completed`/`cancelled`) sessions replicate through Cloud Sync.
+
+Budget rollover chains unspent budget across up to 24 prior periods (weekly/monthly/yearly windows) with a deficit resetting the carry; `BudgetStatus` reports base, rollover and effective `amount`. `CheckBudgetAlertsAt` fires once per period on warning and again on escalation to over (atomic device-local markers, no `updated_at` change); editing a budget resets markers. Subscription price/frequency changes are logged in `subscription_price_history` and exposed by `ListSubscriptionPriceHistory`, the `subscription_price_history_list` tool, and the Analysis spend forecast range slice.
 
 Habits module:
 
@@ -346,8 +348,9 @@ Business module:
 | `invoice_payments` | id, invoice_id FK, date, amount, method, note, created_at |
 | `money_categories` | id, name, kind (`income`/`expense`), color |
 | `money_entries` | id, kind, date, amount, category_id, client_id, project_id, account_label, notes, attachment_id, recurring_rule_id (0 = manual), created_at, updated_at |
-| `budgets` | id, name, category_id (NULL = overall), period (`monthly`/`weekly`/`yearly`), amount, enabled, created_at, updated_at |
+| `budgets` | id, name, category_id (NULL = overall), period (`monthly`/`weekly`/`yearly`), amount, rollover, warning_pct (50–99, default 80), alert_fired_period, alert_fired_status (device-local markers), enabled, created_at, updated_at |
 | `recurring_money_rules` | id, name, kind (`income`/`expense`), amount, category_id, client_id, account_label, notes_md, frequency (`weekly`/`monthly`/`quarterly`/`yearly`), next_date, end_date, auto_post, is_subscription, reminder_days, active, last_posted_date, reminder_fired_for (device-local marker), created_at, updated_at |
+| `subscription_price_history` | id, rule_id FK CASCADE, rule_name snapshot, old_amount, new_amount, old_frequency, new_frequency, changed_at; initial snapshot logged on create/conversion to subscription, rows logged on amount/frequency change only; indexed by (rule_id, id DESC) and changed_at |
 | `time_entries` | id, project_id, task_id, client_id, description, started_at, ended_at, duration_minutes, billable, hourly_rate, invoiced, created_at, updated_at |
 
 Schedule module:
@@ -465,7 +468,7 @@ User message
 | goals | `goals_list`, `goals_get`, `goals_summary` | `goals_create`, `goals_update`, `goals_set_progress`, `goals_add_milestone`, `goals_update_milestone` | `goals_delete`, `goals_delete_milestone` |
 | analysis | `analysis_overview`, `analysis_trends`, `updates_list`, `updates_get` | `updates_generate` | `updates_delete` |
 | search | `search_all` (query, optional module filter/limit; ranked FTS/LIKE workspace results) | — | — |
-| business budgets & bills | `budgets_list/get/status`, `recurring_rules_list/get`, `upcoming_bills_list`, `subscriptions_summary` | `budgets_create/update`, `recurring_rules_create/update` | `budgets_delete`, `recurring_rules_delete` |
+| business budgets & bills | `budgets_list/get/status`, `recurring_rules_list/get`, `upcoming_bills_list`, `subscriptions_summary`, `subscription_price_history_list` | `budgets_create/update` (rollover, warningPct), `recurring_rules_create/update` | `budgets_delete`, `recurring_rules_delete` |
 | ai automations | `automations_list/get/runs` | `automations_create/update/run_now` | `automations_delete` |
 | focus | `focus_list_sessions`, `focus_get_session`, `focus_active_session`, `focus_today_summary`, `focus_stats`, `focus_get_settings` | `focus_start_session`, `focus_pause_session`, `focus_resume_session`, `focus_complete_session`, `focus_cancel_session`, `focus_update_settings` | — |
 | todos timeline | `project_timeline`, `tasks_list_dependencies`, `tasks_list_blocked` | `tasks_add_dependency`, `tasks_set_dates` | `tasks_remove_dependency` |
@@ -533,7 +536,7 @@ A small in-process job runner (ticker + job list, no external dependency):
 | Auto backup | daily at set time (default 02:00) + on start if stale | backup |
 | Daily report | 21:00 local | analysis |
 | Weekly report | Sunday 18:00 local | analysis |
-| Business recurring money | every 60 s tick: bill/subscription reminders (once per due occurrence, before posting) then auto-post due money entries with catch-up caps | business |
+| Business recurring money | every 60 s tick: bill/subscription reminders (once per due occurrence, before posting) then auto-post due money entries with catch-up caps, then budget threshold/over alerts (once per period) | business |
 | AI automations | every 30 s tick: claim due slot once and run with timeout/step cap; deliver notification/Today/journal | ai |
 | Focus sessions | every 15 s tick: auto-complete due running/paused sessions (capped elapsed), emit completion/break reminders, log Business time and optional habit check-in | focus |
 | Cloud Sync | every 60 s while open (enabled + auto + configured only) | backupsync |
@@ -641,7 +644,7 @@ The engine is Wails-free and shared by desktop and Android. See `docs/ANDROID.md
    `reports`, `tags`, `logs`, `attachments`, `secrets`, `settings`. Each spec lists its
    tables, optional `LIKE` patterns (business tables use `business%`), attachment owner
    folders and whether it clears settings, secrets or provider key references. Business
-   includes `budgets`/`recurring_money_rules`; `ai_automations` clears run history and
+   includes `budgets`/`recurring_money_rules`/`subscription_price_history`; `ai_automations` clears run history and
    automations and stops active automation runs before deleting; todos clear includes
    `task_dependencies`; journal clears its audio memos (`owner_module='journal'`, files under
    `attachments/journal/`, path-sanitized); the global attachments category also covers
