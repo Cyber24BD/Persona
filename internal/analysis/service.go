@@ -195,6 +195,8 @@ func (s *Service) GetAnalysis(preset, from, to string) (Analysis, error) {
 		TopClients:    []ClientIncome{},
 		Skills:        []SkillActivity{},
 		TimeByProject: []ProjectTime{},
+		Journal:       JournalAnalysis{MoodTrend: []JournalDayPoint{}},
+		Goals:         GoalsAnalysis{TopGoals: []GoalInsight{}},
 	}
 	summary, err := s.buildStats(from, to, today)
 	if err != nil {
@@ -230,6 +232,12 @@ func (s *Service) GetAnalysis(preset, from, to string) (Analysis, error) {
 		return Analysis{}, err
 	}
 	if out.TimeByProject, err = s.timeByProject(from, to); err != nil {
+		return Analysis{}, err
+	}
+	if out.Journal, err = s.journalAnalysis(from, to); err != nil {
+		return Analysis{}, err
+	}
+	if out.Goals, err = s.goalsAnalysis(today); err != nil {
 		return Analysis{}, err
 	}
 	return out, nil
@@ -275,6 +283,11 @@ func (s *Service) buildStats(from, to, today string) (ReportStats, error) {
 	).Scan(&st.TasksCreated); err != nil {
 		return st, err
 	}
+	_ = db.QueryRow(`SELECT COUNT(*) FROM journal_entries WHERE entry_date BETWEEN ? AND ?`, from, to).Scan(&st.JournalEntries)
+	_ = db.QueryRow(`SELECT COALESCE(AVG(mood), 0) FROM journal_entries WHERE mood > 0 AND entry_date BETWEEN ? AND ?`, from, to).Scan(&st.AverageMood)
+	_ = db.QueryRow(`SELECT COALESCE(AVG(energy), 0) FROM journal_entries WHERE energy > 0 AND entry_date BETWEEN ? AND ?`, from, to).Scan(&st.AverageEnergy)
+	_ = db.QueryRow(`SELECT COUNT(*) FROM goals WHERE status = 'active'`).Scan(&st.GoalsActive)
+	_ = db.QueryRow(`SELECT COUNT(*) FROM goals WHERE status = 'completed' AND substr(updated_at, 1, 10) BETWEEN ? AND ?`, from, to).Scan(&st.GoalsCompleted)
 	if err := db.QueryRow(
 		`SELECT COUNT(*) FROM tasks WHERE archived_at = '' AND status = 'open' AND due_date <> '' AND due_date < ?`,
 		today,

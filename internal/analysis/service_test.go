@@ -10,7 +10,9 @@ import (
 	"persona/internal/ai"
 	"persona/internal/modules"
 	"persona/internal/modules/business"
+	"persona/internal/modules/goals"
 	"persona/internal/modules/habits"
+	"persona/internal/modules/journal"
 	"persona/internal/modules/projects"
 	"persona/internal/modules/skills"
 	"persona/internal/modules/todos"
@@ -38,6 +40,8 @@ func setup(t *testing.T) (*Service, *store.Store, string, string) {
 	habitsSvc := habits.NewService(st)
 	skillsSvc := skills.NewService(st, dir)
 	businessSvc := business.NewService(st, dir)
+	journalSvc := journal.NewService(st)
+	goalsSvc := goals.NewService(st)
 	projectsSvc.SetCardStore(todosSvc)
 	todosSvc.SetProjectDirectory(projectsSvc)
 
@@ -47,6 +51,8 @@ func setup(t *testing.T) (*Service, *store.Store, string, string) {
 		habits.NewModule(habitsSvc),
 		skills.NewModule(skillsSvc),
 		business.NewModule(businessSvc),
+		journal.NewModule(journalSvc),
+		goals.NewModule(goalsSvc),
 		NewModule(svc),
 	)
 	if err := reg.ApplyMigrations(st); err != nil {

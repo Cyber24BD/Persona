@@ -104,7 +104,7 @@ The first screen. It shows active projects, tasks due today and overdue tasks, t
 - Open a goal to manage **milestones**: add with optional due dates, check/uncheck, delete. Progress is derived from completed milestones; completing all milestones completes the goal, and reopening one reactivates it. Goals without milestones use a manual progress slider.
 - Cards show status, period, category, progress bar, milestone counts, due/overdue label and tag preview. Filter and search by status, category, period, title, description or tags.
 - Stats: active goals, completed, average progress, due soon (next 30 days), overdue and category breakdown.
-- **AI/MCP**: `goals_list`, `goals_get`, `goals_summary`, `goals_create`, `goals_update`, `goals_set_progress`, `goals_delete`, `goals_add_milestone`, `goals_update_milestone`, `goals_delete_milestone` with snapshots and undo. Goals are included in universal search, backups, Cloud Sync and Clear data.
+- **AI/MCP**: `goals_list`, `goals_get`, `goals_summary`, `goals_create`, `goals_update`, `goals_set_progress`, `goals_delete`, `goals_add_milestone`, `goals_update_milestone`, `goals_delete_milestone` with snapshots and undo. Goals are included in universal search, Analysis (active/completed/due soon/overdue/average progress/top goals), reports stats, backups, Cloud Sync and Clear data.
 
 ### Journal
 - One entry per day, saved for the date you pick (today by default). Pick **Mood** (1 Rough … 5 Great) and **Energy** (1–5), then add a title, gratitude, highlights, challenges, a Markdown reflection with preview, and tags.
@@ -113,6 +113,7 @@ The first screen. It shows active projects, tasks due today and overdue tasks, t
 - **Stats**: total entries, current and best streak (today still open does not break a streak), average mood, average energy, entries this month and mood distribution.
 - **Today** shows a Daily journal card with today's mood/energy or a prompt to write, and opens the Journal screen.
 - **Export .md** in the Journal header writes all entries (newest first, with mood/energy, tags, gratitude, highlights, challenges and reflections) to `exports/journal-YYYYMMDD-HHmmss.md`.
+- **Journal & mood**: Statistics/Markdown review includes journal entries, average mood and average energy; the Analysis screen also shows a mood trend bar chart for up to the last 60 entries in the selected range.
 - **AI/MCP** tools: `journal_list_entries`, `journal_get_entry`, `journal_get_by_date`, `journal_summary`, `journal_save_entry` (upsert by date) and `journal_delete_entry`, with undo for saves and deletes.
 - Journal entries are included in backups, Cloud Sync (encrypted rows), selective Clear data and tags.
 

@@ -74,7 +74,7 @@
 
   function statsGrid(r: Report): { label: string; value: string }[] {
     const s = r.stats;
-    return [
+    const rows = [
       { label: "Tasks completed", value: formatNumber(s.tasksCompleted) },
       { label: "Tasks created", value: formatNumber(s.tasksCreated) },
       { label: "Overdue open", value: formatNumber(s.tasksOverdue) },
@@ -89,6 +89,16 @@
       { label: "Time tracked", value: `${formatNumber(s.timeMinutes)} min` },
       { label: "Billable time", value: `${formatNumber(s.billableMinutes)} min` },
     ];
+    if (s.journalEntries > 0 || s.averageMood > 0) {
+      rows.push({ label: "Journal entries", value: formatNumber(s.journalEntries) });
+      rows.push({ label: "Average mood", value: `${(s.averageMood ?? 0).toFixed(1)}/5` });
+      rows.push({ label: "Average energy", value: `${(s.averageEnergy ?? 0).toFixed(1)}/5` });
+    }
+    if (s.goalsActive > 0 || s.goalsCompleted > 0) {
+      rows.push({ label: "Active goals", value: formatNumber(s.goalsActive) });
+      rows.push({ label: "Goals completed in range", value: formatNumber(s.goalsCompleted) });
+    }
+    return rows;
   }
 
   function copySummary(r: Report) {

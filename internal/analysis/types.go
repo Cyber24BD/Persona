@@ -17,6 +17,11 @@ type ReportStats struct {
 	SkillProgress    int     `json:"skillProgress"`
 	TimeMinutes      int     `json:"timeMinutes"`
 	BillableMinutes  int     `json:"billableMinutes"`
+	JournalEntries   int     `json:"journalEntries"`
+	AverageMood      float64 `json:"averageMood"`
+	AverageEnergy    float64 `json:"averageEnergy"`
+	GoalsActive      int     `json:"goalsActive"`
+	GoalsCompleted   int     `json:"goalsCompleted"`
 }
 
 // TaskPoint is one week of completed tasks.
@@ -93,6 +98,44 @@ type ProjectTime struct {
 	Amount          float64 `json:"amount"`
 }
 
+// JournalDayPoint is one journal day in the range.
+type JournalDayPoint struct {
+	Date   string `json:"date"`
+	Mood   int    `json:"mood"`
+	Energy int    `json:"energy"`
+}
+
+// JournalAnalysis summarizes journal entries in the selected range.
+type JournalAnalysis struct {
+	Total          int               `json:"total"`
+	WrittenDays    int               `json:"writtenDays"`
+	AverageMood    float64           `json:"averageMood"`
+	AverageEnergy  float64           `json:"averageEnergy"`
+	MoodTrend      []JournalDayPoint `json:"moodTrend"`
+}
+
+// GoalInsight is one goal row in analysis.
+type GoalInsight struct {
+	ID         int64  `json:"id"`
+	Title      string `json:"title"`
+	Status     string `json:"status"`
+	Category   string `json:"category"`
+	Progress   int    `json:"progress"`
+	TargetDate string `json:"targetDate"`
+}
+
+// GoalsAnalysis summarizes goals and milestone progress.
+type GoalsAnalysis struct {
+	Total           int           `json:"total"`
+	Active          int           `json:"active"`
+	Completed       int           `json:"completed"`
+	Paused          int           `json:"paused"`
+	Overdue         int           `json:"overdue"`
+	DueSoon         int           `json:"dueSoon"`
+	AverageProgress int           `json:"averageProgress"`
+	TopGoals        []GoalInsight `json:"topGoals"`
+}
+
 // Analysis is the cross-module analysis payload for a date range.
 type Analysis struct {
 	Preset           string            `json:"preset"`
@@ -112,6 +155,8 @@ type Analysis struct {
 	PipelineValue    float64           `json:"pipelineValue"`
 	Skills           []SkillActivity   `json:"skills"`
 	TimeByProject    []ProjectTime     `json:"timeByProject"`
+	Journal          JournalAnalysis   `json:"journal"`
+	Goals            GoalsAnalysis     `json:"goals"`
 }
 
 // Report is one stored daily or weekly progress report.

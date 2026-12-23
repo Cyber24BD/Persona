@@ -196,7 +196,14 @@ func reportToMarkdown(r Report) string {
 	fmt.Fprintf(&b, "- Expenses: %s %.2f\n", currency, st.Expenses)
 	fmt.Fprintf(&b, "- Profit: %s %.2f\n", currency, st.Profit)
 	fmt.Fprintf(&b, "- Skill practice: %s (progress change: %+d)\n", FormatMinutes(st.SkillMinutes), st.SkillProgress)
-	fmt.Fprintf(&b, "- Time tracked: %s (billable: %s)\n\n", FormatMinutes(st.TimeMinutes), FormatMinutes(st.BillableMinutes))
+	fmt.Fprintf(&b, "- Time tracked: %s (billable: %s)\n", FormatMinutes(st.TimeMinutes), FormatMinutes(st.BillableMinutes))
+	if st.JournalEntries > 0 || st.AverageMood > 0 {
+		fmt.Fprintf(&b, "- Journal: %d entries (avg mood %.1f/5, avg energy %.1f/5)\n", st.JournalEntries, st.AverageMood, st.AverageEnergy)
+	}
+	if st.GoalsActive > 0 || st.GoalsCompleted > 0 {
+		fmt.Fprintf(&b, "- Goals: %d active, %d completed in range\n", st.GoalsActive, st.GoalsCompleted)
+	}
+	b.WriteString("\n")
 	b.WriteString("## Summary\n\n")
 	if strings.TrimSpace(r.SummaryMD) != "" {
 		b.WriteString(strings.TrimSpace(r.SummaryMD))

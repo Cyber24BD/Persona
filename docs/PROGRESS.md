@@ -7,7 +7,7 @@ Last updated: 2026-12-23
 
 ## Current Status
 
-**Phase:** M24 Calendar `.ics` import + goal Quick Capture complete — merge-by-UID `.ics` import into local calendars and `goal:` natural-language capture with target dates/tags; M23 recurring invoices, M22 CSV exports, M21 note graph + Today goals, M20 Goals, M19 exports, M18 universal search, M17 ICS/presets, M16 App lock, M15 Journal, M14 Quick Capture and all earlier milestones complete
+**Phase:** M25 Analysis mood & goal insights complete — journal mood/energy trend chart, goals progress/top-goals card, report stats + Markdown review lines; plus M24 ICS import + goal capture, M23 recurring invoices, M22 CSV exports, M21 note graph + Today goals, M20 Goals, M19 exports, M18 universal search, M17 ICS/presets, M16 App lock, M15 Journal, M14 Quick Capture and all earlier milestones complete. See `docs/TODO.md` for external-credential/platform backlog.
 **Code written:** Yes (app shell, Projects + Kanban boards, Todos, Habits, Notes & Brainstorm, Skills, Schedule, Business, Whiteboards, AI workspace, MCP server + client, Analysis & Updates, Backup & Data, Cloud Sync, Settings, real Today data, Android native host + responsive mobile UI)
 
 ---
@@ -205,6 +205,13 @@ Last updated: 2026-12-23
 - [x] Quick Capture `goal:`/`okr:` kind: parser prefix + target date/tags, summary, `capture.Service` creates goals through `goals.API`, undo deletes goal, module change hook notifies `goals`, AI/MCP `capture_quick` description updated, frontend Goal kind badge/chips/example prompt
 - [x] Docs updated; checks: schedule/capture/app tests, full Go tests plain + `sqlite_fts5`, `go vet`, `npm run check`, `npm run build`
 
+### M25 — Analysis mood & goals insights
+- [x] `analysis.JournalAnalysis` (entries, written days, avg mood/energy, ordered mood trend in range) and `GoalsAnalysis` (counts, 30-day due soon, overdue, average active progress, top 6 goals with milestone-derived progress) added to `GetAnalysis`
+- [x] Report stats gain journal entries, average mood/energy, active goals and goals completed in range; report Markdown includes journal and goal lines; Updates report grid shows them conditionally
+- [x] Analysis screen adds responsive Journal & mood card (average badge, written days, energy, up-to-60-point mood bar chart with tooltips) and Goals progress card (active/done/due-soon/overdue tiles + top-goal progress bars)
+- [x] Analysis test setup includes journal/goals modules; checks pass plain + `sqlite_fts5`, `go vet`, `npm run check`, `npm run build`
+- [x] Release binaries rebuilt from current source: `task windows:build` -> `bin/persona.exe` (19,514,368 bytes, SHA-256 `4DA32650…6DCA79`), `task android:package:fat` -> `bin/persona.apk` (19,526,831 bytes, versionCode 5, arm64 + x86_64, SHA-256 `651F1BCE…F9148D`), verified with `aapt2 dump badging` (com.persona.app 0.1.0/5, SDK 35, min 21) and apksigner
+
 ---
 
 ## Later Roadmap
@@ -307,6 +314,8 @@ Last updated: 2026-12-23
 | 2026-12-19 | Security audit: local HTTP/MCP server is disabled on Android via `LocalServerSupported() == false` + `server.Options.Disabled`; `/mcp` is not mounted, MCP status reports `Available=false` and hides URL/token, and UI shows an unavailable state. Desktop keeps `127.0.0.1:11436` and existing MCP behavior. |
 | 2026-12-19 | Mobile pixel-perfect pass: shared UI touch targets at least 32 px, mobile-visible hover actions, wrapping toasts with on-screen Dismiss, wrapping whiteboard editor header with labeled inspector controls, Notes library rows/actions, habit mood chips, project tag suggestions, inline inputs, and explicit aria labels; canvas content still scales with whiteboard zoom |
 | 2026-12-19 | SQLite single-connection deadlock fix: business money/time and whiteboards services hydrate related labels only after closing the primary `rows`, preventing nested queries from blocking on `SetMaxOpenConns(1)`; regression tests added for both modules |
+| 2026-12-23 | M25: Analysis reads journal and goals tables read-only like other cross-module aggregations; journal averages ignore unset values (0), goals progress is recalculated from milestones when present, and Updates report stats JSON gains optional fields without changing existing stored reports (older reports decode with zero defaults) |
+| 2026-12-23 | Release: Android `versionCode` bumped to 5; Windows portable `bin/persona.exe` and fat `bin/persona.apk` rebuilt from current source (all M14–M25 features) and committed under `bin/`. External-credential/platform backlog tracked in `docs/TODO.md` (multi-currency, Google/CalDAV sync, AI RAG/memory, tray/auto-update/Android widgets). |
 | 2026-12-23 | M24: ICS import reuses the feed parser, keeps original UIDs so re-imports update the same local events, writes through a transaction after normalizing each event, caps 10 MB and 5000 events, never imports into read-only ICS books, and reports skipped invalid blocks; Quick Capture goals reuse target dates/tags and delegate creation/deletion to the goals service with undo + proper `goals` change event |
 | 2026-12-23 | M23: recurring invoice series are rooted on invoices with `recurrence_parent_id` NULL; only roots generate on `ListInvoices` catch-up (children never generate), each generated draft copies lines/tax/discount/notes/due-date offset with automatic number, root `recurrence_next` advances, next date past `recurrence_end` clears the root series; generation is capped (60/root, 200/run) and uses sequential service calls to stay single-connection safe |
 | 2026-12-23 | M22: CSV exports call existing invoice/money list methods with the user's filter so exported rows match the visible filtered list; CSV uses UTF-8 BOM for spreadsheet apps, RFC 4180 quotes and doubles embedded quotes, escapes commas/newlines, writes CRLF and timestamped files in the shared exports folder |

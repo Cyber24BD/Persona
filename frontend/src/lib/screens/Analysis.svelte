@@ -6,6 +6,7 @@
   import type { HeatCell } from "../../../bindings/persona/internal/analysis/models";
   import {
     Briefcase,
+    BookOpen,
     CalendarRange,
     Clock,
     Flame,
@@ -13,8 +14,12 @@
     GraduationCap,
     ListChecks,
     RefreshCw,
+    Smile,
+    Target,
     Wallet,
+    Zap,
   } from "lucide-svelte";
+  import { moodEmoji, moodLabel, moodChipClass } from "../journal";
 
   const presets = [
     { id: "7d", label: "7 days" },
@@ -40,6 +45,17 @@
   const topClients = $derived(data?.topClients ?? []);
   const skills = $derived(data?.skills ?? []);
   const timeByProject = $derived(data?.timeByProject ?? []);
+  const journal = $derived(data?.journal ?? null);
+  const goals = $derived(data?.goals ?? null);
+  const journalTrend = $derived((journal?.moodTrend ?? []).slice(-60));
+
+  function moodBarClass(mood: number): string {
+    if (mood >= 4) return "bg-ok";
+    if (mood === 3) return "bg-teal";
+    if (mood === 2) return "bg-warn";
+    if (mood === 1) return "bg-bad";
+    return "bg-surface2";
+  }
 
   const taskMax = $derived(Math.max(1, ...taskFlow.map((p) => p.count)));
   const taskStep = $derived(Math.max(1, Math.ceil(taskFlow.length / 8)));
@@ -228,6 +244,94 @@
       <div class="mt-1.5 text-[11px] text-muted">
         {hours(data.summary.billableMinutes)} billable · {formatNumber(data.summary.skillMinutes)} skill min
       </div>
+    </div>
+  </div>
+
+  <!-- Journal mood & goals insights -->
+  <div class="mb-4 grid gap-4 lg:grid-cols-2">
+    <div class="card p-4">
+      <div class="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 class="flex items-center gap-1.5 text-[13px] font-semibold text-ink"><BookOpen size={14} class="text-rose" /> Journal & mood</h3>
+          <p class="mt-0.5 text-xs text-muted">Mood and energy from daily entries in this range.</p>
+        </div>
+        {#if journal && journal.averageMood > 0}
+          <span class="chip {moodChipClass(Math.round(journal.averageMood))}">
+            {moodEmoji(Math.round(journal.averageMood))} {moodLabel(Math.round(journal.averageMood))} · {journal.averageMood.toFixed(1)}/5
+          </span>
+        {/if}
+      </div>
+      <div class="mt-3 flex flex-wrap items-center gap-2 text-[11.5px]">
+        <span class="chip-neutral"><Smile size={11} /> {journal?.writtenDays ?? 0} days written</span>
+        <span class="chip-neutral"><Zap size={11} /> avg energy {(journal?.averageEnergy ?? 0).toFixed(1)}/5</span>
+      </div>
+      {#if journalTrend.length === 0}
+        <p class="py-8 text-center text-xs text-muted">No journal entries in this range. Write a quick check-in to see your mood trend here.</p>
+      {:else}
+        <div class="mt-4 flex h-28 items-end gap-1 border-b border-line" role="img" aria-label="Journal mood trend">
+          {#each journalTrend as p (p.date)}
+            <div class="group flex h-full min-w-[4px] flex-1 flex-col justify-end" title={`${p.date}: mood ${p.mood || "–"}/5, energy ${p.energy || "–"}/5`}>
+              <div
+                class="w-full rounded-t transition group-hover:opacity-80 {moodBarClass(p.mood)}"
+                style={`height:${p.mood > 0 ? Math.max(6, (p.mood / 5) * 100) : 2}%`}
+              ></div>
+            </div>
+          {/each}
+        </div>
+        <div class="mt-1.5 flex items-center justify-between text-[10px] text-muted">
+          <span>{journalTrend[0]?.date}</span>
+          <span>Last {journalTrend.length} entries in range</span>
+          <span>{journalTrend[journalTrend.length - 1]?.date}</span>
+        </div>
+      {/if}
+    </div>
+
+    <div class="card p-4">
+      <div class="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 class="flex items-center gap-1.5 text-[13px] font-semibold text-ink"><Target size={14} class="text-violet" /> Goals progress</h3>
+          <p class="mt-0.5 text-xs text-muted">Milestone-derived progress across all goals.</p>
+        </div>
+        <span class="chip-neutral">{goals?.averageProgress ?? 0}% avg active</span>
+      </div>
+      <div class="mt-3 grid grid-cols-2 gap-2 text-[11.5px] sm:grid-cols-4">
+        <div class="rounded-lg border border-line bg-bg/40 px-2.5 py-2">
+          <div class="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Active</div>
+          <div class="mt-0.5 text-[17px] font-semibold text-ink">{goals?.active ?? 0}</div>
+        </div>
+        <div class="rounded-lg border border-line bg-bg/40 px-2.5 py-2">
+          <div class="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Done</div>
+          <div class="mt-0.5 text-[17px] font-semibold text-ok">{goals?.completed ?? 0}</div>
+        </div>
+        <div class="rounded-lg border border-line bg-bg/40 px-2.5 py-2">
+          <div class="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Due soon</div>
+          <div class="mt-0.5 text-[17px] font-semibold text-warn">{goals?.dueSoon ?? 0}</div>
+        </div>
+        <div class="rounded-lg border border-line bg-bg/40 px-2.5 py-2">
+          <div class="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Overdue</div>
+          <div class="mt-0.5 text-[17px] font-semibold {goals?.overdue ? 'text-bad' : 'text-ink'}">{goals?.overdue ?? 0}</div>
+        </div>
+      </div>
+      {#if (goals?.topGoals?.length ?? 0) === 0}
+        <p class="py-6 text-center text-xs text-muted">No goals yet. Create one on the Goals screen to track progress here.</p>
+      {:else}
+        <div class="mt-3 space-y-2">
+          {#each goals?.topGoals ?? [] as g (g.id)}
+            <div>
+              <div class="flex items-center justify-between gap-2 text-[12px]">
+                <span class="flex min-w-0 items-center gap-1.5">
+                  <span class="truncate font-medium text-ink">{g.title}</span>
+                  {#if g.category}<span class="chip-neutral">{g.category}</span>{/if}
+                </span>
+                <span class="shrink-0 text-[11px] tabular-nums text-muted">{g.progress}%</span>
+              </div>
+              <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface2">
+                <div class="h-full rounded-full {g.status === 'completed' ? 'bg-ok' : 'bg-violet'}" style={`width:${Math.max(0, Math.min(100, g.progress))}%`}></div>
+              </div>
+            </div>
+          {/each}
+        </div>
+      {/if}
     </div>
   </div>
 
