@@ -7,7 +7,7 @@ Last updated: 2026-12-23
 
 ## Current Status
 
-**Phase:** M27 Desktop shell + M26 AI memory & notes RAG complete — persistent memories in system prompt, embeddings index/semantic note search with keyword fallback, desktop tray, global Quick Capture hotkey, start-on-login, GitHub release update check, tests/docs; plus M25 Analysis mood/goals, M24 ICS import + goal capture, M23 recurring invoices, M22 CSV exports, M21 note graph + Today goals, M20 Goals, M19 exports, M18 universal search, M17 ICS/presets, M16 App lock, M15 Journal, M14 Quick Capture and all earlier milestones complete. See `docs/TODO.md` for remaining external-credential/platform backlog (multi-currency, Google/CalDAV sync, Android widgets).
+**Phase:** M28 Journal upgrade complete — per-device journal settings (custom mood/energy/section labels and placeholders, reflection prompt library, hide sections, autosave toggle/delay), completion ring, debounced autosave status, Ctrl+S / Alt-day shortcuts, prompt Shuffle/Insert, clickable mood-distribution filters, animated mood/energy tiles, settings modal; plus M27 desktop shell, M26 AI memory/RAG, M25 Analysis, M24 ICS import, M23 recurring invoices, M22 CSV exports, M21 note graph, M20 Goals, M19 exports, M18 search, M17 ICS/presets, M16 App lock, M15 Journal, M14 Quick Capture. See `docs/TODO.md` for remaining external-credential/platform backlog.
 **Code written:** Yes (app shell, Projects + Kanban boards, Todos, Habits, Notes & Brainstorm, Skills, Schedule, Business, Whiteboards, AI workspace, MCP server + client, Analysis & Updates, Backup & Data, Cloud Sync, Settings, real Today data, Android native host + responsive mobile UI)
 
 ---
@@ -222,6 +222,11 @@ Last updated: 2026-12-23
 - [x] Frontend App events (`app:quick-capture`, `app:update-available` toasts), Settings **Desktop & updates** card (tray/hotkey chips, start-on-login toggle, Check for updates with notes + download/release buttons), Android unavailable note
 - [x] Checks: full Go tests plain + `sqlite_fts5`, `go vet`, `npm run check`, `npm run build`, production Windows temp build
 
+### M28 — Journal interactive & flexible upgrade
+- [x] Backend `journal.Settings` stored in `settings.journal_settings`: custom 5 mood labels, 5 energy labels, section labels + placeholders, reflection prompt library (1–20), show/hide energy/challenges, autosave toggle + 1–30s delay; validation + defaults/merge; `GetSettings`/`SaveSettings`; Wails methods; tests
+- [x] Journal UI: settings modal (labels, placeholders, prompts, toggles, autosave delay, reset), completion ring, debounced autosave + status, Ctrl+S save, Alt+←/→ day switch, prompt Shuffle/Insert, clickable mood distribution filtering synced with timeline filter, animated mood/energy tiles, custom labels applied across stats/calendar/timeline/editor
+- [x] Docs updated; checks: journal/app tests, full Go tests plain + `sqlite_fts5`, `go vet`, `npm run check`, `npm run build`
+
 ---
 
 ## Later Roadmap
@@ -324,6 +329,7 @@ Last updated: 2026-12-23
 | 2026-12-19 | Security audit: local HTTP/MCP server is disabled on Android via `LocalServerSupported() == false` + `server.Options.Disabled`; `/mcp` is not mounted, MCP status reports `Available=false` and hides URL/token, and UI shows an unavailable state. Desktop keeps `127.0.0.1:11436` and existing MCP behavior. |
 | 2026-12-19 | Mobile pixel-perfect pass: shared UI touch targets at least 32 px, mobile-visible hover actions, wrapping toasts with on-screen Dismiss, wrapping whiteboard editor header with labeled inspector controls, Notes library rows/actions, habit mood chips, project tag suggestions, inline inputs, and explicit aria labels; canvas content still scales with whiteboard zoom |
 | 2026-12-19 | SQLite single-connection deadlock fix: business money/time and whiteboards services hydrate related labels only after closing the primary `rows`, preventing nested queries from blocking on `SetMaxOpenConns(1)`; regression tests added for both modules |
+| 2026-12-28 | M28: Journal settings are a JSON document in settings (`journal_settings`) merged over defaults so empty labels/prompts normalize safely; booleans honor explicit false; autosave timer resets on edits and respects 1–30s clamp; existing entries remain valid when sections are hidden because backend fields stay unchanged (empty values saved) |
 | 2026-12-23 | M26: AI memory/RAG live in the ai module; `note_embeddings` stores float32 vectors as JSON with model/dim/content SHA-256; indexing batches 8 notes with 6000-rune cap, skips unchanged hashes, deletes embeddings for notes no longer active; semantic search compares cosine similarity for the configured model then falls back to notes keyword search with a warning; embeddings only use explicit user-configured provider/model and never log keys/vectors |
 | 2026-12-23 | M27: desktop tray/hotkey/autostart use Wails v3 native managers in `//go:build !android` files; Android parity provides no-op stubs and reports `Desktop=false`; update check queries the public GitHub Releases API with 12s timeout, 1 MB cap, HTTPS-only links, and only surfaces release/download URLs for browser opening (no silent install) |
 | 2026-12-23 | M25: Analysis reads journal and goals tables read-only like other cross-module aggregations; journal averages ignore unset values (0), goals progress is recalculated from milestones when present, and Updates report stats JSON gains optional fields without changing existing stored reports (older reports decode with zero defaults) |

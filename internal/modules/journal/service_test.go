@@ -158,6 +158,49 @@ func TestSummaryAndDelete(t *testing.T) {
 	}
 }
 
+func TestJournalSettings(t *testing.T) {
+	svc := newEnv(t)
+	def, err := svc.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if def.MoodLabels[0] != "Rough" || def.AutosaveSeconds != 3 || len(def.ReflectionPrompts) == 0 {
+		t.Fatalf("defaults = %+v", def)
+	}
+	in := def
+	in.MoodLabels = [5]string{"Awful", "Meh", "Fine", "Happy", "Amazing"}
+	in.EnergyLabels = [5]string{"Empty", "Low", "OK", "High", "Peak"}
+	in.GratitudeLabel = "Thanks"
+	in.ReflectionPrompts = []string{"What mattered?", "Next step?"}
+	in.ShowEnergy = false
+	in.ShowChallenges = false
+	in.Autosave = false
+	in.AutosaveSeconds = 7
+	saved, err := svc.SaveSettings(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.MoodLabels[4] != "Amazing" || saved.AutosaveSeconds != 7 || saved.ShowEnergy || saved.Autosave {
+		t.Fatalf("saved = %+v", saved)
+	}
+	loaded, err := svc.GetSettings()
+	if err != nil || loaded.AutosaveSeconds != 7 || len(loaded.ReflectionPrompts) != 2 || loaded.GratitudeLabel != "Thanks" {
+		t.Fatalf("loaded = %+v, err=%v", loaded, err)
+	}
+	bad := in
+	bad.AutosaveSeconds = 31
+	if _, err := svc.SaveSettings(bad); err == nil {
+		t.Fatal("expected invalid autosave delay error")
+	}
+	// Empty labels are normalized back to defaults instead of failing.
+	norm := in
+	norm.MoodLabels[0] = ""
+	stored, err := svc.SaveSettings(norm)
+	if err != nil || stored.MoodLabels[0] != "Rough" {
+		t.Fatalf("normalized = %+v, err=%v", stored, err)
+	}
+}
+
 func TestExportMarkdown(t *testing.T) {
 	svc := newEnv(t)
 	if _, err := svc.SaveEntry(journal.EntryInput{

@@ -4,16 +4,18 @@
   import StatCard from "../components/StatCard.svelte";
   import EmptyState from "../components/EmptyState.svelte";
   import ConfirmDialog from "../components/ConfirmDialog.svelte";
+  import Modal from "../components/Modal.svelte";
   import ProjectTagInput from "../components/ProjectTagInput.svelte";
   import MarkdownView from "../components/MarkdownView.svelte";
   import * as JournalService from "../../../bindings/persona/journalservice";
-  import type { Entry, Summary } from "../../../bindings/persona/internal/modules/journal/models";
+  import type { Entry, Settings, Summary } from "../../../bindings/persona/internal/modules/journal/models";
   import { onChanged } from "../api/events";
   import { errorMessage } from "../format";
   import { toasts } from "../toast.svelte";
   import { todayISO, addDays, parseISODate } from "../tasks";
+  import { journalSettings, cloneJournalSettings, defaultJournalSettings } from "../stores/journalSettings.svelte";
   import {
-    moodOptions,
+    moodOptions as defaultMoodOptions,
     moodEmoji,
     moodLabel,
     moodChipClass,
@@ -38,6 +40,9 @@
     RefreshCw,
     Sparkles,
     Download,
+    Settings2,
+    Shuffle,
+    RotateCcw,
   } from "lucide-svelte";
 
   let today = $state(todayISO());
@@ -71,6 +76,13 @@
   let deleteTarget = $state<Entry | null>(null);
   let deleting = $state(false);
   let exporting = $state(false);
+  let changeTick = $state(0);
+  let promptIndex = $state(0);
+  let settingsOpen = $state(false);
+  let settingsDraft = $state<Settings>(cloneJournalSettings(journalSettings.settings));
+  let promptsDraft = $state("");
+  let settingsBusy = $state(false);
+  let settingsError = $state("");
 
   async function exportMarkdown() {
     if (exporting) return;
@@ -126,6 +138,39 @@
   );
 
   const selectedLabel = $derived(friendlyJournalDate(selectedDate, today));
+  const settings = $derived(journalSettings.settings);
+  const moodChoices = $derived(
+    defaultMoodOptions.map((m, i) => ({
+      ...m,
+      label: settings.moodLabels?.[i]?.trim() || m.label,
+    })),
+  );
+  const reflectionPrompts = $derived((settings.reflectionPrompts ?? []).filter((p) => p && p.trim() !== ""));
+  const currentPrompt = $derived.by(() => {
+    if (reflectionPrompts.length === 0) return "";
+    return reflectionPrompts[promptIndex % reflectionPrompts.length];
+  });
+  const completion = $derived.by(() => {
+    const parts = [
+      title.trim() !== "",
+      mood > 0,
+      !settings.showEnergy || energy > 0,
+      gratitude.trim() !== "",
+      highlights.trim() !== "",
+      !settings.showChallenges || challenges.trim() !== "",
+      reflectionMd.trim() !== "",
+      tags.length > 0,
+    ];
+    return Math.round((parts.filter(Boolean).length / parts.length) * 100);
+  });
+
+  function moodLabelText(value: number): string {
+    return settings.moodLabels?.[value - 1]?.trim() || moodLabel(value);
+  }
+
+  function energyLabelText(value: number): string {
+    return settings.energyLabels?.[value - 1]?.trim() || energyLabel(value);
+  }
 
   function hasContent(): boolean {
     return (
@@ -180,6 +225,7 @@
 
   function markDirty() {
     dirty = true;
+    changeTick++;
   }
 
   function setMood(value: number) {
@@ -190,6 +236,71 @@
   function setEnergy(value: number) {
     energy = energy === value ? 0 : value;
     markDirty();
+  }
+
+  function toggleMoodFilter(value: number) {
+    filterMood = filterMood === value ? 0 : value;
+  }
+
+  function shufflePrompt() {
+    if (reflectionPrompts.length < 2) return;
+    promptIndex = (promptIndex + 1) % reflectionPrompts.length;
+  }
+
+  function insertPrompt() {
+    if (!currentPrompt) return;
+    const base = reflectionMd.trim();
+    reflectionMd = (base ? base.replace(/\s+$/, "") + "\n\n" : "") + "> " + currentPrompt + "\n\n";
+    markDirty();
+  }
+
+  function openSettings() {
+    settingsDraft = cloneJournalSettings(settings);
+    promptsDraft = (settingsDraft.reflectionPrompts ?? []).join("\n");
+    settingsError = "";
+    settingsOpen = true;
+  }
+
+  function resetSettingsDraft() {
+    settingsDraft = defaultJournalSettings();
+    promptsDraft = (settingsDraft.reflectionPrompts ?? []).join("\n");
+    settingsError = "";
+  }
+
+  async function saveSettingsModal(e?: Event) {
+    e?.preventDefault();
+    if (settingsBusy) return;
+    settingsBusy = true;
+    settingsError = "";
+    try {
+      const payload = cloneJournalSettings(settingsDraft);
+      payload.reflectionPrompts = promptsDraft
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      await journalSettings.save(payload);
+      settingsOpen = false;
+      toasts.success("Journal settings saved");
+    } catch (err) {
+      settingsError = errorMessage(err);
+    } finally {
+      settingsBusy = false;
+    }
+  }
+
+  function onJournalKeydown(e: KeyboardEvent) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      void save();
+      return;
+    }
+    if (e.altKey && e.key === "ArrowLeft") {
+      e.preventDefault();
+      stepDay(-1);
+    } else if (e.altKey && e.key === "ArrowRight") {
+      e.preventDefault();
+      stepDay(1);
+    }
   }
 
   async function loadEntries() {
@@ -392,6 +503,19 @@
     return () => clearTimeout(handle);
   });
 
+  // Debounced autosave respects Journal settings; switching days still saves
+  // pending edits before loading the next entry.
+  $effect(() => {
+    const tick = changeTick;
+    const auto = settings.autosave;
+    const delaySec = settings.autosaveSeconds;
+    if (!tick || !dirty || !auto || saving || !hasContent()) return;
+    const handle = setTimeout(() => {
+      void save(true);
+    }, Math.max(1, Math.min(30, delaySec || 3)) * 1000);
+    return () => clearTimeout(handle);
+  });
+
   onMount(() => {
     today = todayISO();
     selectedDate = today;
@@ -399,6 +523,7 @@
     loading = true;
     void Promise.all([loadSummary(), loadEntries(), loadMonth()]).finally(() => (loading = false));
     void loadEditor(today, true);
+    void journalSettings.load();
     const offChanged = onChanged((e) => {
       if (e.module !== "journal") return;
       void refresh(true);
@@ -410,12 +535,17 @@
   });
 </script>
 
+<svelte:window onkeydown={onJournalKeydown} />
+
 <PageHeader
   eyebrow="Grow"
   title="Journal"
-  subtitle="A calm daily check-in: mood, energy, gratitude, highlights and reflection. One entry per day, all stored locally."
+  subtitle={settings ? "A calm daily check-in shaped your way: mood, energy, gratitude, highlights and reflection. One entry per day, all stored locally." : "A calm daily check-in: mood, energy, gratitude, highlights and reflection. One entry per day, all stored locally."}
 >
   {#snippet actions()}
+    <button class="btn-secondary" onclick={openSettings} title="Customize labels, prompts, fields and autosave">
+      <Settings2 size={15} /> Settings
+    </button>
     <button class="btn-secondary" onclick={() => void refresh()} disabled={refreshing}>
       <RefreshCw size={15} class={refreshing ? "animate-spin" : ""} /> Refresh
     </button>
@@ -443,12 +573,12 @@
     </StatCard>
     <StatCard eyebrow="Average mood" icon={Smile} value={summary?.averageMood ? summary.averageMood.toFixed(1) : "–"} tone="ok">
       {#snippet sub()}
-        {#if summary?.averageMood}Out of 5 · {moodLabel(Math.round(summary.averageMood))}{:else}Pick a mood to start tracking{/if}
+        {#if summary?.averageMood}Out of 5 · {moodLabelText(Math.round(summary.averageMood))}{:else}Pick a mood to start tracking{/if}
       {/snippet}
     </StatCard>
     <StatCard eyebrow="Average energy" icon={Zap} value={summary?.averageEnergy ? summary.averageEnergy.toFixed(1) : "–"} tone="teal">
       {#snippet sub()}
-        {#if summary?.averageEnergy}{energyLabel(Math.round(summary.averageEnergy))}{:else}No energy ratings yet{/if}
+        {#if summary?.averageEnergy}{energyLabelText(Math.round(summary.averageEnergy))}{:else}No energy ratings yet{/if}
       {/snippet}
     </StatCard>
   </section>
@@ -460,18 +590,26 @@
         <div class="flex min-w-0 items-center gap-2">
           <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-rosesoft text-rose"><BookOpen size={16} /></span>
           <div class="min-w-0">
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <h2 class="truncate text-[14px] font-semibold tracking-[-0.01em] text-ink">{selectedLabel}</h2>
-              {#if dirty}<span class="chip-warn">Unsaved</span>{:else if savedAt}<span class="chip-ok"><Check size={10} /> Saved {savedAt}</span>{/if}
+              {#if dirty}<span class="chip-warn">{settings.autosave ? "Unsaved · autosaving…" : "Unsaved"}</span>{:else if savedAt}<span class="chip-ok"><Check size={10} /> Saved {savedAt}</span>{/if}
             </div>
             <p class="truncate text-[11px] text-muted">
-              {entryId > 0 ? "Editing this day's entry" : "New daily entry"} · {selectedDate}
+              {entryId > 0 ? "Editing this day's entry" : "New daily entry"} · {selectedDate} · Ctrl+S saves · Alt+←/→ changes day
             </p>
           </div>
         </div>
         <div class="flex shrink-0 items-center gap-1.5">
-          <button class="icon-btn !h-8 !w-8" aria-label="Previous day" onclick={() => stepDay(-1)}><ChevronLeft size={15} /></button>
-          <button class="icon-btn !h-8 !w-8" aria-label="Next day" onclick={() => stepDay(1)} disabled={selectedDate >= today}><ChevronRight size={15} /></button>
+          <div
+            class="relative grid h-9 w-9 place-items-center rounded-full"
+            style={`background: conic-gradient(var(--accent) ${completion}%, var(--surface-2) 0)`}
+            title={`${completion}% complete`}
+            aria-label={`Entry ${completion}% complete`}
+          >
+            <span class="grid h-7 w-7 place-items-center rounded-full bg-surface text-[9.5px] font-semibold tabular-nums text-ink">{completion}%</span>
+          </div>
+          <button class="icon-btn !h-8 !w-8" aria-label="Previous day" title="Previous day (Alt+←)" onclick={() => stepDay(-1)}><ChevronLeft size={15} /></button>
+          <button class="icon-btn !h-8 !w-8" aria-label="Next day" title="Next day (Alt+→)" onclick={() => stepDay(1)} disabled={selectedDate >= today}><ChevronRight size={15} /></button>
         </div>
       </div>
 
@@ -499,47 +637,50 @@
             />
           </div>
 
-          <div class="grid gap-4 sm:grid-cols-2">
+          <div class="grid gap-4 {settings.showEnergy ? 'sm:grid-cols-2' : ''}">
             <div>
               <div class="mb-1.5 flex items-center justify-between">
                 <span class="label !mb-0">Mood</span>
-                {#if mood > 0}<span class="chip {moodChipClass(mood)}">{moodEmoji(mood)} {moodLabel(mood)}</span>{/if}
+                {#if mood > 0}<span class="chip {moodChipClass(mood)}">{moodEmoji(mood)} {moodLabelText(mood)}</span>{/if}
               </div>
               <div class="grid grid-cols-5 gap-1.5" role="group" aria-label="Mood">
-                {#each moodOptions as m (m.value)}
+                {#each moodChoices as m (m.value)}
                   <button
                     type="button"
-                    class="flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-[9px] border px-1 py-1.5 text-center transition
-                      {mood === m.value ? 'border-accent bg-accentsoft text-ink ring-2 ring-accent/15' : 'border-line bg-surface text-muted hover:border-linestrong hover:text-ink'}"
+                    class="flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-[9px] border px-1 py-1.5 text-center transition active:scale-95
+                      {mood === m.value ? 'border-accent bg-accentsoft text-ink ring-2 ring-accent/15' : 'border-line bg-surface text-muted hover:-translate-y-0.5 hover:border-linestrong hover:text-ink'}"
                     aria-pressed={mood === m.value}
                     aria-label={`Mood ${m.value}: ${m.label}`}
+                    title={m.label}
                     onclick={() => setMood(m.value)}
                   >
-                    <span class="text-[18px] leading-none" aria-hidden="true">{m.emoji}</span>
-                    <span class="text-[9.5px] font-medium leading-tight">{m.label}</span>
+                    <span class="text-[18px] leading-none {mood === m.value ? 'scale-110' : ''} transition-transform" aria-hidden="true">{m.emoji}</span>
+                    <span class="max-w-full truncate text-[9.5px] font-medium leading-tight">{m.label}</span>
                   </button>
                 {/each}
               </div>
             </div>
 
+            {#if settings.showEnergy}
             <div>
               <div class="mb-1.5 flex items-center justify-between">
                 <span class="label !mb-0">Energy</span>
-                {#if energy > 0}<span class="chip chip-teal">{energy}/5 · {energyLabel(energy)}</span>{/if}
+                {#if energy > 0}<span class="chip chip-teal">{energy}/5 · {energyLabelText(energy)}</span>{/if}
               </div>
               <div class="grid grid-cols-5 gap-1.5" role="group" aria-label="Energy">
                 {#each [1, 2, 3, 4, 5] as v (v)}
                   <button
                     type="button"
-                    class="flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-[9px] border px-1 py-1.5 text-center transition
-                      {energy === v ? 'border-teal bg-tealsoft text-teal ring-2 ring-teal/15' : 'border-line bg-surface text-muted hover:border-linestrong hover:text-ink'}"
+                    class="flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-[9px] border px-1 py-1.5 text-center transition active:scale-95
+                      {energy === v ? 'border-teal bg-tealsoft text-teal ring-2 ring-teal/15' : 'border-line bg-surface text-muted hover:-translate-y-0.5 hover:border-linestrong hover:text-ink'}"
                     aria-pressed={energy === v}
-                    aria-label={`Energy ${v}: ${energyLabel(v)}`}
+                    aria-label={`Energy ${v}: ${energyLabelText(v)}`}
+                    title={energyLabelText(v)}
                     onclick={() => setEnergy(v)}
                   >
                     <span class="flex items-end gap-[2px]" aria-hidden="true">
                       {#each [1, 2, 3, 4, 5] as bar (bar)}
-                        <span class="w-[3px] rounded-full {bar <= v ? 'bg-teal' : 'bg-line'}" style="height: {4 + bar * 4}px"></span>
+                        <span class="w-[3px] rounded-full transition-colors {bar <= v ? 'bg-teal' : 'bg-line'}" style="height: {4 + bar * 4}px"></span>
                       {/each}
                     </span>
                     <span class="text-[9.5px] font-medium leading-tight">{v}</span>
@@ -547,45 +688,48 @@
                 {/each}
               </div>
             </div>
+            {/if}
           </div>
 
           <div class="grid gap-4 sm:grid-cols-2">
             <div>
-              <label class="label" for="journal-gratitude">Gratitude</label>
+              <label class="label" for="journal-gratitude">{settings.gratitudeLabel}</label>
               <textarea
                 id="journal-gratitude"
                 class="input min-h-[86px] resize-y leading-relaxed"
                 bind:value={gratitude}
                 oninput={markDirty}
-                placeholder="Three things I'm grateful for…"
+                placeholder={settings.gratitudePrompt}
               ></textarea>
             </div>
             <div>
-              <label class="label" for="journal-highlights">Highlights</label>
+              <label class="label" for="journal-highlights">{settings.highlightsLabel}</label>
               <textarea
                 id="journal-highlights"
                 class="input min-h-[86px] resize-y leading-relaxed"
                 bind:value={highlights}
                 oninput={markDirty}
-                placeholder="What went well today?"
+                placeholder={settings.highlightsPrompt}
               ></textarea>
             </div>
           </div>
 
+          {#if settings.showChallenges}
           <div>
-            <label class="label" for="journal-challenges">Challenges & lessons</label>
+            <label class="label" for="journal-challenges">{settings.challengesLabel}</label>
             <textarea
               id="journal-challenges"
               class="input min-h-[70px] resize-y leading-relaxed"
               bind:value={challenges}
               oninput={markDirty}
-              placeholder="What was hard? What did you learn?"
+              placeholder={settings.challengesPrompt}
             ></textarea>
           </div>
+          {/if}
 
           <div>
             <div class="mb-1.5 flex items-center justify-between">
-              <span class="label !mb-0">Reflection</span>
+              <span class="label !mb-0">{settings.reflectionLabel}</span>
               <div class="flex items-center gap-1 rounded-[7px] border border-line bg-surface2/60 p-0.5">
                 <button
                   type="button"
@@ -605,6 +749,20 @@
                 </button>
               </div>
             </div>
+            {#if currentPrompt}
+              <div class="mb-2 flex flex-wrap items-center gap-2 rounded-[9px] border border-line bg-surface2/40 px-2.5 py-2">
+                <Sparkles size={12} class="shrink-0 text-accent" />
+                <span class="min-w-0 flex-1 truncate text-[11.5px] text-ink2" title={currentPrompt}>{currentPrompt}</span>
+                <div class="flex shrink-0 items-center gap-1">
+                  <button type="button" class="btn-ghost !h-7 !px-2 !text-[11px]" onclick={shufflePrompt} title="Show another reflection prompt" aria-label="Shuffle reflection prompt">
+                    <Shuffle size={11} /> Shuffle
+                  </button>
+                  <button type="button" class="btn-secondary !h-7 !px-2 !text-[11px]" onclick={insertPrompt} title="Insert this prompt as a Markdown quote">
+                    Insert
+                  </button>
+                </div>
+              </div>
+            {/if}
             {#if preview}
               <div class="min-h-[130px] rounded-[8px] border border-line bg-surface px-3.5 py-3 text-sm text-ink">
                 {#if reflectionMd.trim()}
@@ -618,12 +776,12 @@
                 class="input min-h-[140px] resize-y font-sans leading-relaxed"
                 bind:value={reflectionMd}
                 oninput={markDirty}
-                placeholder="Write freely in Markdown… What mattered today? What do you want to carry into tomorrow?"
+                placeholder={settings.reflectionPrompt}
                 aria-label="Reflection in Markdown"
               ></textarea>
             {/if}
             <div class="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
-              <span>Markdown supported · plain text stays on this device</span>
+              <span>Markdown supported · {settings.autosave ? `autosave after ${settings.autosaveSeconds}s` : "manual save"} · Ctrl+S saves</span>
               <span>{wordCount()} words</span>
             </div>
           </div>
@@ -678,9 +836,9 @@
                   {cell.isFuture ? 'cursor-default text-muted/40' : cellEntry ? moodCellClass(cellEntry.mood || 0) : 'text-ink2 hover:bg-surface2'}
                   {cell.isToday && cell.date !== selectedDate ? 'border-teal/50' : ''}"
                 disabled={cell.isFuture}
-                aria-label={`${cell.date}${cellEntry ? ` · ${cellEntry.title || moodLabel(cellEntry.mood)}` : ""}`}
+                aria-label={`${cell.date}${cellEntry ? ` · ${cellEntry.title || moodLabelText(cellEntry.mood)}` : ""}`}
                 aria-pressed={cell.date === selectedDate}
-                title={cellEntry ? `${cellEntry.title || "Journal entry"}${cellEntry.mood ? " · " + moodLabel(cellEntry.mood) : ""}` : cell.date}
+                title={cellEntry ? `${cellEntry.title || "Journal entry"}${cellEntry.mood ? " · " + moodLabelText(cellEntry.mood) : ""}` : cell.date}
                 onclick={() => selectDate(cell.date)}
               >
                 <span>{cell.day}</span>
@@ -701,16 +859,23 @@
         <div class="border-t border-line px-4 py-3">
           <div class="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Mood distribution</div>
           <div class="space-y-1.5">
-            {#each moodOptions as m (m.value)}
+            {#each moodChoices as m (m.value)}
               {@const count = summary.moodCounts?.find((c) => c.mood === m.value)?.count ?? 0}
               {@const max = Math.max(...(summary.moodCounts ?? []).map((c) => c.count), 1)}
-              <div class="flex items-center gap-2 text-[11px]">
-                <span class="w-16 shrink-0 text-muted">{m.emoji} {m.label}</span>
+              <button
+                type="button"
+                class="flex w-full items-center gap-2 rounded-md px-1 py-0.5 text-[11px] transition hover:bg-surface2
+                  {filterMood === m.value ? 'bg-accentsoft' : ''}"
+                aria-pressed={filterMood === m.value}
+                title={`${filterMood === m.value ? "Clear mood filter" : "Filter entries by"} ${m.label}`}
+                onclick={() => toggleMoodFilter(m.value)}
+              >
+                <span class="w-16 shrink-0 truncate text-left text-muted">{m.emoji} {m.label}</span>
                 <div class="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-surface2">
-                  <div class="h-full rounded-full bg-accent/60" style="width: {Math.round((count / max) * 100)}%"></div>
+                  <div class="h-full rounded-full {filterMood === m.value ? 'bg-accent' : 'bg-accent/60'}" style="width: {Math.round((count / max) * 100)}%"></div>
                 </div>
                 <span class="w-5 shrink-0 text-right tabular-nums text-muted">{count}</span>
-              </div>
+              </button>
             {/each}
           </div>
         </div>
@@ -738,7 +903,7 @@
         </div>
         <select class="input !h-8 !w-[130px] !py-1 text-xs" bind:value={filterMood} aria-label="Filter by mood">
           <option value={0}>All moods</option>
-          {#each moodOptions as m (m.value)}
+          {#each moodChoices as m (m.value)}
             <option value={m.value}>{m.emoji} {m.label}</option>
           {/each}
         </select>
@@ -781,7 +946,7 @@
               <button class="min-w-0 text-left" onclick={() => openEntry(e)}>
                 <div class="flex flex-wrap items-center gap-1.5">
                   <span class="chip-neutral">{friendlyJournalDate(e.date, today)}</span>
-                  {#if e.mood > 0}<span class="chip {moodChipClass(e.mood)}">{moodEmoji(e.mood)} {moodLabel(e.mood)}</span>{/if}
+                  {#if e.mood > 0}<span class="chip {moodChipClass(e.mood)}">{moodEmoji(e.mood)} {moodLabelText(e.mood)}</span>{/if}
                   {#if e.energy > 0}<span class="chip chip-teal"><Zap size={10} /> {e.energy}/5</span>{/if}
                 </div>
                 <h3 class="mt-2 line-clamp-1 text-[13px] font-semibold text-ink">{e.title || "Untitled day"}</h3>
@@ -812,6 +977,115 @@
     {/if}
   </section>
 </div>
+
+{#if settingsOpen}
+  <Modal
+    title="Journal settings"
+    subtitle="Shape the daily check-in around how you think: labels, prompts, visible sections and autosave."
+    onclose={settingsBusy ? () => {} : () => (settingsOpen = false)}
+    wide
+  >
+    <form class="space-y-4" onsubmit={saveSettingsModal}>
+      {#if settingsError}
+        <div class="rounded-lg border border-bad/25 bg-badsoft px-3 py-2 text-xs text-bad">{settingsError}</div>
+      {/if}
+
+      <div>
+        <div class="label">Mood scale labels (1 → 5)</div>
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          {#each [0, 1, 2, 3, 4] as i (i)}
+            <div>
+              <label class="mb-1 block text-[10px] uppercase tracking-[0.08em] text-muted" for={`mood-label-${i}`}>Level {i + 1}</label>
+              <input id={`mood-label-${i}`} class="input !h-9 text-xs" maxlength="30" bind:value={settingsDraft.moodLabels[i]} aria-label={`Mood ${i + 1} label`} />
+            </div>
+          {/each}
+        </div>
+      </div>
+
+      <div>
+        <div class="label">Energy scale labels (1 → 5)</div>
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          {#each [0, 1, 2, 3, 4] as i (i)}
+            <div>
+              <label class="mb-1 block text-[10px] uppercase tracking-[0.08em] text-muted" for={`energy-label-${i}`}>Level {i + 1}</label>
+              <input class="input !h-9 text-xs" maxlength="30" bind:value={settingsDraft.energyLabels[i]} aria-label={`Energy ${i + 1} label`} />
+            </div>
+          {/each}
+        </div>
+      </div>
+
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label class="label" for="set-grat-label">Gratitude section label</label>
+          <input id="set-grat-label" class="input !h-9 text-xs" maxlength="60" bind:value={settingsDraft.gratitudeLabel} />
+        </div>
+        <div>
+          <label class="label" for="set-grat-prompt">Gratitude placeholder</label>
+          <input id="set-grat-prompt" class="input !h-9 text-xs" maxlength="200" bind:value={settingsDraft.gratitudePrompt} />
+        </div>
+        <div>
+          <label class="label" for="set-high-label">Highlights section label</label>
+          <input id="set-high-label" class="input !h-9 text-xs" maxlength="60" bind:value={settingsDraft.highlightsLabel} />
+        </div>
+        <div>
+          <label class="label" for="set-high-prompt">Highlights placeholder</label>
+          <input id="set-high-prompt" class="input !h-9 text-xs" maxlength="200" bind:value={settingsDraft.highlightsPrompt} />
+        </div>
+        <div>
+          <label class="label" for="set-chal-label">Challenges section label</label>
+          <input id="set-chal-label" class="input !h-9 text-xs" maxlength="60" bind:value={settingsDraft.challengesLabel} />
+        </div>
+        <div>
+          <label class="label" for="set-chal-prompt">Challenges placeholder</label>
+          <input id="set-chal-prompt" class="input !h-9 text-xs" maxlength="200" bind:value={settingsDraft.challengesPrompt} />
+        </div>
+        <div>
+          <label class="label" for="set-refl-label">Reflection section label</label>
+          <input id="set-refl-label" class="input !h-9 text-xs" maxlength="60" bind:value={settingsDraft.reflectionLabel} />
+        </div>
+        <div>
+          <label class="label" for="set-refl-prompt">Reflection placeholder</label>
+          <input id="set-refl-prompt" class="input !h-9 text-xs" maxlength="300" bind:value={settingsDraft.reflectionPrompt} />
+        </div>
+      </div>
+
+      <div>
+        <label class="label" for="set-prompts">Reflection prompt library (one per line)</label>
+        <textarea id="set-prompts" class="input min-h-[110px] resize-y text-xs leading-relaxed" rows="5" bind:value={promptsDraft} placeholder="What mattered most today?&#10;One small win to remember"></textarea>
+        <p class="mt-1 text-[11px] text-muted">These prompts power the Shuffle and Insert buttons above the reflection editor. One to 20 prompts.</p>
+      </div>
+
+      <div class="grid gap-3 rounded-lg border border-line bg-surface2/40 p-3 sm:grid-cols-2">
+        <label class="flex min-h-8 cursor-pointer items-center gap-2 text-[12.5px] text-ink2">
+          <input type="checkbox" bind:checked={settingsDraft.showEnergy} /> Show energy picker
+        </label>
+        <label class="flex min-h-8 cursor-pointer items-center gap-2 text-[12.5px] text-ink2">
+          <input type="checkbox" bind:checked={settingsDraft.showChallenges} /> Show challenges &amp; lessons
+        </label>
+        <label class="flex min-h-8 cursor-pointer items-center gap-2 text-[12.5px] text-ink2">
+          <input type="checkbox" bind:checked={settingsDraft.autosave} /> Autosave while typing
+        </label>
+        <div class="flex items-center gap-2">
+          <label class="text-[12.5px] text-ink2" for="set-autosave-sec">Autosave delay</label>
+          <input id="set-autosave-sec" type="number" min="1" max="30" class="input !h-8 !w-20 !py-1 text-center text-xs" bind:value={settingsDraft.autosaveSeconds} disabled={!settingsDraft.autosave} />
+          <span class="text-[11px] text-muted">seconds (1–30)</span>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+        <button type="button" class="btn-ghost !h-8 !px-2 !text-[11.5px]" onclick={resetSettingsDraft} disabled={settingsBusy}>
+          <RotateCcw size={12} /> Reset to defaults
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" class="btn-secondary" onclick={() => (settingsOpen = false)} disabled={settingsBusy}>Cancel</button>
+          <button type="submit" class="btn-accent" disabled={settingsBusy}>
+            <Save size={14} /> {settingsBusy ? "Saving…" : "Save settings"}
+          </button>
+        </div>
+      </div>
+    </form>
+  </Modal>
+{/if}
 
 {#if deleteTarget}
   <ConfirmDialog

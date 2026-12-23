@@ -61,6 +61,21 @@ func (s *JournalService) Summary(date string) (journal.Summary, error) {
 	return s.rt.Journal.Summary(date)
 }
 
+// GetSettings returns per-device journal customization.
+func (s *JournalService) GetSettings() (journal.Settings, error) {
+	return s.rt.Journal.GetSettings()
+}
+
+// SaveSettings validates and stores journal customization.
+func (s *JournalService) SaveSettings(in journal.Settings) (journal.Settings, error) {
+	out, err := s.rt.Journal.SaveSettings(in)
+	if err != nil {
+		return journal.Settings{}, err
+	}
+	emitChanged("journal", "settings", 0)
+	return out, nil
+}
+
 // JournalExportResult reports the Markdown journal export file written.
 type JournalExportResult struct {
 	Path     string `json:"path"`

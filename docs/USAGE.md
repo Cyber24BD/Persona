@@ -108,8 +108,10 @@ The first screen. It shows active projects, tasks due today and overdue tasks, t
 
 ### Journal
 - One entry per day, saved for the date you pick (today by default). Pick **Mood** (1 Rough … 5 Great) and **Energy** (1–5), then add a title, gratitude, highlights, challenges, a Markdown reflection with preview, and tags.
-- The **month calendar** colors days by mood; click any past or today's day to read or edit it. Future days are locked.
-- **Entries** timeline shows recent entries with search, mood filtering, tags, word counts and delete. Unsaved edits auto-save when you switch days.
+- **Journal settings** (Settings button in the Journal header): customize all five mood labels and all five energy labels, section labels and placeholders for gratitude/highlights/challenges/reflection, hide the Energy picker or Challenges section, toggle **Autosave** and set its delay (1–30 seconds), edit the reflection prompt library (one per line), or reset to defaults. Settings are stored locally in SQLite.
+- **Interactive editor**: completion ring in the header shows how complete the day is; autosave shows “Unsaved · autosaving…” then “Saved HH:MM”; `Ctrl+S` saves, `Alt+←/→` changes day; reflection prompt bar supports **Shuffle** and **Insert** (adds the prompt as a Markdown quote); mood/energy tiles animate on hover/selection; word count updates live.
+- The **month calendar** colors days by mood; click any past or today's day to read or edit it. Future days are locked. Clicking a bar in **Mood distribution** filters the entries timeline by that mood (click again or clear to reset).
+- **Entries** timeline shows recent entries with search, mood filtering, tags, word counts and delete. Unsaved edits auto-save (when enabled) and always save when you switch days.
 - **Stats**: total entries, current and best streak (today still open does not break a streak), average mood, average energy, entries this month and mood distribution.
 - **Today** shows a Daily journal card with today's mood/energy or a prompt to write, and opens the Journal screen.
 - **Export .md** in the Journal header writes all entries (newest first, with mood/energy, tags, gratitude, highlights, challenges and reflections) to `exports/journal-YYYYMMDD-HHmmss.md`.
