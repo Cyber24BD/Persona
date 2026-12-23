@@ -10,7 +10,7 @@ Last updated: 2026-12-23
 - [x] Analysis journal mood + goals charts & report review stats
 - [x] M26 AI memory + Notes RAG: persistent encrypted-DB memories injected into AI system prompt, `ai_memory_list/add/update/delete` tools, provider/model embeddings config, note embedding index (`note_embeddings`), semantic search with keyword fallback, `notes_semantic_search` tool, AI Providers tab Memory + Notes RAG cards
 - [x] M27 Desktop shell: system tray (Show, Quick Capture, Quit), global `Ctrl+Shift+Space` Quick Capture hotkey, start-on-login via Wails Autostart, GitHub Releases update check (startup toast + Settings → Desktop & updates card with release/download buttons), Android-safe no-op stubs
-- [x] Rebuilt release binaries: Windows portable `bin/persona.exe` (19,514,368 bytes, SHA-256 `4DA3265029EB97C61BF796C9D7C0B05118F13E2CAF3589580997C34F136DCA79`) and Android fat APK `bin/persona.apk` (19,526,831 bytes, versionCode 5, arm64 + x86_64, SHA-256 `651F1BCEC32EEE3261EE2A34182726F062163E13FF1BC8A9894C3C8581F9148D`)
+- [x] Release binaries rebuilt from current source (includes M26 AI memory/RAG, M27 desktop shell and M28 Journal settings): `bin/persona.exe` (19,706,368 bytes, SHA-256 `E96464CC735B49EB243C4B782AC27C8EA0D3139138638EB66AE1D7A38C1E000A`), `bin/persona-amd64-installer.exe` (9,451,894 bytes, SHA-256 `723A99E71FC0CBB98F40CE7734F4F77BABBD13118D426E42C2E43AA87967776A`), `bin/persona.apk` (19,612,124 bytes, versionCode 6, arm64 + x86_64, SHA-256 `063A7C41A0835A447267F074A7F43C7D5466C9D98A6A8FF90E088EC1C6BDF22C`)
 - [x] Automated checks (`go test` plain + `sqlite_fts5`, `go vet`, `svelte-check`, `vite build`) and docs sync
 
 ## Requested backlog (not completed in this batch — needs external accounts/native work)
