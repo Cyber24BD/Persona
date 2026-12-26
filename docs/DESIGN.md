@@ -127,7 +127,7 @@ Same classes as KeyRoute (`.btn-secondary`, `.btn-accent`, `.btn-primary`, `.btn
 └──────────────┴───────────────────────────────────────────────────────────┘
 ```
 
-- **Sidebar**: 248px, `bg-surface`, right border `line`, logo (36px — simple indigo rounded box with white `P`, same in light and dark mode) + "Persona" + subtitle "AI Personal Manager". Group labels uppercase 10px muted. Active item: `bg-accentsoft text-accent`, 3px accent bar on the left, accent icon. Hover: `bg-surface2`. Fixed brand colors (no dark-mode logo variant).
+- **Sidebar**: 248px, `bg-surface`, right border `line`, logo (36px — very light indigo `#EEF0FF` rounded box with deep indigo `#3730A3` `P`, same in light and dark mode) + "Persona" + subtitle "AI Personal Manager". Group labels uppercase 10px muted. Active item: `bg-accentsoft text-accent`, 3px accent bar on the left, accent icon. Hover: `bg-surface2`. Fixed brand colors (no dark-mode logo variant).
 - **Sidebar footer** (like KeyRoute): small status box: "Local MCP · 127.0.0.1:11436" with green dot when on, or "AI · not configured" hint. Theme toggle button below.
 - **Top bar**: sticky, `bg-bg/85 backdrop-blur`, border-bottom `line`. Left: search button with `Ctrl K` hint that opens the command palette. Right: AI drawer button (Sparkles icon, accent when unread), notifications bell (reminders, backup result, server errors), network dot (Internet reachable / offline; AI features wait when offline), backup status dot (green when last backup < 24h, warning otherwise; click opens Backup).
 - **Main**: scroll area, content `mx-auto max-w-[1180px] px-7 py-7`.
