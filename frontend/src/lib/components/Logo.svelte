@@ -3,8 +3,7 @@
 </script>
 
 <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
-  <rect x="1" y="1" width="38" height="38" rx="11" fill="var(--ink)" />
-  <circle cx="17.5" cy="15.5" r="4.4" fill="var(--accent)" />
-  <path d="M9.6 30.2c0-4.6 3.5-8 7.9-8s7.9 3.4 7.9 8" stroke="var(--accent)" stroke-width="3.4" stroke-linecap="round" />
-  <path d="M30.6 8.3l1.1 2.7 2.7 1.1-2.7 1.1-1.1 2.7-1.1-2.7-2.7-1.1 2.7-1.1 1.1-2.7z" fill="var(--bg)" />
+  <rect width="40" height="40" rx="10" fill="#4F46E5" />
+  <path d="M12 9H20C24.4 9 28 12.3 28 16.5C28 20.7 24.4 24 20 24H16V31H12V9Z" fill="#FFFFFF" />
+  <path d="M16 13H20C22.4 13 24 14.5 24 16.5C24 18.5 22.4 20 20 20H16V13Z" fill="#4F46E5" />
 </svg>
