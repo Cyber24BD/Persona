@@ -215,6 +215,16 @@ Each screen uses `PageHeader` (eyebrow, title, subtitle, right-side actions) lik
 - **Add/Edit modal**: URL with Fetch details preview (title/description/domain/reading time/word count/link status/image), title, description, hierarchical collection select (full paths), status, content type, tags, notes, favorite, "Fetch page details after saving" option. Collection modal supports Parent collection picker, nested creation ("New subcollection"), moving, icon/color; delete confirm names nested subcollection count and keeps bookmarks safe as unfiled.
 - **Import/export**: Netscape browser bookmarks HTML, JSON archive (collections/bookmarks/highlights) and plain URL lists; export writes HTML or JSON to `<dataDir>/exports/`. Duplicate canonical URLs are detected and skipped; fixed-link checking never fetches local/private network addresses.
 
+### 4.6.2 Library (watch & read history)
+- **Header**: "Library", subtitle "Books, movies, series, anime, documentaries and learning — what you want, started, finished or dropped.", actions [Add manually] [Search online].
+- **Summary cards**: Finished (with this-year count), In progress (with dropped count), Wishlist (with favorites count), Pages read (with total in library).
+- **Sections**: three tabs — **Read** (books), **Watch** (movies, series, anime), **Documentary & Learning** (documentaries, learning). Watch/Learn show type chips; section counts come from summary by type.
+- **Filters**: search across title/creator/description/notes/genres, status chips (All/Wishlist/Started/Completed/Dropped), Favorites toggle, sort (recently added/updated/finished, title, newest year, highest rated).
+- **Grid**: floating cover cards (2:3) with cover fallback type tile, status chip, favorite star, rating badge, title/creator/year and compact progress bar/text for started/dropped entries (page totals or season/episode). Responsive auto-fill grid; mobile opens detail in a modal, desktop uses a sticky side detail panel.
+- **Detail panel**: cover, type/section/year, title, creator, 5-star rating, favorite/edit/source/refresh/delete actions; status button group (Wishlist/Started/Completed/Dropped) with drop-reason input; book/learning page progress inputs + percent bar + +10/+1 quick button; series/anime season/episode current+total inputs + percent bar + “+1 episode”; overview/genres/tags; autosaved notes & review; lifecycle dates; history timeline from `media_events`.
+- **Online search modal**: choose type, debounced search, covers/metadata results with provider label, Add (keeps modal open for multiple adds, duplicate-safe) and “Add manually instead” fallback with prefilled title. Manual entry modal supports every type, progress fields, rating stars, favorite, description, cover URL, genres, tags, drop reason and notes.
+- **Providers**: Google Books for books/learning, iTunes for movie/documentary, TVmaze for series, Jikan/MyAnimeList for anime; Refresh re-fetches by stored source id without overwriting user progress/notes/rating/tags.
+
 ### 4.7 Business
 - **Header**: "Business", subtitle "Clients, deals, invoices, money and time.", actions: [+ New ▾].
 - **Sub-tabs**: Overview · Clients · Deals · Products · Invoices · Money · Time.

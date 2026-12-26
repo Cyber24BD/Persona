@@ -10,6 +10,7 @@ import {
   Presentation,
   Flame,
   GraduationCap,
+  LibraryBig,
   Briefcase,
   Bookmark,
   NotebookPen,
@@ -36,6 +37,7 @@ export type ScreenId =
   | "habits"
   | "journal"
   | "skills"
+  | "library"
   | "business"
   | "notes"
   | "bookmarks"
@@ -239,6 +241,19 @@ export const navGroups: NavGroup[] = [
         subtitle: "What you are learning, with proof of progress.",
         tone: "violet",
         milestone: "M5",
+        ready: true,
+        coming: [],
+      },
+      {
+        id: "library",
+        label: "Library",
+        icon: LibraryBig,
+        section: "Grow",
+        eyebrow: "Grow",
+        title: "Library",
+        subtitle: "Books, movies, series, anime, documentaries and learning you want, started, finished or dropped.",
+        tone: "teal",
+        milestone: "M39",
         ready: true,
         coming: [],
       },

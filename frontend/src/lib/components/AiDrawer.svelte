@@ -70,6 +70,12 @@
       { label: "Save a link", prompt: "Save this URL as a bookmark, fetch its page details and tag it: " },
       { label: "Search saved links", prompt: "Search my saved bookmarks for " },
     ],
+    library: [
+      { label: "What should I start next?", prompt: "Look at my watch/read library: summarize what I am in progress on, what is on my wishlist and what I dropped, then suggest what to start next." },
+      { label: "Add to library", prompt: "Search online for this title and add it to my library: " },
+      { label: "Find something to watch", prompt: "Recommend something from my watchlist based on what I have finished and rated highly." },
+      { label: "Reading recap", prompt: "Summarize my reading history this year: finished books, pages read, favorites and notes." },
+    ],
     business: [
       { label: "Money snapshot", prompt: "Give me a business snapshot: income, expenses, profit, unpaid invoices and open deals." },
       { label: "Chase unpaid invoices", prompt: "List unpaid invoices with the client name and the amount due, and offer to draft a reminder note." },

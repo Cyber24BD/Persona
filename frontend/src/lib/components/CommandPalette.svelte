@@ -11,6 +11,7 @@
     ListChecks,
     FolderKanban,
     Bookmark,
+    LibraryBig,
     NotebookPen,
     BookOpen,
     Flame,
@@ -34,7 +35,7 @@
   } from "../search";
 
   type Hit = SearchHit & { snippet?: string; score?: number };
-  type ModuleFilter = "" | "projects" | "todos" | "journal" | "goals" | "notes" | "bookmarks" | "habits" | "business";
+  type ModuleFilter = "" | "projects" | "todos" | "journal" | "goals" | "notes" | "bookmarks" | "media" | "habits" | "business";
 
   interface PaletteItem {
     id: string;
@@ -56,6 +57,7 @@
     { id: "goals", label: "Goals" },
     { id: "notes", label: "Notes" },
     { id: "bookmarks", label: "Bookmarks" },
+    { id: "media", label: "Library" },
     { id: "habits", label: "Habits" },
     { id: "business", label: "Business" },
   ];
@@ -76,6 +78,7 @@
     journal: { label: "Journal", icon: BookOpen, tone: toneTiles.rose },
     notes: { label: "Notes", icon: NotebookPen, tone: toneTiles.rose },
     bookmarks: { label: "Bookmarks", icon: Bookmark, tone: toneTiles.teal },
+    media: { label: "Library", icon: LibraryBig, tone: toneTiles.violet },
     habits: { label: "Habits", icon: Flame, tone: toneTiles.ok },
     goals: { label: "Goals", icon: Target, tone: toneTiles.violet },
     business: { label: "Business", icon: Briefcase, tone: toneTiles.warn },
@@ -95,6 +98,7 @@
     else if (h.module === "goals") app.navigate("goals");
     else if (h.module === "notes") app.navigate("notes");
     else if (h.module === "bookmarks") app.navigate("bookmarks");
+    else if (h.module === "media") app.navigate("library");
     else if (h.module === "business") app.navigate("business");
     else app.navigate("today");
   }

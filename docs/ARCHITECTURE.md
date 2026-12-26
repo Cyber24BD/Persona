@@ -115,6 +115,7 @@ Persona/
 │  │  ├─ skills/
 │  │  ├─ notes/                  # notebooks, notes, links, brainstorm cards, FTS, md import/export
 │  │  ├─ bookmarks/              # link bookmarks, collections, highlights, metadata/link checks, FTS, import/export
+│  │  ├─ media/                  # watch/read library: books, movies, series, anime, documentary/learning, progress/history, online metadata search
 │  │  ├─ business/               # clients, deals, products, invoices, payments, money, time
 │  │  ├─ schedule/               # calendar books, events, rrule, ics subscriptions
 │  │  └─ whiteboards/            # whiteboards, flow nodes, templates, embeds
@@ -347,6 +348,15 @@ Bookmarks module:
 
 Metadata/link fetches use HTTP GET with a 15s timeout, 2 MB HTML cap, readable-text extraction (word count/reading time), canonical tracking-parameter stripping, and SSRF protection that blocks loopback/LAN/link-local/multicast addresses by DNS + dial checks (including redirects). Link checks probe concurrently (4 workers) and store ok/redirect/broken/blocked status; import accepts Netscape HTML, JSON archive and plain URL lists; export writes Netscape HTML or JSON (collections, bookmarks, highlights) to `<dataDir>/exports/`. Collections form a nested tree (`parent_id`): names are unique among siblings, cycles/self-parenting/deep nesting are rejected, `ListCollections` returns direct and recursive bookmark totals, `BookmarkFilter.CollectionID` can include descendants via `IncludeSubcollections`, and deleting a collection deletes its nested subtree while unfiling every bookmark inside it.
 
+Media library module:
+
+| Table | Main columns |
+|---|---|
+| `media_entries` | id, title, media_type (`book`/`movie`/`series`/`anime`/`documentary`/`learning`), status (`wishlist`/`started`/`completed`/`dropped`), creator, year, description, cover_url, genres JSON, rating 0–5, favorite, notes_md, pages_total, pages_current, seasons_total, episodes_total, current_season, current_episode, duration_minutes, drop_reason, source/provider + source_id + source_url for metadata refresh, started_at, completed_at, dropped_at, created_at, updated_at; indexed by type/status, completion/drop dates, favorite and source; tags use core `tags`/`tag_links` with module `media` |
+| `media_events` | id, entry_id FK CASCADE, kind (`created`/`status`/`progress`/`metadata`), from_status, to_status, message, created_at — per-entry watch/read history timeline |
+
+Sections map types as Read (`book`), Watch (`movie`/`series`/`anime`) and Documentary & Learning (`documentary`/`learning`). Status transitions manage started/completed/dropped timestamps automatically, completion fills book page totals/season totals when known, dropped keeps page/season/episode progress plus an optional reason and logs a readable history message (for example “Dropped after page 120 of 300 · too slow” or “Dropped after S2 E2”). Online search uses free providers with 12s timeouts and 4 MB response caps: Google Books (books/learning), iTunes Search API (movies/documentaries), TVmaze (series) and Jikan/MyAnimeList (anime); results include cover/creator/year/description/genres and page/season/episode totals, and `RefreshEntryMetadata` refetches by stored provider/source id while preserving user progress/notes. Duplicate provider+source ids are rejected. Manual entry works for every type; the UI includes three section tabs, type/status/favorite/search filters, a cover grid, a reusable detail panel with progress controls, autosaved notes and history timeline, mobile modal detail, and online search/manual modals.
+
 Business module:
 
 | Table | Main columns |
@@ -474,6 +484,7 @@ User message
 | skills | `skills_list`, `skills_get` | `skills_create`, `skills_update`, `skills_log_progress`, `skills_add_resource`, `skills_add_certificate`, `skills_add_goal` | `skills_delete` |
 | notes | `notes_list`, `notes_get`, `notes_search`, `notes_graph` | `notes_create`, `notes_update`, `notes_convert_idea` | `notes_delete` |
 | bookmarks | `bookmarks_list`, `bookmarks_get`, `bookmarks_search`, `bookmarks_summary`, `bookmarks_collections_list/get`, `bookmarks_list_highlights` | `bookmarks_create`, `bookmarks_update`, `bookmarks_set_status`, `bookmarks_favorite`, `bookmarks_refresh_metadata`, `bookmarks_check_link`, `bookmarks_collections_create/update`, `bookmarks_add_highlight`, `bookmarks_update_highlight` | `bookmarks_delete`, `bookmarks_collections_delete`, `bookmarks_delete_highlight` |
+| media library | `media_list`, `media_get`, `media_search`, `media_search_online`, `media_summary` | `media_create`, `media_update`, `media_set_status`, `media_refresh_metadata` | `media_delete` |
 | business | `business_list_clients`, `business_get_client`, `business_list_invoices`, `business_list_deals`, `business_money_summary`, `business_time_summary` | `business_create_client`, `business_update_client`, `business_create_deal`, `business_move_deal`, `business_create_invoice`, `business_record_payment`, `business_add_money_entry`, `business_log_time`, `business_create_product` | `business_delete_client`, `business_delete_deal`, `business_delete_invoice`, `business_delete_money_entry`, `business_delete_time_entry` |
 | schedule | `schedule_list_events`, `schedule_get_event`, `schedule_list_calendars` | `schedule_create_event`, `schedule_update_event`, `schedule_add_calendar`, `schedule_add_ics` | `schedule_delete_event`, `schedule_delete_calendar` |
 | capture | — | `capture_quick` (natural-language todo/event/habit/note creation with undo) | — |

@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -330,7 +331,7 @@ func normalizeModule(raw string) (string, bool) {
 	switch m {
 	case "", "all":
 		return "", true
-	case "projects", "todos", "journal", "goals", "notes", "bookmarks", "habits", "business":
+	case "projects", "todos", "journal", "goals", "notes", "bookmarks", "media", "habits", "business":
 		return m, true
 	default:
 		return "", false
@@ -683,6 +684,25 @@ func (s *Service) enrichCandidate(c candidate, terms []string) (Hit, bool, error
 		subtitle = "Bookmark"
 		if domain != "" {
 			subtitle += " · " + domain
+		}
+		date = updated
+	case "media":
+		var mediaType, creator, status, updated string
+		var year int
+		err := db.QueryRow(`SELECT title, media_type, creator, year, status, updated_at FROM media_entries WHERE id = ?`, c.entityID).
+			Scan(&liveTitle, &mediaType, &creator, &year, &status, &updated)
+		if err != nil {
+			return Hit{}, false, ignoreMissing(err)
+		}
+		subtitle = "Library · " + mediaType
+		if status != "" {
+			subtitle += " · " + status
+		}
+		if creator != "" {
+			subtitle += " · " + creator
+		}
+		if year > 0 {
+			subtitle += " · " + strconv.Itoa(year)
 		}
 		date = updated
 	case "habits":

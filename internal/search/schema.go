@@ -87,6 +87,10 @@ var sourceDefs = []sourceDef{
 		bodyCols: []string{"url", "site_name", "description", "notes_md", "content_text"}, updatedCol: "updated_at",
 	},
 	{
+		table: "media_entries", module: "media", titleCol: "title",
+		bodyCols: []string{"creator", "description", "notes_md", "genres", "media_type", "status"}, updatedCol: "updated_at",
+	},
+	{
 		table: "habits", module: "habits", titleCol: "name",
 		bodyCols: []string{"notes"}, updatedCol: "updated_at",
 	},

@@ -156,6 +156,15 @@ func clearSpecs() []clearSpec {
 			modules:     []string{"bookmarks"},
 		},
 		{
+			key:         "media",
+			label:       "Library (watch & read history)",
+			description: "Books, movies, series, anime, documentaries and learning entries, progress, notes, tags and history timeline.",
+			tables:      []string{"media_events", "media_entries"},
+			tagModules:  []string{"media"},
+			activity:    []string{"media"},
+			modules:     []string{"media"},
+		},
+		{
 			key:         "skills",
 			label:       "Skills",
 			description: "Skills, practice logs, goals, resources, certificates and their attachments.",
@@ -243,7 +252,7 @@ func clearSpecs() []clearSpec {
 			label:       "Tags & tag links",
 			description: "All tags and every link between tags and records.",
 			tables:      []string{"tag_links", "tags"},
-			modules:     []string{"todos", "projects", "notes", "bookmarks", "skills"},
+			modules:     []string{"todos", "projects", "notes", "bookmarks", "media", "skills"},
 		},
 		{
 			key:         "logs",
