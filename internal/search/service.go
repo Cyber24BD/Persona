@@ -330,7 +330,7 @@ func normalizeModule(raw string) (string, bool) {
 	switch m {
 	case "", "all":
 		return "", true
-	case "projects", "todos", "journal", "goals", "notes", "habits", "business":
+	case "projects", "todos", "journal", "goals", "notes", "bookmarks", "habits", "business":
 		return m, true
 	default:
 		return "", false
@@ -361,6 +361,10 @@ func archivedFilterSQL(sourceTables map[string]bool) string {
 	if sourceTables["notes"] {
 		clauses = append(clauses, `(d.module != 'notes' OR NOT EXISTS (
 			SELECT 1 FROM notes n WHERE n.id = d.entity_id AND n.archived_at != ''))`)
+	}
+	if sourceTables["bookmarks"] {
+		clauses = append(clauses, `(d.module != 'bookmarks' OR NOT EXISTS (
+			SELECT 1 FROM bookmarks b WHERE b.id = d.entity_id AND b.status = 'archived'))`)
 	}
 	if sourceTables["habits"] {
 		clauses = append(clauses, `(d.module != 'habits' OR NOT EXISTS (
@@ -659,6 +663,27 @@ func (s *Service) enrichCandidate(c candidate, terms []string) (Hit, bool, error
 			liveTitle = "Untitled note"
 		}
 		subtitle = "Note"
+		date = updated
+	case "bookmarks":
+		var domain, status, updated string
+		err := db.QueryRow(`SELECT title, domain, status, updated_at FROM bookmarks WHERE id = ?`, c.entityID).
+			Scan(&liveTitle, &domain, &status, &updated)
+		if err != nil {
+			return Hit{}, false, ignoreMissing(err)
+		}
+		if status == "archived" {
+			return Hit{}, false, nil
+		}
+		if strings.TrimSpace(liveTitle) == "" {
+			liveTitle = domain
+		}
+		if strings.TrimSpace(liveTitle) == "" {
+			liveTitle = "Bookmark"
+		}
+		subtitle = "Bookmark"
+		if domain != "" {
+			subtitle += " · " + domain
+		}
 		date = updated
 	case "habits":
 		var kind string

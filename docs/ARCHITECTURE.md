@@ -26,7 +26,7 @@ This document describes how Persona is built. It follows the same patterns as Ke
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`) | CSS variables for theme tokens, dark variant |
 | Icons | `lucide-svelte` | Same as KeyRoute |
 | Charts | Chart.js | Line, bar, donut; heatmaps drawn with plain HTML/CSS grid |
-| Markdown | `marked` + `dompurify` | Render and sanitize note bodies; editor is a textarea with toolbar |
+| Markdown | `marked` + `dompurify` | Render and sanitize note bodies; notes store Markdown with a rich contenteditable editor that round-trips to Markdown |
 | Secrets | `github.com/zalando/go-keyring` + `internal/secrets` | Desktop OS keychain; Android Keystore-backed secure storage; shared 0600 fallback file |
 | Paths | `internal/app/paths.go` | Windows `%APPDATA%\Persona`, Linux XDG data dir, Android `filesDir/Persona` |
 | MCP | `github.com/modelcontextprotocol/go-sdk` if it works cleanly with Go 1.26+ and Wails | Otherwise a small internal JSON-RPC 2.0 implementation for Streamable HTTP server + stdio/http client |
@@ -114,6 +114,7 @@ Persona/
 │  │  ├─ goals/                  # goals, milestones, derived progress, stats, tags
 │  │  ├─ skills/
 │  │  ├─ notes/                  # notebooks, notes, links, brainstorm cards, FTS, md import/export
+│  │  ├─ bookmarks/              # link bookmarks, collections, highlights, metadata/link checks, FTS, import/export
 │  │  ├─ business/               # clients, deals, products, invoices, payments, money, time
 │  │  ├─ schedule/               # calendar books, events, rrule, ics subscriptions
 │  │  └─ whiteboards/            # whiteboards, flow nodes, templates, embeds
@@ -335,6 +336,17 @@ Notes module:
 | `obsidian_files` | vault_id FK, rel_path, note_id, last_file_hash, last_note_hash, last_title, last_file_mod_time, synced_at, PK(vault_id, rel_path) — local sync mapping (not synced) |
 | `notes_fts` | FTS5(title, body_md), synced by triggers or service on save |
 
+Bookmarks module:
+
+| Table | Main columns |
+|---|---|
+| `bookmark_collections` | id, name (unique per sibling parent case-insensitive), description, color, icon, position, parent_id (self FK CASCADE; nested subfolders), created_at, updated_at |
+| `bookmarks` | id, url, canonical_url (unique partial index for duplicate detection), title, description, notes_md, site_name, author, favicon_url, image_url, domain, content_type (`article`/`video`/`image`/`document`/`code`/`social`/`product`/`audio`/`other`), reading_time_min, word_count, content_text, collection_id FK SET NULL, favorite, status (`unread`/`reading`/`read`/`archived`), source (`manual`/`import`/`ai`/`mcp`), metadata_status (`pending`/`ok`/`error`), metadata_error, fetched_at, link_status (`unknown`/`ok`/`redirect`/`broken`/`blocked`), link_status_code, link_final_url, link_checked_at, opened_count, last_opened_at, created_at, updated_at — tags use core `tags`/`tag_links` with module `bookmarks` |
+| `bookmark_highlights` | id, bookmark_id FK CASCADE, quote, note, color, position, created_at, updated_at |
+| `bookmarks_fts` | lazy FTS5(title, url, description, site_name, notes_md, content_text) external content over `bookmarks`, synced by triggers; LIKE fallback; central workspace search also indexes bookmarks |
+
+Metadata/link fetches use HTTP GET with a 15s timeout, 2 MB HTML cap, readable-text extraction (word count/reading time), canonical tracking-parameter stripping, and SSRF protection that blocks loopback/LAN/link-local/multicast addresses by DNS + dial checks (including redirects). Link checks probe concurrently (4 workers) and store ok/redirect/broken/blocked status; import accepts Netscape HTML, JSON archive and plain URL lists; export writes Netscape HTML or JSON (collections, bookmarks, highlights) to `<dataDir>/exports/`. Collections form a nested tree (`parent_id`): names are unique among siblings, cycles/self-parenting/deep nesting are rejected, `ListCollections` returns direct and recursive bookmark totals, `BookmarkFilter.CollectionID` can include descendants via `IncludeSubcollections`, and deleting a collection deletes its nested subtree while unfiling every bookmark inside it.
+
 Business module:
 
 | Table | Main columns |
@@ -461,6 +473,7 @@ User message
 | habits | `habits_list`, `habits_get` | `habits_create`, `habits_update`, `habits_log`, `habits_log_slip`, `habits_log_urge` | `habits_delete` |
 | skills | `skills_list`, `skills_get` | `skills_create`, `skills_update`, `skills_log_progress`, `skills_add_resource`, `skills_add_certificate`, `skills_add_goal` | `skills_delete` |
 | notes | `notes_list`, `notes_get`, `notes_search`, `notes_graph` | `notes_create`, `notes_update`, `notes_convert_idea` | `notes_delete` |
+| bookmarks | `bookmarks_list`, `bookmarks_get`, `bookmarks_search`, `bookmarks_summary`, `bookmarks_collections_list/get`, `bookmarks_list_highlights` | `bookmarks_create`, `bookmarks_update`, `bookmarks_set_status`, `bookmarks_favorite`, `bookmarks_refresh_metadata`, `bookmarks_check_link`, `bookmarks_collections_create/update`, `bookmarks_add_highlight`, `bookmarks_update_highlight` | `bookmarks_delete`, `bookmarks_collections_delete`, `bookmarks_delete_highlight` |
 | business | `business_list_clients`, `business_get_client`, `business_list_invoices`, `business_list_deals`, `business_money_summary`, `business_time_summary` | `business_create_client`, `business_update_client`, `business_create_deal`, `business_move_deal`, `business_create_invoice`, `business_record_payment`, `business_add_money_entry`, `business_log_time`, `business_create_product` | `business_delete_client`, `business_delete_deal`, `business_delete_invoice`, `business_delete_money_entry`, `business_delete_time_entry` |
 | schedule | `schedule_list_events`, `schedule_get_event`, `schedule_list_calendars` | `schedule_create_event`, `schedule_update_event`, `schedule_add_calendar`, `schedule_add_ics` | `schedule_delete_event`, `schedule_delete_calendar` |
 | capture | — | `capture_quick` (natural-language todo/event/habit/note creation with undo) | — |

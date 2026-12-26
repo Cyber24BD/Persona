@@ -198,14 +198,22 @@ Each screen uses `PageHeader` (eyebrow, title, subtitle, right-side actions) lik
 
 ### 4.6 Notes & Brainstorm
 - **Header**: "Notes", subtitle "Notes, ideas and brainstorm boards.", actions: [Search] [+ New note ▾ (Note / Brainstorm)].
-- **Layout**: 3 panes — left: notebooks list + tags + smart lists (Pinned, Recent, All); middle: note list (title, snippet, date, tag dots, pin/type icon); right: editor.
+- **Layout**: full-width 3 panes — left: notebooks list + tags + smart lists (Pinned, Recent, All); middle: note list (title, snippet, date, tag dots, pin/type icon); right: editor.
 - **Editor**:
   - Title input (large, borderless).
   - Toolbar: H1/H2/H3, bold, italic, code, link, bullet, numbered, checkbox, quote, code block, preview toggle, attach file, link to entity, "✨ AI ▾" (summarize, extract tasks, continue writing, turn ideas into plan).
-  - Body: monospace or sans textarea (toggle in settings, default sans) with Markdown; preview renders with `marked` + DOMPurify in the same column. Autosave indicator ("Saved · 12:04").
+  - Body: rich contenteditable editor rendering Markdown in place (headings, lists, quotes, code, checkboxes, links) with a `Markdown` source round-trip; no raw `##` syntax in the content area. Preview view uses `marked` + DOMPurify in the same column. Autosave indicator ("Saved · 12:04").
   - Footer meta: word count, notebook select, tags, links (backlinks panel on the right/bottom).
 - **Brainstorm note**: full-width canvas, dot-grid background, idea cards (text, color, drag to move). Toolbar: add idea, group color, "Convert ▾" (to Note / Task / Project / Skill), AI (expand ideas, group ideas, pick top 3). Cards that were converted show a small linked chip.
 - **Import/export**: menu in Notes header: Import `.md` files, Import folder, Export all as `.md` zip.
+
+### 4.6.1 Bookmarks (link library)
+- **Header**: "Bookmarks", subtitle "Saved links, reading queue, highlights, offline text and link health.", actions: [Check links] [Import / Export ▾] [New collection] [+ Add bookmark].
+- **Summary cards**: compact stat cards — Bookmarks, Unread, Reading, Favorites, Highlights, Link health (broken + blocked and saved reading time).
+- **Layout**: full-width 3 card panes — left library (smart views All/Unread/Reading/Read/Favorites/With highlights/Broken links/Needs details/Archived; nested collection tree with expand/collapse chevrons, colored icons, indentation, recursive counts, hover New subcollection/Edit/Delete actions and drag-and-drop to nest or move to top level; compact content types, tags and top domains sections); middle list (search, sort, Select mode — row checkboxes and bulk actions only appear when selecting; child-subfolder rows; quiet rows with favicon, thumbnail when available, title, domain, reading time, description, subtle status/link/highlight/tag/collection metadata — no dense badge chips); right detail. A Subfolders toggle pill appears in the filter bar for collections with children instead of a stray checkbox.
+- **Detail**: compact header card with cover image when available, favicon/site/domain, quiet status/metadata/link indicators, title, URL, favorite/edit/delete icons and Open link / Refresh details / Check link actions; description; status/collection/tags controls; compact metadata facts; Saved page text with Copy/Read; rich personal Notes editor; color-coded Highlights cards with add/edit/delete and annotations.
+- **Add/Edit modal**: URL with Fetch details preview (title/description/domain/reading time/word count/link status/image), title, description, hierarchical collection select (full paths), status, content type, tags, notes, favorite, "Fetch page details after saving" option. Collection modal supports Parent collection picker, nested creation ("New subcollection"), moving, icon/color; delete confirm names nested subcollection count and keeps bookmarks safe as unfiled.
+- **Import/export**: Netscape browser bookmarks HTML, JSON archive (collections/bookmarks/highlights) and plain URL lists; export writes HTML or JSON to `<dataDir>/exports/`. Duplicate canonical URLs are detected and skipped; fixed-link checking never fetches local/private network addresses.
 
 ### 4.7 Business
 - **Header**: "Business", subtitle "Clients, deals, invoices, money and time.", actions: [+ New ▾].
@@ -310,7 +318,7 @@ Each screen uses `PageHeader` (eyebrow, title, subtitle, right-side actions) lik
 | `ProgressBar`, `ProgressRing` | Token-colored, animated width only |
 | `Heatmap` | Month and week grids for habits; HTML/CSS cells |
 | `KanbanBoard` | Columns + cards, HTML5 drag/drop, keyboard move, used by projects and deals |
-| `MarkdownEditor` | Textarea + toolbar + preview toggle + attach + AI menu |
+| `MarkdownEditor` | Rich contenteditable Markdown editor + toolbar + preview toggle + attach + AI menu |
 | `MarkdownView` | `marked` + DOMPurify |
 | `Chart` | Chart.js wrappers: `LineChart`, `BarChart`, `DonutChart` |
 | `EmptyState` | Icon tile, title, one-line hint, action |

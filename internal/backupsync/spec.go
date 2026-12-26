@@ -90,6 +90,9 @@ var tableOrder = []string{
 	"notes",
 	"note_links",
 	"brainstorm_cards",
+	"bookmark_collections",
+	"bookmarks",
+	"bookmark_highlights",
 	"skills",
 	"skill_logs",
 	"skill_goals",
@@ -135,6 +138,7 @@ var polymorphicModules = map[string]string{
 	"journal":          "journal_entries",
 	"goals":            "goals",
 	"notes":            "notes",
+	"bookmarks":        "bookmarks",
 	"skills":           "skills",
 	"schedule":         "events",
 	"business":         "clients",
@@ -441,6 +445,27 @@ func buildSpecs() []*Spec {
 			Refs: []RefSpec{
 				{Column: "note_id", Kind: RefForeignKey, Table: "notes", Required: true},
 				{Column: "converted_to_id", Kind: RefPolymorphic, ModuleColumn: "converted_to_module"},
+			},
+		},
+		{
+			Name:   "bookmark_collections",
+			Module: "bookmarks",
+			Refs: []RefSpec{
+				{Column: "parent_id", Kind: RefForeignKey, Table: "bookmark_collections", Nullable: true},
+			},
+		},
+		{
+			Name:   "bookmarks",
+			Module: "bookmarks",
+			Refs: []RefSpec{
+				{Column: "collection_id", Kind: RefForeignKey, Table: "bookmark_collections", Nullable: true},
+			},
+		},
+		{
+			Name:   "bookmark_highlights",
+			Module: "bookmarks",
+			Refs: []RefSpec{
+				{Column: "bookmark_id", Kind: RefForeignKey, Table: "bookmarks", Required: true},
 			},
 		},
 		{

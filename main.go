@@ -143,6 +143,7 @@ func main() {
 			application.NewService(NewJournalService(rt)),
 			application.NewService(NewGoalsService(rt)),
 			application.NewService(NewNotesService(rt)),
+			application.NewService(NewBookmarksService(rt)),
 			application.NewService(NewSkillsService(rt)),
 			application.NewService(NewScheduleService(rt)),
 			application.NewService(NewCaptureService(rt)),

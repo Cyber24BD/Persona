@@ -41,16 +41,16 @@ func searchServiceFor(st *store.Store) *search.Service {
 	return svc
 }
 
-// SearchAll searches projects, todos, journal entries, goals, notes, habits,
-// business clients and invoices through the shared full-text index. It is
-// read-only and returns at most limit hits (default 20, max 50).
+// SearchAll searches projects, todos, journal entries, goals, notes, bookmarks,
+// habits, business clients and invoices through the shared full-text index. It
+// is read-only and returns at most limit hits (default 20, max 50).
 func (rt *Runtime) SearchAll(query string, limit int) ([]SearchHit, error) {
 	return rt.SearchAllFiltered(query, "", limit)
 }
 
 // SearchAllFiltered is SearchAll with an optional module filter:
-// projects, todos, journal, goals, notes, habits or business (empty/all means
-// every module).
+// projects, todos, journal, goals, notes, bookmarks, habits or business
+// (empty/all means every module).
 func (rt *Runtime) SearchAllFiltered(query, module string, limit int) ([]SearchHit, error) {
 	if rt == nil || rt.Store == nil {
 		return []SearchHit{}, nil

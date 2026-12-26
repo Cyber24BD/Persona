@@ -14,6 +14,7 @@ import (
 	"persona/internal/capture"
 	"persona/internal/mcp"
 	"persona/internal/modules"
+	"persona/internal/modules/bookmarks"
 	"persona/internal/modules/business"
 	"persona/internal/modules/focus"
 	"persona/internal/modules/goals"
@@ -55,6 +56,7 @@ type Runtime struct {
 	Journal     *journal.Service
 	Goals       *goals.Service
 	Notes       *notes.Service
+	Bookmarks   *bookmarks.Service
 	Skills      *skills.Service
 	Schedule    *schedule.Service
 	Business    *business.Service
@@ -103,6 +105,7 @@ func Start(cfg Config) (*Runtime, error) {
 	journalSvc.SetDataDir(paths.DataDir)
 	goalsSvc := goals.NewService(st)
 	notesSvc := notes.NewService(st, paths.DataDir)
+	bookmarksSvc := bookmarks.NewService(st, paths.DataDir)
 	skillsSvc := skills.NewService(st, paths.DataDir)
 	scheduleSvc := schedule.NewService(st)
 	scheduleSvc.SetSecretStore(secretsStore)
@@ -134,6 +137,7 @@ func Start(cfg Config) (*Runtime, error) {
 	registerSearchTools(toolReg, searchServiceFor(st))
 	registerBudgetTools(toolReg, businessSvc)
 	registerFocusTools(toolReg, focusSvc)
+	registerBookmarkTools(toolReg, bookmarksSvc)
 	registerTimelineTools(toolReg, todosSvc)
 	aiSvc.SetRegistry(toolReg)
 	mcpSvc := mcp.NewService(st, secretsStore, aiSvc, Version)
@@ -171,6 +175,7 @@ func Start(cfg Config) (*Runtime, error) {
 		journal.NewModule(journalSvc),
 		goals.NewModule(goalsSvc),
 		notes.NewModule(notesSvc),
+		bookmarks.NewModule(bookmarksSvc),
 		skills.NewModule(skillsSvc),
 		schedule.NewModule(scheduleSvc),
 		business.NewModule(businessSvc),
@@ -228,6 +233,7 @@ func Start(cfg Config) (*Runtime, error) {
 		Journal:     journalSvc,
 		Goals:       goalsSvc,
 		Notes:       notesSvc,
+		Bookmarks:   bookmarksSvc,
 		Skills:      skillsSvc,
 		Schedule:    scheduleSvc,
 		Business:    businessSvc,

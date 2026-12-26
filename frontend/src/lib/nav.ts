@@ -11,6 +11,7 @@ import {
   Flame,
   GraduationCap,
   Briefcase,
+  Bookmark,
   NotebookPen,
   BookOpen,
   Sparkles,
@@ -37,6 +38,7 @@ export type ScreenId =
   | "skills"
   | "business"
   | "notes"
+  | "bookmarks"
   | "ai"
   | "automations"
   | "mcp"
@@ -255,6 +257,19 @@ export const navGroups: NavGroup[] = [
         subtitle: "Clients, deals, invoices, money and time.",
         tone: "warn",
         milestone: "M7",
+        ready: true,
+        coming: [],
+      },
+      {
+        id: "bookmarks",
+        label: "Bookmarks",
+        icon: Bookmark,
+        section: "Work",
+        eyebrow: "Work",
+        title: "Bookmarks",
+        subtitle: "Saved links, reading queue, highlights, offline text and link health.",
+        tone: "teal",
+        milestone: "M38",
         ready: true,
         coming: [],
       },

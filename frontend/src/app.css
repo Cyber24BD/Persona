@@ -510,6 +510,34 @@
   line-height: 1.5;
 }
 
+/* Rich note editor: markdown content rendered in place while editing */
+.md-editor {
+  min-height: 200px;
+  caret-color: var(--ink);
+}
+.md-editor:empty::before {
+  content: attr(data-placeholder);
+  color: var(--muted);
+  opacity: 0.65;
+  pointer-events: none;
+}
+.md-editor a {
+  cursor: text;
+}
+.md-editor input.md-task-checkbox {
+  cursor: pointer;
+}
+.bookmark-notes-editor .md-editor {
+  min-height: 140px;
+}
+.md-editor .media-embed {
+  user-select: none;
+}
+.md-editor .media-embed iframe,
+.md-editor .media-embed video {
+  pointer-events: none;
+}
+
 /* AI chat Markdown renders denser than document previews */
 .markdown-body.ai-markdown {
   color: var(--ink);

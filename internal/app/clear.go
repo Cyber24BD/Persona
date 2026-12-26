@@ -147,6 +147,15 @@ func clearSpecs() []clearSpec {
 			modules:     []string{"notes"},
 		},
 		{
+			key:         "bookmarks",
+			label:       "Bookmarks & highlights",
+			description: "Saved link bookmarks, collections, highlights, tags and link-health metadata.",
+			tables:      []string{"bookmark_highlights", "bookmarks", "bookmark_collections"},
+			tagModules:  []string{"bookmarks"},
+			activity:    []string{"bookmarks"},
+			modules:     []string{"bookmarks"},
+		},
+		{
 			key:         "skills",
 			label:       "Skills",
 			description: "Skills, practice logs, goals, resources, certificates and their attachments.",
@@ -234,7 +243,7 @@ func clearSpecs() []clearSpec {
 			label:       "Tags & tag links",
 			description: "All tags and every link between tags and records.",
 			tables:      []string{"tag_links", "tags"},
-			modules:     []string{"todos", "projects", "notes", "skills"},
+			modules:     []string{"todos", "projects", "notes", "bookmarks", "skills"},
 		},
 		{
 			key:         "logs",

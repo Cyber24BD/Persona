@@ -157,10 +157,11 @@ function videoEmbedHtml(rawUrl: string, caption = ""): string {
   const captionText = caption.trim();
   const title = captionText || "Embedded video";
   const cap = captionText ? `<figcaption>${escapeHtml(captionText)}</figcaption>` : "";
+  const data = ` data-md-source="${escapeHtml(embed.src)}" data-md-raw-source="${escapeHtml(rawUrl.trim().replace(/^<|>$/g, ""))}" data-md-caption="${escapeHtml(captionText)}"`;
   if (embed.kind === "video") {
-    return `<figure class="media-embed video-embed"><video controls preload="metadata" src="${escapeHtml(embed.src)}"></video>${cap}</figure>`;
+    return `<figure class="media-embed video-embed"${data}><video controls preload="metadata" src="${escapeHtml(embed.src)}"></video>${cap}</figure>`;
   }
-  return `<figure class="media-embed video-embed"><iframe src="${escapeHtml(embed.src)}" title="${escapeHtml(title)}" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups" referrerpolicy="strict-origin-when-cross-origin" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>${cap}</figure>`;
+  return `<figure class="media-embed video-embed"${data}><iframe src="${escapeHtml(embed.src)}" title="${escapeHtml(title)}" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups" referrerpolicy="strict-origin-when-cross-origin" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>${cap}</figure>`;
 }
 
 const VIDEO_DIRECTIVE_RE = /^@\[(?:video|embed)\]\(\s*(<[^>\n]+>|[^\s)]+)(?:\s+["']([^"'\n]*)["'])?\s*\)\s*$/i;

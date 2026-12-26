@@ -29,6 +29,7 @@
   import Habits from "./lib/screens/Habits.svelte";
   import Skills from "./lib/screens/Skills.svelte";
   import Notes from "./lib/screens/Notes.svelte";
+  import Bookmarks from "./lib/screens/Bookmarks.svelte";
   import Journal from "./lib/screens/Journal.svelte";
   import Goals from "./lib/screens/Goals.svelte";
   import Whiteboards from "./lib/screens/Whiteboards.svelte";
@@ -458,7 +459,9 @@
     {#if whiteboardEditor}
       <Whiteboards />
     {:else}
-      <div class="mx-auto max-w-[1180px] px-4 py-5 pb-24 min-[480px]:px-5 min-[900px]:px-7 min-[900px]:py-7 min-[900px]:pb-7">
+      <div class={app.screen === "notes" || app.screen === "bookmarks"
+        ? "w-full px-4 py-5 pb-24 min-[480px]:px-5 min-[900px]:px-7 min-[900px]:py-7 min-[900px]:pb-7"
+        : "mx-auto max-w-[1180px] px-4 py-5 pb-24 min-[480px]:px-5 min-[900px]:px-7 min-[900px]:py-7 min-[900px]:pb-7"}>
         {#if app.screen === "today"}
           <Today />
         {:else if app.screen === "planner"}
@@ -483,6 +486,8 @@
           <Skills />
         {:else if app.screen === "notes"}
           <Notes />
+        {:else if app.screen === "bookmarks"}
+          <Bookmarks />
         {:else if app.screen === "business"}
           <Business />
         {:else if app.screen === "ai"}

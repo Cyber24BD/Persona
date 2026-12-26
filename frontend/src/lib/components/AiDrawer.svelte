@@ -64,6 +64,12 @@
       { label: "Capture a note", prompt: "Create a note titled " },
       { label: "Summarize notes", prompt: "List my pinned notes and summarize the key ideas." },
     ],
+    bookmarks: [
+      { label: "Reading queue", prompt: "Show my unread and reading bookmarks, summarize what I have queued and suggest what to read next." },
+      { label: "Check broken links", prompt: "Check my bookmarks for broken or blocked links and summarize what needs attention." },
+      { label: "Save a link", prompt: "Save this URL as a bookmark, fetch its page details and tag it: " },
+      { label: "Search saved links", prompt: "Search my saved bookmarks for " },
+    ],
     business: [
       { label: "Money snapshot", prompt: "Give me a business snapshot: income, expenses, profit, unpaid invoices and open deals." },
       { label: "Chase unpaid invoices", prompt: "List unpaid invoices with the client name and the amount due, and offer to draft a reminder note." },
