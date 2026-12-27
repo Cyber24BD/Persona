@@ -885,7 +885,7 @@
     </section>
   {:else}
     <section class="card overflow-hidden">
-      <table class="w-full border-collapse">
+      <table class="stack-table w-full border-collapse">
         <thead class="bg-surface2/60">
           <tr>
             <th class="th">Name</th>
@@ -898,14 +898,14 @@
         <tbody>
           {#each filteredProducts as p (p.id)}
             <tr class="border-t border-line">
-              <td class="td">
+              <td class="td" data-label="Name">
                 <div class="font-medium text-ink">{p.name}</div>
                 {#if p.description}<div class="mt-0.5 line-clamp-1 text-[11.5px] text-muted">{p.description}</div>{/if}
               </td>
-              <td class="td text-muted">{p.unit}</td>
-              <td class="td num text-right font-medium">{money(p.price, currency)}</td>
-              <td class="td"><span class={p.active ? "chip-ok" : "chip-neutral"}>{p.active ? "Active" : "Inactive"}</span></td>
-              <td class="td text-right">
+              <td class="td text-muted" data-label="Unit">{p.unit}</td>
+              <td class="td num text-right font-medium" data-label="Price">{money(p.price, currency)}</td>
+              <td class="td" data-label="State"><span class={p.active ? "chip-ok" : "chip-neutral"}>{p.active ? "Active" : "Inactive"}</span></td>
+              <td class="td text-right" data-label="Actions">
                 <button class="btn-ghost !h-8 !w-8 !px-0" aria-label={`Edit ${p.name}`} onclick={() => (productModal = { open: true, product: p })}><Pencil size={14} /></button>
                 <button class="btn-ghost !h-8 !w-8 !px-0 hover:!text-bad" aria-label={`Delete ${p.name}`} onclick={() => (deleting = { kind: "product", id: p.id, label: p.name })}><Trash2 size={14} /></button>
               </td>
@@ -951,7 +951,7 @@
     </section>
   {:else}
     <section class="card overflow-hidden">
-      <table class="w-full border-collapse">
+      <table class="stack-table w-full border-collapse">
         <thead class="bg-surface2/60">
           <tr>
             <th class="th">Number</th>
@@ -968,14 +968,14 @@
           {#each filteredInvoices as inv (inv.id)}
             {@const meta = invoiceStatusMeta(inv.status)}
             <tr class="cursor-pointer border-t border-line transition hover:bg-surface2/40" onclick={() => (invoiceDetailId = inv.id)}>
-              <td class="td font-mono text-[12px] font-medium text-ink">{inv.number}</td>
-              <td class="td">{inv.clientName || "—"}</td>
-              <td class="td text-muted">{formatDay(inv.issueDate, true)}</td>
-              <td class="td text-muted">{formatDay(inv.dueDate, true)}</td>
-              <td class="td"><span class="{meta.chip}">{meta.label}</span></td>
-              <td class="td num text-right">{money(inv.total, currency)}</td>
-              <td class="td num text-right font-medium {inv.balance > 0 ? "text-ink" : "text-muted"}">{money(inv.balance, currency)}</td>
-              <td class="td text-right" onclick={(e) => e.stopPropagation()}>
+              <td class="td font-mono text-[12px] font-medium text-ink" data-label="Number">{inv.number}</td>
+              <td class="td" data-label="Client">{inv.clientName || "—"}</td>
+              <td class="td text-muted" data-label="Issued">{formatDay(inv.issueDate, true)}</td>
+              <td class="td text-muted" data-label="Due">{formatDay(inv.dueDate, true)}</td>
+              <td class="td" data-label="Status"><span class="{meta.chip}">{meta.label}</span></td>
+              <td class="td num text-right" data-label="Total">{money(inv.total, currency)}</td>
+              <td class="td num text-right font-medium {inv.balance > 0 ? "text-ink" : "text-muted"}" data-label="Balance">{money(inv.balance, currency)}</td>
+              <td class="td text-right" data-label="Actions" onclick={(e) => e.stopPropagation()}>
                 <button class="btn-ghost !h-8 !w-8 !px-0" aria-label={`Edit ${inv.number}`} onclick={() => (invoiceModal = { open: true, invoice: inv })}><Pencil size={14} /></button>
                 <button class="btn-ghost !h-8 !w-8 !px-0 hover:!text-bad" aria-label={`Delete ${inv.number}`} onclick={() => (deleting = { kind: "invoice", id: inv.id, label: `Invoice ${inv.number}` })}><Trash2 size={14} /></button>
               </td>
@@ -1040,7 +1040,7 @@
     </section>
   {:else}
     <section class="card overflow-hidden">
-      <table class="w-full border-collapse">
+      <table class="stack-table w-full border-collapse">
         <thead class="bg-surface2/60">
           <tr>
             <th class="th">Date</th>
@@ -1054,9 +1054,9 @@
         <tbody>
           {#each filteredMoney as m (m.id)}
             <tr class="border-t border-line">
-              <td class="td whitespace-nowrap text-muted">{formatDay(m.date, true)}</td>
-              <td class="td"><span class={m.kind === "income" ? "chip-ok" : "chip-warn"}>{m.kind === "income" ? "Income" : "Expense"}</span></td>
-              <td class="td">
+              <td class="td whitespace-nowrap text-muted" data-label="Date">{formatDay(m.date, true)}</td>
+              <td class="td" data-label="Kind"><span class={m.kind === "income" ? "chip-ok" : "chip-warn"}>{m.kind === "income" ? "Income" : "Expense"}</span></td>
+              <td class="td" data-label="Category">
                 {#if m.categoryName}
                   <span class="inline-flex items-center gap-1.5">
                     <span class="h-2 w-2 rounded-full" style="background:{m.categoryColor || 'var(--muted)'}"></span>
@@ -1066,7 +1066,7 @@
                   <span class="text-muted">—</span>
                 {/if}
               </td>
-              <td class="td">
+              <td class="td" data-label="Details">
                 <div class="flex flex-wrap items-center gap-1.5">
                   {#if m.clientName}<span class="chip-neutral">{m.clientName}</span>{/if}
                   {#if m.projectName}<span class="chip-neutral">{m.projectName}</span>{/if}
@@ -1075,10 +1075,10 @@
                 </div>
                 {#if m.notesMd}<div class="mt-0.5 line-clamp-1 text-[11.5px] text-muted">{m.notesMd}</div>{/if}
               </td>
-              <td class="td num text-right text-[13px] font-semibold {m.kind === 'income' ? 'text-ok' : 'text-warn'}">
+              <td class="td num text-right text-[13px] font-semibold {m.kind === 'income' ? 'text-ok' : 'text-warn'}" data-label="Amount">
                 {m.kind === "income" ? "+" : "−"}{money(m.amount, currency)}
               </td>
-              <td class="td text-right">
+              <td class="td text-right" data-label="Actions">
                 <button class="btn-ghost !h-8 !w-8 !px-0" aria-label="Edit money entry" onclick={() => (moneyModal = { open: true, entry: m })}><Pencil size={14} /></button>
                 <button class="btn-ghost !h-8 !w-8 !px-0 hover:!text-bad" aria-label="Delete money entry" onclick={() => (deleting = { kind: "money", id: m.id, label: `${m.kind} of ${money(m.amount, currency)}` })}><Trash2 size={14} /></button>
               </td>
@@ -1167,7 +1167,7 @@
     </section>
   {:else}
     <section class="card overflow-hidden">
-      <table class="w-full border-collapse">
+      <table class="stack-table w-full border-collapse">
         <thead class="bg-surface2/60">
           <tr>
             <th class="th">Date</th>
@@ -1183,22 +1183,22 @@
         <tbody>
           {#each filteredTime as t (t.id)}
             <tr class="border-t border-line {t.running ? 'bg-tealsoft/30' : ''}">
-              <td class="td whitespace-nowrap text-muted">
+              <td class="td whitespace-nowrap text-muted" data-label="Date">
                 {formatDay(t.date, true)}
                 <div class="text-[11px]">{t.running ? "running" : t.startTime}</div>
               </td>
-              <td class="td">
+              <td class="td" data-label="Description">
                 <div class="font-medium text-ink">{t.description || "—"}</div>
                 {#if t.running}<span class="chip-teal mt-1">Timer running</span>{/if}
               </td>
-              <td class="td text-[12px] text-ink2">
+              <td class="td text-[12px] text-ink2" data-label="Project / Task">
                 {t.projectName || "—"}
                 {#if t.taskTitle}<div class="text-[11px] text-muted">{t.taskTitle}</div>{/if}
               </td>
-              <td class="td text-[12px]">{t.clientName || "—"}</td>
-              <td class="td num text-right">{t.running ? "—" : formatDuration(t.durationMinutes)}</td>
-              <td class="td num text-right">{t.billable && !t.running ? money(t.amount, currency) : "—"}</td>
-              <td class="td">
+              <td class="td text-[12px]" data-label="Client">{t.clientName || "—"}</td>
+              <td class="td num text-right" data-label="Duration">{t.running ? "—" : formatDuration(t.durationMinutes)}</td>
+              <td class="td num text-right" data-label="Amount">{t.billable && !t.running ? money(t.amount, currency) : "—"}</td>
+              <td class="td" data-label="Billing">
                 <div class="flex flex-wrap items-center gap-1">
                   {#if t.billable}
                     <button
@@ -1214,7 +1214,7 @@
                   {/if}
                 </div>
               </td>
-              <td class="td text-right">
+              <td class="td text-right" data-label="Actions">
                 {#if t.running}
                   <button class="btn-danger !text-ink2" onclick={stopTimer}><Square size={12} /> Stop</button>
                 {:else}

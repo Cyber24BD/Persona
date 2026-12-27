@@ -185,7 +185,7 @@
     <div class="flex flex-wrap items-center gap-2">
       <div class="relative min-w-[180px] flex-1">
         <Search size={14} class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-        <input class="input !py-2 !pl-9" placeholder="Search merchant, note, wallet, category…" bind:value={search} oninput={onSearchInput} />
+        <input class="input !py-2 !pl-9" placeholder="Search transactions…" bind:value={search} oninput={onSearchInput} />
       </div>
       <button class="btn-secondary btn-sm" onclick={() => onAdd("expense")}><Plus size={13} /> Expense</button>
       <button class="btn-secondary btn-sm" onclick={() => onAdd("income")}><Plus size={13} /> Income</button>
@@ -193,37 +193,42 @@
       <button class="btn-ghost btn-sm" onclick={() => fileInput?.click()} disabled={importBusy}><ArrowUpFromLine size={13} /> {importBusy ? "Importing…" : "Import"}</button>
       <input bind:this={fileInput} type="file" accept=".csv,text/csv" class="hidden" onchange={importCSV} />
     </div>
-    <div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
-      <select class="input !py-2 !text-[12px]" bind:value={kind} onchange={() => reload()}>
+    <div class="mt-3 grid grid-cols-2 gap-2 xl:grid-cols-4">
+      <select class="input !py-2 !text-[12px]" bind:value={kind} onchange={() => reload()} aria-label="Transaction kind">
         <option value="">All kinds</option>
         <option value="expense">Expense</option>
         <option value="income">Income</option>
       </select>
-      <select class="input !py-2 !text-[12px]" bind:value={walletId} onchange={() => reload()}>
+      <select class="input !py-2 !text-[12px]" bind:value={walletId} onchange={() => reload()} aria-label="Wallet filter">
         <option value={0}>All wallets</option>
         {#each wallets.filter((w) => !w.archived) as w (w.id)}<option value={w.id}>{w.name} · {w.currency}</option>{/each}
       </select>
-      <select class="input !py-2 !text-[12px]" bind:value={categoryId} onchange={() => reload()}>
+      <select class="input !py-2 !text-[12px]" bind:value={categoryId} onchange={() => reload()} aria-label="Category filter">
         <option value={0}>All categories</option>
         {#each categories.filter((c) => !c.archived) as c (c.id)}<option value={c.id} data-icon={c.icon} data-color={c.color}>{categoryLabel(c)}</option>{/each}
       </select>
-      <select class="input !py-2 !text-[12px]" bind:value={budgetId} onchange={() => reload()}>
+      <select class="input !py-2 !text-[12px]" bind:value={budgetId} onchange={() => reload()} aria-label="Budget filter">
         <option value={0}>All budgets</option>
         {#each budgets as b (b.id)}<option value={b.id}>{b.name}</option>{/each}
       </select>
-      <div class="flex gap-1.5">
-        <input class="input !py-2 !px-2 !text-[11.5px]" type="date" bind:value={from} onchange={() => reload()} aria-label="From date" />
-        <input class="input !py-2 !px-2 !text-[11.5px]" type="date" bind:value={to} onchange={() => reload()} aria-label="To date" />
+      <div class="col-span-2 grid grid-cols-2 gap-1.5">
+        <input class="input min-w-0 !py-2 !px-2 !text-[11.5px]" type="date" bind:value={from} onchange={() => reload()} aria-label="From date" />
+        <input class="input min-w-0 !py-2 !px-2 !text-[11.5px]" type="date" bind:value={to} onchange={() => reload()} aria-label="To date" />
       </div>
-      <div class="flex items-center gap-1.5">
-        <select class="input !py-2 !text-[12px]" bind:value={sort} onchange={() => reload()}>
+      <div class="flex min-w-0 items-center gap-1.5">
+        <select class="input min-w-0 !py-2 !text-[12px]" bind:value={sort} onchange={() => reload()} aria-label="Sort transactions">
           <option value="date_desc">Newest</option>
           <option value="date_asc">Oldest</option>
           <option value="amount_desc">Largest</option>
           <option value="amount_asc">Smallest</option>
         </select>
-        {#if hasFilters}<button class="btn-ghost btn-sm !px-2" aria-label="Clear filters" onclick={clearFilters}><X size={14} /></button>{/if}
+        {#if hasFilters}<button class="icon-btn !h-9 !w-9 shrink-0 hover:!border-bad/35 hover:!text-bad" aria-label="Clear filters" title="Clear filters" onclick={clearFilters}><X size={14} /></button>{/if}
       </div>
+      {#if hasFilters}
+        <div class="hidden items-center justify-end text-[11px] text-muted xl:flex">
+          <button class="btn-ghost btn-sm" onclick={clearFilters}><X size={12} /> Clear filters</button>
+        </div>
+      {/if}
     </div>
   </div>
 
@@ -249,25 +254,34 @@
       <div class="divide-y divide-line">
         {#each items as t (t.id)}
           {@const color = t.categoryColor || t.walletColor || "#4f46e5"}
-          <div class="flex items-center gap-3 px-4 py-3 transition hover:bg-surface2/40">
-            <div class="w-12 shrink-0 text-center">
-              <div class="num text-[11px] font-semibold text-ink">{shortDate(t.date)}</div>
-              <div class="text-[9.5px] text-muted">{t.date.slice(0, 4)}</div>
-            </div>
-            <MoneyCategoryIcon icon={t.categoryIcon} color={color} size={15} tile={32} rounded="rounded-[10px]" />
+          {@const title = t.merchant || t.categoryName || (t.kind === "income" ? "Income" : "Expense")}
+          {@const meta = `${t.kind === "income" ? "Income" : "Expense"} · ${t.categoryPath || t.categoryName || "Uncategorized"} · ${t.walletName || "Wallet"}`}
+          <div class="flex min-w-0 items-start gap-3 px-4 py-3 transition hover:bg-surface2/40">
+            <MoneyCategoryIcon icon={t.categoryIcon} color={color} size={16} tile={34} rounded="rounded-[10px]" className="mt-0.5" />
             <div class="min-w-0 flex-1">
-              <div class="truncate text-[12.5px] font-medium text-ink">{t.merchant || t.categoryName || (t.kind === "income" ? "Income" : "Expense")}</div>
-              <div class="truncate text-[10.5px] text-muted">
-                {t.categoryPath || "Uncategorized"} · {t.walletName}{#if t.budgetName} · <span class="text-accent">{t.budgetName}</span>{/if}
+              <div class="flex min-w-0 items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  <div class="line-clamp-2 break-words text-[13px] font-medium leading-snug text-ink" title={title}>{title}</div>
+                  <div class="mt-1 line-clamp-2 break-words text-[11px] leading-snug text-muted" title={meta}>{meta}</div>
+                </div>
+                <div class="shrink-0 text-right">
+                  <div class="num inline-flex items-baseline justify-end gap-1 text-[13px] font-semibold {t.kind === 'income' ? 'text-ok' : 'text-ink'}">
+                    <span aria-hidden="true">{t.kind === "income" ? "+" : "−"}</span>
+                    <span>{money(t.amount, t.currency)}</span>
+                  </div>
+                  {#if t.currency !== baseCurrency}<div class="num mt-0.5 text-[10px] text-muted" title={`${money(t.baseAmount, baseCurrency)} in ${baseCurrency}`}>{money(t.baseAmount, baseCurrency)}</div>{/if}
+                </div>
               </div>
-            </div>
-            <div class="shrink-0 text-right">
-              <div class="num text-[12.5px] font-semibold {t.kind === 'income' ? 'text-ok' : 'text-ink'}">{t.kind === "income" ? "+" : "−"}{money(t.amount, t.currency)}</div>
-              {#if t.currency !== baseCurrency}<div class="num text-[10px] text-muted">{money(t.baseAmount, baseCurrency)}</div>{/if}
-            </div>
-            <div class="flex shrink-0 items-center gap-1">
-              <button class="icon-btn !h-8 !w-8" aria-label="Edit transaction" onclick={() => onEdit(t)}><Pencil size={13} /></button>
-              <button class="icon-btn !h-8 !w-8 hover:!border-bad/40 hover:!text-bad" aria-label="Delete transaction" onclick={() => (deleting = t)}><Trash2 size={13} /></button>
+              <div class="mt-2 flex min-w-0 items-center justify-between gap-2">
+                <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-muted">
+                  <span class="num whitespace-nowrap">{shortDate(t.date, true)}</span>
+                  {#if t.budgetName}<span class="min-w-0 truncate text-accent" title={`Budget: ${t.budgetName}`}>Budget: {t.budgetName}</span>{/if}
+                </div>
+                <div class="flex shrink-0 items-center gap-1">
+                  <button class="icon-btn !h-9 !w-9 sm:!h-8 sm:!w-8" aria-label="Edit transaction" title="Edit transaction" onclick={() => onEdit(t)}><Pencil size={14} /></button>
+                  <button class="icon-btn !h-9 !w-9 hover:!border-bad/40 hover:!text-bad sm:!h-8 sm:!w-8" aria-label="Delete transaction" title="Delete transaction" onclick={() => (deleting = t)}><Trash2 size={14} /></button>
+                </div>
+              </div>
             </div>
           </div>
         {/each}

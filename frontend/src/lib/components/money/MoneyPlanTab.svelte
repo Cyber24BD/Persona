@@ -250,42 +250,44 @@
                 <div class="mt-3 space-y-2">
                   {#each day.items ?? [] as it (it.id)}
                     {@const sm = planStatusMeta(it.status)}
-                    <div class="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface2/30 px-3 py-2 {it.status === 'skipped' ? 'opacity-60' : ''}">
+                    <div class="flex min-w-0 items-start gap-2.5 rounded-lg border border-line bg-surface2/30 px-3 py-2 {it.status === 'skipped' ? 'opacity-60' : ''}">
                       {#if it.categoryId > 0}
-                        <MoneyCategoryIcon icon={it.categoryIcon} color={it.categoryColor || (it.kind === "income" ? "#157f52" : "#b4291f")} size={12} tile={24} rounded="rounded-[8px]" />
+                        <MoneyCategoryIcon icon={it.categoryIcon} color={it.categoryColor || (it.kind === "income" ? "#157f52" : "#b4291f")} size={12} tile={24} rounded="rounded-[8px]" className="mt-0.5" />
                       {:else}
-                        <span class="ml-1 h-2 w-2 shrink-0 rounded-full" style="background:{it.kind === 'income' ? '#157f52' : '#b4291f'}"></span>
+                        <span class="ml-1 mt-1.5 h-2 w-2 shrink-0 rounded-full" style="background:{it.kind === 'income' ? '#157f52' : '#b4291f'}"></span>
                       {/if}
                       <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-1.5">
-                          <span class="truncate text-[12.5px] font-medium text-ink {it.status === 'skipped' ? 'line-through' : ''}">{it.title}</span>
+                          <span class="min-w-0 break-words text-[12.5px] font-medium leading-snug text-ink {it.status === 'skipped' ? 'line-through' : ''}" title={it.title}>{it.title}</span>
                           <span class="chip {sm.chip}">{sm.label}</span>
                         </div>
-                        <div class="truncate text-[10.5px] text-muted">{it.categoryName || "Uncategorized"}{it.walletName ? ` · ${it.walletName}` : ""}{it.budgetName ? ` · ${it.budgetName}` : ""}{it.notes ? ` · ${it.notes}` : ""}</div>
-                      </div>
-                      <div class="num shrink-0 text-[12.5px] font-semibold {it.kind === 'income' ? 'text-ok' : 'text-ink'}">{it.kind === "income" ? "+" : "−"}{money(it.amount, it.currency)}</div>
-                      <div class="flex shrink-0 items-center gap-1">
-                        {#if it.status === "planned"}
-                          <button class="btn-accent btn-sm !h-7 !px-2" onclick={() => (postItem = it)}><Check size={12} /> Post</button>
-                          <button class="icon-btn !h-7 !w-7 !text-[14px] leading-none" title="Skip in projection" aria-label="Skip plan item" onclick={() => skipToggle(it)} disabled={clearingId === it.id}>×</button>
-                        {:else if it.status === "skipped"}
-                          <button class="icon-btn !h-7 !w-7" title="Restore to plan" aria-label="Restore plan item" onclick={() => skipToggle(it)} disabled={clearingId === it.id}><RefreshCw size={12} /></button>
-                        {/if}
-                        <button class="icon-btn !h-7 !w-7" aria-label="Edit plan item" onclick={() => (itemModal = { item: it, defaults: null })}><Pencil size={12} /></button>
-                        <button class="icon-btn !h-7 !w-7 hover:!border-bad/40 hover:!text-bad" aria-label="Delete plan item" onclick={() => (deleting = it)}><Trash2 size={12} /></button>
+                        <div class="mt-0.5 line-clamp-2 break-words text-[10.5px] leading-snug text-muted" title={`${it.categoryName || "Uncategorized"}${it.walletName ? ` · ${it.walletName}` : ""}${it.budgetName ? ` · ${it.budgetName}` : ""}${it.notes ? ` · ${it.notes}` : ""}`}>{it.categoryName || "Uncategorized"}{it.walletName ? ` · ${it.walletName}` : ""}{it.budgetName ? ` · ${it.budgetName}` : ""}{it.notes ? ` · ${it.notes}` : ""}</div>
+                        <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+                          <div class="num shrink-0 text-[12.5px] font-semibold {it.kind === 'income' ? 'text-ok' : 'text-ink'}">{it.kind === "income" ? "+" : "−"}{money(it.amount, it.currency)}</div>
+                          <div class="ml-auto flex shrink-0 items-center gap-1">
+                            {#if it.status === "planned"}
+                              <button class="btn-accent btn-sm !h-7 !px-2" onclick={() => (postItem = it)}><Check size={12} /> Post</button>
+                              <button class="icon-btn !h-7 !w-7 !text-[14px] leading-none" title="Skip in projection" aria-label="Skip plan item" onclick={() => skipToggle(it)} disabled={clearingId === it.id}>×</button>
+                            {:else if it.status === "skipped"}
+                              <button class="icon-btn !h-7 !w-7" title="Restore to plan" aria-label="Restore plan item" onclick={() => skipToggle(it)} disabled={clearingId === it.id}><RefreshCw size={12} /></button>
+                            {/if}
+                            <button class="icon-btn !h-7 !w-7" aria-label="Edit plan item" onclick={() => (itemModal = { item: it, defaults: null })}><Pencil size={12} /></button>
+                            <button class="icon-btn !h-7 !w-7 hover:!border-bad/40 hover:!text-bad" aria-label="Delete plan item" onclick={() => (deleting = it)}><Trash2 size={12} /></button>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   {/each}
                   {#each day.autoItems ?? [] as ev (ev.kind + ev.sourceId + ev.title)}
                     {@const isRecurring = ev.kind.startsWith("recurring_")}
                     {@const isIncome = ev.kind === "recurring_income"}
-                    <div class="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-line px-3 py-2">
-                      <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md {ev.kind === 'subscription' ? 'bg-tealsoft text-teal' : isIncome ? 'bg-oksoft text-ok' : isRecurring ? 'bg-badsoft text-bad' : 'bg-warnsoft text-warn'}">
+                    <div class="flex min-w-0 items-start gap-2 rounded-lg border border-dashed border-line px-3 py-2">
+                      <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md {ev.kind === 'subscription' ? 'bg-tealsoft text-teal' : isIncome ? 'bg-oksoft text-ok' : isRecurring ? 'bg-badsoft text-bad' : 'bg-warnsoft text-warn'}">
                         {#if ev.kind === "subscription" || isRecurring}<Repeat size={12} />{:else}<Clock size={12} />{/if}
                       </span>
                       <div class="min-w-0 flex-1">
-                        <div class="truncate text-[12px] font-medium text-ink">{ev.title}</div>
-                        <div class="truncate text-[10.5px] text-muted">{ev.note}{ev.kind === "budget" ? ` · ${money(ev.amount, ev.currency)} envelope` : ""}</div>
+                        <div class="line-clamp-2 break-words text-[12px] font-medium leading-snug text-ink" title={ev.title}>{ev.title}</div>
+                        <div class="mt-0.5 line-clamp-2 break-words text-[10.5px] leading-snug text-muted" title={`${ev.note}${ev.kind === "budget" ? ` · ${money(ev.amount, ev.currency)} envelope` : ""}`}>{ev.note}{ev.kind === "budget" ? ` · ${money(ev.amount, ev.currency)} envelope` : ""}</div>
                       </div>
                       {#if ev.kind === "subscription" && ev.amount > 0}
                         <div class="num shrink-0 text-[12px] font-medium text-bad">−{money(ev.amount, ev.currency)}</div>

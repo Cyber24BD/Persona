@@ -217,15 +217,17 @@
     {:else}
       <div class="divide-y divide-line">
         {#each recent as t (t.id)}
-          <div class="flex items-center gap-3 px-5 py-3">
+          {@const title = t.merchant || t.categoryName || (t.kind === "income" ? "Income" : "Expense")}
+          {@const meta = `${shortDate(t.date)} · ${t.walletName || "Wallet"}${t.categoryPath ? ` · ${t.categoryPath}` : ""}${t.budgetName ? ` · ${t.budgetName}` : ""}`}
+          <div class="flex min-w-0 items-center gap-3 px-4 py-3 sm:px-5">
             <MoneyCategoryIcon icon={t.categoryIcon} color={t.categoryColor || t.walletColor || "#4f46e5"} size={15} tile={32} rounded="rounded-[10px]" />
             <div class="min-w-0 flex-1">
-              <div class="truncate text-[12.5px] font-medium text-ink">{t.merchant || t.categoryName || (t.kind === "income" ? "Income" : "Expense")}</div>
-              <div class="truncate text-[10.5px] text-muted">{shortDate(t.date)} · {t.walletName}{t.categoryPath ? ` · ${t.categoryPath}` : ""}{t.budgetName ? ` · ${t.budgetName}` : ""}</div>
+              <div class="truncate text-[12.5px] font-medium text-ink" title={title}>{title}</div>
+              <div class="mt-0.5 truncate text-[10.5px] text-muted" title={meta}>{meta}</div>
             </div>
-            <div class="text-right">
-              <div class="num text-[12.5px] font-semibold {t.kind === 'income' ? 'text-ok' : 'text-ink'}">{t.kind === "income" ? "+" : "−"}{money(t.amount, t.currency)}</div>
-              {#if t.currency !== base}<div class="num text-[10px] text-muted">{money(t.baseAmount, base)}</div>{/if}
+            <div class="min-w-0 shrink-0 text-right">
+              <div class="num whitespace-nowrap text-[12.5px] font-semibold {t.kind === 'income' ? 'text-ok' : 'text-ink'}">{t.kind === "income" ? "+" : "−"}{money(t.amount, t.currency)}</div>
+              {#if t.currency !== base}<div class="num whitespace-nowrap text-[10px] text-muted" title={`${money(t.baseAmount, base)} in ${base}`}>{money(t.baseAmount, base)}</div>{/if}
             </div>
           </div>
         {/each}

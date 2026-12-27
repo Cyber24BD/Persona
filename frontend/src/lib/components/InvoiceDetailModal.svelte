@@ -133,7 +133,7 @@
     </div>
 
     <div class="overflow-hidden rounded-lg border border-line">
-      <table class="w-full border-collapse text-[13px]">
+      <table class="stack-table w-full border-collapse text-[13px]">
         <thead class="bg-surface2/60">
           <tr>
             <th class="th !py-2">Description</th>
@@ -145,10 +145,10 @@
         <tbody>
           {#each invoice.items as it (it.id)}
             <tr class="border-t border-line">
-              <td class="td !py-2">{it.description}</td>
-              <td class="td num !py-2 text-right">{it.quantity}</td>
-              <td class="td num !py-2 text-right">{money(it.unitPrice, currency)}</td>
-              <td class="td num !py-2 text-right">{money(it.amount, currency)}</td>
+              <td class="td !py-2" data-label="Item">{it.description}</td>
+              <td class="td num !py-2 text-right" data-label="Qty">{it.quantity}</td>
+              <td class="td num !py-2 text-right" data-label="Unit price">{money(it.unitPrice, currency)}</td>
+              <td class="td num !py-2 text-right" data-label="Amount">{money(it.amount, currency)}</td>
             </tr>
           {:else}
             <tr><td class="td text-[12px] text-muted" colspan="4">No lines yet.</td></tr>

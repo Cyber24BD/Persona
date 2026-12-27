@@ -90,24 +90,24 @@
     </div>
   {:else}
     <div class="card overflow-hidden">
-      <div class="hidden border-b border-line bg-surface2/40 px-4 py-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted sm:grid sm:grid-cols-[minmax(0,1fr)_90px_90px_100px_120px]">
+      <div class="hidden border-b border-line bg-surface2/40 px-4 py-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted sm:grid sm:grid-cols-[minmax(0,1fr)_84px_92px_100px_124px]">
         <span>Category</span><span>Kind</span><span>Children</span><span>Status</span><span class="text-right">Actions</span>
       </div>
       <div class="divide-y divide-line">
         {#each visible as c (c.id)}
-          <div class="flex flex-wrap items-center gap-2 px-4 py-2.5 transition hover:bg-surface2/30 {c.archived ? 'opacity-55' : ''}">
-            <div class="flex min-w-[160px] flex-1 items-center gap-2.5" style="padding-left:{Math.min(c.depth, 6) * 14}px">
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-2 px-4 py-2.5 transition hover:bg-surface2/30 sm:grid sm:grid-cols-[minmax(0,1fr)_84px_92px_100px_124px] sm:gap-0 {c.archived ? 'opacity-55' : ''}">
+            <div class="flex min-w-[170px] flex-1 items-center gap-2.5 sm:min-w-0" style="padding-left:{Math.min(c.depth, 6) * 14}px">
               {#if c.depth > 0}<CornerDownRight size={12} class="shrink-0 text-muted" />{/if}
               <MoneyCategoryIcon icon={c.icon} color={c.color} size={16} tile={30} rounded="rounded-[9px]" />
               <div class="min-w-0">
-                <div class="truncate text-[12.5px] font-medium text-ink">{c.name}</div>
-                {#if c.path && c.path !== c.name}<div class="truncate text-[10px] text-muted">{c.path}</div>{/if}
+                <div class="truncate text-[12.5px] font-medium text-ink" title={c.name}>{c.name}</div>
+                {#if c.path && c.path !== c.name}<div class="truncate text-[10px] text-muted" title={c.path}>{c.path}</div>{/if}
               </div>
             </div>
-            <div class="w-[72px] shrink-0"><span class="chip {c.kind === 'income' ? 'chip-ok' : c.kind === 'expense' ? 'chip-bad' : 'chip-info'}">{c.kind}</span></div>
-            <div class="hidden w-[72px] shrink-0 text-[11px] text-muted sm:block">{c.childCount} child{c.childCount === 1 ? "" : "ren"}</div>
-            <div class="hidden w-[84px] shrink-0 sm:block">{#if c.archived}<span class="chip chip-neutral">Archived</span>{:else}<span class="chip chip-ok">Active</span>{/if}</div>
-            <div class="ml-auto flex shrink-0 items-center gap-1">
+            <div class="shrink-0"><span class="chip {c.kind === 'income' ? 'chip-ok' : c.kind === 'expense' ? 'chip-bad' : 'chip-info'}">{c.kind}</span></div>
+            <div class="hidden text-[11px] text-muted sm:block">{c.childCount} child{c.childCount === 1 ? "" : "ren"}</div>
+            <div class="hidden sm:block">{#if c.archived}<span class="chip chip-neutral">Archived</span>{:else}<span class="chip chip-ok">Active</span>{/if}</div>
+            <div class="ml-auto flex shrink-0 items-center gap-1 sm:ml-0 sm:justify-end">
               <button class="icon-btn !h-7 !w-7" title="Add subcategory" aria-label="Add subcategory to {c.name}" onclick={() => onNew(c.kind === "income" ? "income" : "expense", c.id)}><Plus size={12} /></button>
               <button class="icon-btn !h-7 !w-7" title="Edit" aria-label="Edit category" onclick={() => onEdit(c)}><Pencil size={12} /></button>
               <button class="icon-btn !h-7 !w-7" title={c.archived ? "Restore" : "Archive"} aria-label={c.archived ? "Restore category" : "Archive category"} onclick={() => toggleArchived(c)} disabled={toggleBusy === c.id}><Info size={12} /></button>

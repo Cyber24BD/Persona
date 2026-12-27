@@ -464,6 +464,46 @@
     padding-left: 0.75rem;
     padding-right: 0.75rem;
   }
+  /* Data tables become labeled cards on phones and small tablets so columns
+     never crush into unreadable slivers or endless ellipses. */
+  .stack-table {
+    display: block;
+    width: 100%;
+  }
+  .stack-table thead {
+    display: none;
+  }
+  .stack-table tbody {
+    display: block;
+  }
+  .stack-table tr {
+    display: block;
+    padding: 0.35rem 0;
+  }
+  .stack-table td {
+    display: block;
+    width: auto;
+    padding: 0.3rem 0.75rem !important;
+    border: 0;
+    text-align: left !important;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .stack-table td::before {
+    content: attr(data-label);
+    display: inline-block;
+    min-width: 92px;
+    margin-right: 0.5rem;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    vertical-align: top;
+  }
+  .stack-table td[colspan]::before {
+    display: none;
+  }
   /* Keep wide content scrollable instead of pushing the page sideways. */
   .card {
     min-width: 0;

@@ -304,7 +304,7 @@
                   >
                     <div class="flex items-center gap-2">
                       <span class="h-2.5 w-2.5 shrink-0 rounded-full" style="background:{c.color}"></span>
-                      <span class="min-w-0 flex-1 truncate text-[12.5px] {c.level === 0 ? 'font-semibold text-ink' : 'font-medium text-ink2'}">{c.name}{#if c.hasChildren && c.categoryId > 0}<span class="ml-1.5 text-[10px] font-normal text-muted">▸ {c.children?.length}</span>{/if}</span>
+                      <span class="min-w-0 flex-1 truncate text-[12.5px] {c.level === 0 ? 'font-semibold text-ink' : 'font-medium text-ink2'}" title={c.name}>{c.name}{#if c.hasChildren && c.categoryId > 0}<span class="ml-1.5 text-[10px] font-normal text-muted">▸ {c.children?.length}</span>{/if}</span>
                       <span class="num shrink-0 text-[12px] font-semibold text-ink">{money(c.amount, analysis.currency)}</span>
                       <span class="w-10 shrink-0 text-right text-[10.5px] tabular-nums text-muted">{c.sharePct.toFixed(1)}%</span>
                     </div>
@@ -330,7 +330,7 @@
               <div class="mt-4 rounded-xl border border-line bg-surface2/30 p-3">
                 <div class="eyebrow">Largest single expense</div>
                 <div class="mt-1 flex items-center justify-between gap-2">
-                  <span class="min-w-0 truncate text-[12px] font-medium text-ink">{le.merchant || le.categoryName || "Expense"}</span>
+                  <span class="min-w-0 truncate text-[12px] font-medium text-ink" title={le.merchant || le.categoryName || "Expense"}>{le.merchant || le.categoryName || "Expense"}</span>
                   <span class="num shrink-0 text-[12px] font-semibold text-ink">{money(le.amount, le.currency)}</span>
                 </div>
                 <div class="mt-0.5 text-[10.5px] text-muted">{shortDate(le.date, true)} · {le.categoryPath || "Uncategorized"} · {le.walletName}</div>
@@ -367,7 +367,7 @@
                   <div>
                     <div class="flex items-center gap-2 text-[12px]">
                       <span class="num w-4 shrink-0 text-[10px] text-muted">{i + 1}</span>
-                      <span class="min-w-0 flex-1 truncate font-medium text-ink">{m.name}</span>
+                      <span class="min-w-0 flex-1 truncate font-medium text-ink" title={m.name}>{m.name}</span>
                       <span class="num shrink-0 font-medium text-ink">{money(m.amount, analysis.currency)}</span>
                       <span class="w-9 shrink-0 text-right text-[10.5px] tabular-nums text-muted">{m.sharePct.toFixed(0)}%</span>
                     </div>

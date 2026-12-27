@@ -130,11 +130,11 @@
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-1.5">
                 {#if b.categoryId > 0}<MoneyCategoryIcon icon={b.categoryIcon} color={b.categoryColor || b.color || "#4f46e5"} size={13} tile={24} rounded="rounded-[8px]" />{/if}
-                <h3 class="truncate text-[14px] font-semibold text-ink">{b.name}</h3>
+                <h3 class="line-clamp-2 break-words text-[14px] font-semibold leading-snug text-ink" title={b.name}>{b.name}</h3>
                 {#if st?.activeNow}<span class="chip chip-accent">Now</span>{/if}
                 {#if st?.rolloverAmount && st.rolloverAmount > 0}<span class="chip chip-teal">+{money(st.rolloverAmount, b.currency)} rollover</span>{/if}
               </div>
-              <p class="mt-0.5 text-[11px] text-muted">
+              <p class="mt-0.5 break-words text-[11px] leading-snug text-muted">
                 {budgetPeriodLabel(b)} · {b.kind === "income" ? "income target" : "spending limit"} · {b.categoryId ? b.categoryName : "All categories"}{b.includeChildren && b.categoryId ? " + subcategories" : ""}{b.walletId ? ` · ${b.walletName}` : ""}
               </p>
             </div>

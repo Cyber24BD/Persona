@@ -1,10 +1,10 @@
 {
 	"fixed": {
-		"file_version": "0.3.3"
+		"file_version": "0.3.4"
 	},
 	"info": {
 		"0409": {
-			"ProductVersion": "0.3.3",
+			"ProductVersion": "0.3.4",
 			"CompanyName": "Persona",
 			"FileDescription": "AI Personal Management Software",
 			"LegalCopyright": "© 2026, Persona",

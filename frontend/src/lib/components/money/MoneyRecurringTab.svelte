@@ -216,13 +216,13 @@
               {/if}
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-1.5">
-                  <h3 class="truncate text-[14px] font-semibold text-ink">{r.name}</h3>
+                  <h3 class="line-clamp-2 break-words text-[14px] font-semibold leading-snug text-ink" title={r.name}>{r.name}</h3>
                   <span class="chip {r.kind === 'income' ? 'chip-ok' : 'chip-bad'}">{r.kind}</span>
                   {#if !r.active}<span class="chip chip-neutral">Paused</span>{/if}
                   {#if r.autoPost}<span class="chip chip-violet">Auto-post</span>{/if}
                   {#if r.notify && r.active}<span class="chip chip-teal"><BellRing size={10} /> Reminder</span>{/if}
                 </div>
-                <p class="mt-0.5 truncate text-[11px] text-muted">{subscriptionCycleLabel(r.frequency, r.intervalCount, r.customDays)}{r.walletName ? ` · ${r.walletName}` : ""}{r.categoryName ? ` · ${r.categoryName}` : ""}{r.budgetName ? ` · ${r.budgetName}` : ""}</p>
+                <p class="mt-0.5 line-clamp-2 break-words text-[11px] leading-snug text-muted" title={`${subscriptionCycleLabel(r.frequency, r.intervalCount, r.customDays)}${r.walletName ? ` · ${r.walletName}` : ""}${r.categoryName ? ` · ${r.categoryName}` : ""}${r.budgetName ? ` · ${r.budgetName}` : ""}`}>{subscriptionCycleLabel(r.frequency, r.intervalCount, r.customDays)}{r.walletName ? ` · ${r.walletName}` : ""}{r.categoryName ? ` · ${r.categoryName}` : ""}{r.budgetName ? ` · ${r.budgetName}` : ""}</p>
               </div>
             </div>
             <div class="shrink-0 text-right">
