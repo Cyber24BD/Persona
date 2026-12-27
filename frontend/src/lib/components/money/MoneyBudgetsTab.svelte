@@ -1,5 +1,6 @@
 <script lang="ts">
   import ConfirmDialog from "../ConfirmDialog.svelte";
+  import MoneyCategoryIcon from "./MoneyCategoryIcon.svelte";
   import * as MoneyService from "../../../../bindings/persona/moneyservice";
   import type { Budget, BudgetStatus, BudgetInput } from "../../../../bindings/persona/internal/modules/money/models";
   import { budgetPeriodLabel, budgetStatusMeta, budgetToInput, budgetWindowText, money } from "../../money";
@@ -128,6 +129,7 @@
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-1.5">
+                {#if b.categoryId > 0}<MoneyCategoryIcon icon={b.categoryIcon} color={b.categoryColor || b.color || "#4f46e5"} size={13} tile={24} rounded="rounded-[8px]" />{/if}
                 <h3 class="truncate text-[14px] font-semibold text-ink">{b.name}</h3>
                 {#if st?.activeNow}<span class="chip chip-accent">Now</span>{/if}
                 {#if st?.rolloverAmount && st.rolloverAmount > 0}<span class="chip chip-teal">+{money(st.rolloverAmount, b.currency)} rollover</span>{/if}

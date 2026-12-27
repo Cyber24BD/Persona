@@ -224,6 +224,7 @@ type Transaction struct {
 	CategoryName  string  `json:"categoryName"`
 	CategoryPath  string  `json:"categoryPath"`
 	CategoryColor string  `json:"categoryColor"`
+	CategoryIcon  string  `json:"categoryIcon"`
 	BudgetID      int64   `json:"budgetId"`
 	BudgetName    string  `json:"budgetName"`
 	Merchant      string  `json:"merchant"`
@@ -289,6 +290,7 @@ type Budget struct {
 	CategoryID      int64   `json:"categoryId"`
 	CategoryName    string  `json:"categoryName"`
 	CategoryColor   string  `json:"categoryColor"`
+	CategoryIcon    string  `json:"categoryIcon"`
 	IncludeChildren bool    `json:"includeChildren"`
 	WalletID        int64   `json:"walletId"`
 	WalletName      string  `json:"walletName"`
@@ -390,6 +392,7 @@ type Subscription struct {
 	CategoryID       int64   `json:"categoryId"`
 	CategoryName     string  `json:"categoryName"`
 	CategoryColor    string  `json:"categoryColor"`
+	CategoryIcon     string  `json:"categoryIcon"`
 	URL              string  `json:"url"`
 	Notes            string  `json:"notes"`
 	Color            string  `json:"color"`
@@ -483,6 +486,7 @@ type RecurringRule struct {
 	CategoryID      int64   `json:"categoryId"`
 	CategoryName    string  `json:"categoryName"`
 	CategoryColor   string  `json:"categoryColor"`
+	CategoryIcon    string  `json:"categoryIcon"`
 	BudgetID        int64   `json:"budgetId"`
 	BudgetName      string  `json:"budgetName"`
 	Frequency       string  `json:"frequency"` // daily, weekly, monthly, quarterly, semiannual, yearly, custom
@@ -560,6 +564,7 @@ type PlanItem struct {
 	CategoryID          int64   `json:"categoryId"`
 	CategoryName        string  `json:"categoryName"`
 	CategoryColor       string  `json:"categoryColor"`
+	CategoryIcon        string  `json:"categoryIcon"`
 	BudgetID            int64   `json:"budgetId"`
 	BudgetName          string  `json:"budgetName"`
 	Notes               string  `json:"notes"`

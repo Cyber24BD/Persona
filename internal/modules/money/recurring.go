@@ -10,7 +10,7 @@ import (
 
 const recurringRuleSelect = `SELECT r.id, r.name, r.kind, r.amount, r.currency,
 	COALESCE(r.wallet_id, 0), COALESCE(w.name, ''),
-	COALESCE(r.category_id, 0), COALESCE(c.name, ''), COALESCE(c.color, ''),
+	COALESCE(r.category_id, 0), COALESCE(c.name, ''), COALESCE(c.color, ''), COALESCE(c.icon, ''),
 	COALESCE(r.budget_id, 0), COALESCE(b.name, ''),
 	r.frequency, r.interval_count, r.custom_days, r.start_date, r.next_date, r.end_date,
 	r.auto_post, r.reminder_days, r.notify, r.active, r.notes, r.color, r.icon,
@@ -30,7 +30,7 @@ func scanRecurringRow(sc rowScanner) (recurringRow, error) {
 	var autoPost, notify, active int
 	var marker string
 	err := sc.Scan(&r.ID, &r.Name, &r.Kind, &r.Amount, &r.Currency,
-		&r.WalletID, &r.WalletName, &r.CategoryID, &r.CategoryName, &r.CategoryColor,
+		&r.WalletID, &r.WalletName, &r.CategoryID, &r.CategoryName, &r.CategoryColor, &r.CategoryIcon,
 		&r.BudgetID, &r.BudgetName, &r.Frequency, &r.IntervalCount, &r.CustomDays,
 		&r.StartDate, &r.NextDate, &r.EndDate, &autoPost, &r.ReminderDays, &notify, &active,
 		&r.Notes, &r.Color, &r.Icon, &marker, &r.LastPostedDate, &r.CreatedAt, &r.UpdatedAt)

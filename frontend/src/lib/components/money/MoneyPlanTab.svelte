@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import ConfirmDialog from "../ConfirmDialog.svelte";
+  import MoneyCategoryIcon from "./MoneyCategoryIcon.svelte";
   import MoneyPlanItemModal from "./MoneyPlanItemModal.svelte";
   import MoneyPostPlanModal from "./MoneyPostPlanModal.svelte";
   import * as MoneyService from "../../../../bindings/persona/moneyservice";
@@ -250,7 +251,11 @@
                   {#each day.items ?? [] as it (it.id)}
                     {@const sm = planStatusMeta(it.status)}
                     <div class="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface2/30 px-3 py-2 {it.status === 'skipped' ? 'opacity-60' : ''}">
-                      <span class="h-2 w-2 shrink-0 rounded-full" style="background:{it.categoryColor || (it.kind === 'income' ? '#157f52' : '#b4291f')}"></span>
+                      {#if it.categoryId > 0}
+                        <MoneyCategoryIcon icon={it.categoryIcon} color={it.categoryColor || (it.kind === "income" ? "#157f52" : "#b4291f")} size={12} tile={24} rounded="rounded-[8px]" />
+                      {:else}
+                        <span class="ml-1 h-2 w-2 shrink-0 rounded-full" style="background:{it.kind === 'income' ? '#157f52' : '#b4291f'}"></span>
+                      {/if}
                       <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-1.5">
                           <span class="truncate text-[12.5px] font-medium text-ink {it.status === 'skipped' ? 'line-through' : ''}">{it.title}</span>

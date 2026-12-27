@@ -9,7 +9,7 @@ import (
 )
 
 const planSelect = `SELECT p.id, p.date, p.kind, p.title, p.amount, p.currency, COALESCE(p.wallet_id, 0), COALESCE(w.name, ''),
-	COALESCE(p.category_id, 0), COALESCE(c.name, ''), COALESCE(c.color, ''), COALESCE(p.budget_id, 0), COALESCE(b.name, ''),
+	COALESCE(p.category_id, 0), COALESCE(c.name, ''), COALESCE(c.color, ''), COALESCE(c.icon, ''), COALESCE(p.budget_id, 0), COALESCE(b.name, ''),
 	p.notes, p.status, COALESCE(p.posted_transaction_id, 0), p.created_at, p.updated_at
 	FROM finance_plan_items p
 	LEFT JOIN finance_wallets w ON w.id = p.wallet_id
@@ -19,7 +19,7 @@ const planSelect = `SELECT p.id, p.date, p.kind, p.title, p.amount, p.currency, 
 func scanPlanItem(sc rowScanner) (PlanItem, error) {
 	var p PlanItem
 	err := sc.Scan(&p.ID, &p.Date, &p.Kind, &p.Title, &p.Amount, &p.Currency, &p.WalletID, &p.WalletName,
-		&p.CategoryID, &p.CategoryName, &p.CategoryColor, &p.BudgetID, &p.BudgetName,
+		&p.CategoryID, &p.CategoryName, &p.CategoryColor, &p.CategoryIcon, &p.BudgetID, &p.BudgetName,
 		&p.Notes, &p.Status, &p.PostedTransactionID, &p.CreatedAt, &p.UpdatedAt)
 	return p, err
 }

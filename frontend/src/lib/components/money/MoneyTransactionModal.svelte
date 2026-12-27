@@ -1,5 +1,6 @@
 <script lang="ts">
   import Modal from "../Modal.svelte";
+  import MoneyCategoryIcon from "./MoneyCategoryIcon.svelte";
   import * as MoneyService from "../../../../bindings/persona/moneyservice";
   import type { Transaction, TransactionInput, Wallet, Category, Budget } from "../../../../bindings/persona/internal/modules/money/models";
   import { budgetStatusMeta, budgetsForTransaction, categoryOptions, defaultTransactionInput, money, moneyInputValue, transactionToInput } from "../../money";
@@ -37,6 +38,7 @@
   const cats = $derived(categoryOptions(categories, form.kind));
   const budgetsAvailable = $derived(budgetsForTransaction(budgets, form.kind));
   const selectedBudget = $derived(budgets.find((b) => b.id === form.budgetId));
+  const selectedCategory = $derived(categories.find((c) => c.id === form.categoryId));
 
   function setKind(kind: string) {
     form.kind = kind;
@@ -106,7 +108,7 @@
         </select>
       </label>
       <label class="block">
-        <span class="label">Category</span>
+        <span class="label flex items-center gap-1.5">Category {#if selectedCategory}<MoneyCategoryIcon icon={selectedCategory.icon} color={selectedCategory.color || "#64748b"} size={11} tile={20} rounded="rounded-[6px]" />{/if}</span>
         <select class="input" bind:value={form.categoryId}>
           <option value={0}>Uncategorized</option>
           {#each cats as c (c.id)}

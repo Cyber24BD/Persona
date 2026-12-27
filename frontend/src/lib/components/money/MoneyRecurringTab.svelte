@@ -1,5 +1,6 @@
 <script lang="ts">
   import ConfirmDialog from "../ConfirmDialog.svelte";
+  import MoneyCategoryIcon from "./MoneyCategoryIcon.svelte";
   import MoneyRecurringModal from "./MoneyRecurringModal.svelte";
   import * as MoneyService from "../../../../bindings/persona/moneyservice";
   import type { RecurringRule, Wallet, Category, Budget, Currency } from "../../../../bindings/persona/internal/modules/money/models";
@@ -208,7 +209,11 @@
         <section class="card p-5 {r.active ? '' : 'opacity-70'}" style="border-left:3px solid {r.color || (r.kind === 'income' ? '#157f52' : '#b4291f')}">
           <div class="flex items-start justify-between gap-3">
             <div class="flex min-w-0 items-center gap-2.5">
-              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style="background:{(r.color || '#4f46e5')}1f;color:{r.color || '#4f46e5'}"><Repeat size={16} /></span>
+              {#if r.categoryId > 0}
+                <MoneyCategoryIcon icon={r.categoryIcon} color={r.categoryColor || r.color || "#4f46e5"} size={16} tile={36} rounded="rounded-[11px]" />
+              {:else}
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style="background:{(r.color || '#4f46e5')}1f;color:{r.color || '#4f46e5'}"><Repeat size={16} /></span>
+              {/if}
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-1.5">
                   <h3 class="truncate text-[14px] font-semibold text-ink">{r.name}</h3>

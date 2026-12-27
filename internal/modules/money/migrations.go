@@ -340,4 +340,55 @@ ALTER TABLE finance_transactions ADD COLUMN recurring_rule_id INTEGER REFERENCES
 CREATE INDEX IF NOT EXISTS idx_finance_tx_recurring_rule ON finance_transactions(recurring_rule_id);
 `,
 	},
+	{
+		Version: 3,
+		Name:    "money: seed category icons",
+		SQL: `
+UPDATE finance_categories SET icon = 'utensils' WHERE id = 1 AND icon = '';
+UPDATE finance_categories SET icon = 'car' WHERE id = 2 AND icon = '';
+UPDATE finance_categories SET icon = 'house' WHERE id = 3 AND icon = '';
+UPDATE finance_categories SET icon = 'zap' WHERE id = 4 AND icon = '';
+UPDATE finance_categories SET icon = 'shopping-bag' WHERE id = 5 AND icon = '';
+UPDATE finance_categories SET icon = 'heart-pulse' WHERE id = 6 AND icon = '';
+UPDATE finance_categories SET icon = 'clapperboard' WHERE id = 7 AND icon = '';
+UPDATE finance_categories SET icon = 'graduation-cap' WHERE id = 8 AND icon = '';
+UPDATE finance_categories SET icon = 'plane' WHERE id = 9 AND icon = '';
+UPDATE finance_categories SET icon = 'sparkles' WHERE id = 10 AND icon = '';
+UPDATE finance_categories SET icon = 'gift' WHERE id = 11 AND icon = '';
+UPDATE finance_categories SET icon = 'receipt' WHERE id = 12 AND icon = '';
+UPDATE finance_categories SET icon = 'shapes' WHERE id = 13 AND icon = '';
+UPDATE finance_categories SET icon = 'banknote' WHERE id = 14 AND icon = '';
+UPDATE finance_categories SET icon = 'briefcase' WHERE id = 15 AND icon = '';
+UPDATE finance_categories SET icon = 'laptop' WHERE id = 16 AND icon = '';
+UPDATE finance_categories SET icon = 'trending-up' WHERE id = 17 AND icon = '';
+UPDATE finance_categories SET icon = 'coins' WHERE id = 18 AND icon = '';
+UPDATE finance_categories SET icon = 'utensils-crossed' WHERE id = 101 AND icon = '';
+UPDATE finance_categories SET icon = 'shopping-cart' WHERE id = 102 AND icon = '';
+UPDATE finance_categories SET icon = 'coffee' WHERE id = 103 AND icon = '';
+UPDATE finance_categories SET icon = 'fuel' WHERE id = 111 AND icon = '';
+UPDATE finance_categories SET icon = 'bus' WHERE id = 112 AND icon = '';
+UPDATE finance_categories SET icon = 'car' WHERE id = 113 AND icon = '';
+UPDATE finance_categories SET icon = 'key-round' WHERE id = 121 AND icon = '';
+UPDATE finance_categories SET icon = 'landmark' WHERE id = 122 AND icon = '';
+UPDATE finance_categories SET icon = 'wrench' WHERE id = 123 AND icon = '';
+UPDATE finance_categories SET icon = 'zap' WHERE id = 131 AND icon = '';
+UPDATE finance_categories SET icon = 'droplet' WHERE id = 132 AND icon = '';
+UPDATE finance_categories SET icon = 'wifi' WHERE id = 133 AND icon = '';
+UPDATE finance_categories SET icon = 'shirt' WHERE id = 141 AND icon = '';
+UPDATE finance_categories SET icon = 'smartphone' WHERE id = 142 AND icon = '';
+UPDATE finance_categories SET icon = 'package' WHERE id = 143 AND icon = '';
+UPDATE finance_categories SET icon = 'pill' WHERE id = 151 AND icon = '';
+UPDATE finance_categories SET icon = 'stethoscope' WHERE id = 152 AND icon = '';
+UPDATE finance_categories SET icon = 'dumbbell' WHERE id = 153 AND icon = '';
+UPDATE finance_categories SET icon = 'gamepad-2' WHERE id = 161 AND icon = '';
+UPDATE finance_categories SET icon = 'ticket' WHERE id = 162 AND icon = '';
+UPDATE finance_categories SET icon = 'graduation-cap' WHERE id = 171 AND icon = '';
+UPDATE finance_categories SET icon = 'book-open' WHERE id = 172 AND icon = '';
+UPDATE finance_categories SET icon = 'plane-takeoff' WHERE id = 181 AND icon = '';
+UPDATE finance_categories SET icon = 'bed' WHERE id = 182 AND icon = '';
+UPDATE finance_categories SET icon = 'train-front' WHERE id = 183 AND icon = '';
+UPDATE finance_categories SET icon = 'repeat' WHERE id = 191 AND icon = '';
+UPDATE finance_categories SET icon = 'shield' WHERE id = 192 AND icon = '';
+`,
+	},
 }

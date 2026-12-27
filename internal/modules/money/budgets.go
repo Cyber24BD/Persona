@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-const budgetSelect = `SELECT b.id, b.name, b.amount, b.currency, b.kind, COALESCE(b.category_id, 0), COALESCE(c.name, ''), COALESCE(c.color, ''),
+const budgetSelect = `SELECT b.id, b.name, b.amount, b.currency, b.kind, COALESCE(b.category_id, 0), COALESCE(c.name, ''), COALESCE(c.color, ''), COALESCE(c.icon, ''),
 	b.include_children, COALESCE(b.wallet_id, 0), COALESCE(w.name, ''), b.period, b.period_days, b.start_date, b.end_date,
 	b.start_time, b.end_time, b.rollover, b.warning_pct, b.auto_show, b.color, b.icon, b.notes, b.enabled, b.created_at, b.updated_at
 	FROM finance_budgets b
@@ -18,7 +18,7 @@ const budgetSelect = `SELECT b.id, b.name, b.amount, b.currency, b.kind, COALESC
 func scanBudget(sc rowScanner) (Budget, error) {
 	var b Budget
 	var include, rollover, autoShow, enabled int
-	err := sc.Scan(&b.ID, &b.Name, &b.Amount, &b.Currency, &b.Kind, &b.CategoryID, &b.CategoryName, &b.CategoryColor,
+	err := sc.Scan(&b.ID, &b.Name, &b.Amount, &b.Currency, &b.Kind, &b.CategoryID, &b.CategoryName, &b.CategoryColor, &b.CategoryIcon,
 		&include, &b.WalletID, &b.WalletName, &b.Period, &b.PeriodDays, &b.StartDate, &b.EndDate,
 		&b.StartTime, &b.EndTime, &rollover, &b.WarningPct, &autoShow, &b.Color, &b.Icon, &b.Notes, &enabled, &b.CreatedAt, &b.UpdatedAt)
 	b.IncludeChildren = include != 0

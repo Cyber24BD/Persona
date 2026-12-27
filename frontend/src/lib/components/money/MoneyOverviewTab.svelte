@@ -2,6 +2,7 @@
   import StatCard from "../StatCard.svelte";
   import MoneyTrendChart from "./MoneyTrendChart.svelte";
   import MoneyDonut from "./MoneyDonut.svelte";
+  import MoneyCategoryIcon from "./MoneyCategoryIcon.svelte";
   import type { BudgetStatus, Overview } from "../../../../bindings/persona/internal/modules/money/models";
   import { budgetStatusMeta, budgetWindowText, money, shortDate, signedMoney } from "../../money";
   import { ArrowUpRight, Clock, Plus, TrendingDown, TrendingUp, Wallet, Pencil, CalendarDays, Repeat, ChartColumn, Zap } from "lucide-svelte";
@@ -72,6 +73,7 @@
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5">
+                  {#if b.categoryId > 0}<MoneyCategoryIcon icon={b.categoryIcon} color={b.categoryColor || b.color || "#4f46e5"} size={12} tile={22} rounded="rounded-[7px]" />{/if}
                   <span class="truncate text-[13px] font-semibold text-ink">{b.name}</span>
                   {#if b.activeNow}<span class="chip chip-accent">Now</span>{/if}
                 </div>
@@ -216,9 +218,7 @@
       <div class="divide-y divide-line">
         {#each recent as t (t.id)}
           <div class="flex items-center gap-3 px-5 py-3">
-            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[12px] font-semibold" style="background:{t.categoryColor || t.walletColor || '#4f46e5'}1f;color:{t.categoryColor || t.walletColor || '#4f46e5'}">
-              {(t.categoryName || t.merchant || "?").slice(0, 1).toUpperCase()}
-            </span>
+            <MoneyCategoryIcon icon={t.categoryIcon} color={t.categoryColor || t.walletColor || "#4f46e5"} size={15} tile={32} rounded="rounded-[10px]" />
             <div class="min-w-0 flex-1">
               <div class="truncate text-[12.5px] font-medium text-ink">{t.merchant || t.categoryName || (t.kind === "income" ? "Income" : "Expense")}</div>
               <div class="truncate text-[10.5px] text-muted">{shortDate(t.date)} · {t.walletName}{t.categoryPath ? ` · ${t.categoryPath}` : ""}{t.budgetName ? ` · ${t.budgetName}` : ""}</div>

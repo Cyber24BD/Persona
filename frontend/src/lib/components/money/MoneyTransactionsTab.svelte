@@ -1,5 +1,6 @@
 <script lang="ts">
   import ConfirmDialog from "../ConfirmDialog.svelte";
+  import MoneyCategoryIcon from "./MoneyCategoryIcon.svelte";
   import * as MoneyService from "../../../../bindings/persona/moneyservice";
   import type { Transaction, TransactionFilter, TransactionPage, Wallet, Category, Budget } from "../../../../bindings/persona/internal/modules/money/models";
   import { categoryLabel, money, shortDate } from "../../money";
@@ -253,7 +254,7 @@
               <div class="num text-[11px] font-semibold text-ink">{shortDate(t.date)}</div>
               <div class="text-[9.5px] text-muted">{t.date.slice(0, 4)}</div>
             </div>
-            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[12px] font-semibold" style="background:{color}1f;color:{color}">{(t.categoryName || t.merchant || "?").slice(0, 1).toUpperCase()}</span>
+            <MoneyCategoryIcon icon={t.categoryIcon} color={color} size={15} tile={32} rounded="rounded-[10px]" />
             <div class="min-w-0 flex-1">
               <div class="truncate text-[12.5px] font-medium text-ink">{t.merchant || t.categoryName || (t.kind === "income" ? "Income" : "Expense")}</div>
               <div class="truncate text-[10.5px] text-muted">

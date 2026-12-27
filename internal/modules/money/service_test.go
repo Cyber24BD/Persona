@@ -176,8 +176,8 @@ func TestCategoriesHierarchyValidation(t *testing.T) {
 			dining = c
 		}
 	}
-	if dining.Path != "Food & Dining / Dining Out" || dining.Depth != 1 {
-		t.Fatalf("seed path/depth = %q/%d", dining.Path, dining.Depth)
+	if dining.Path != "Food & Dining / Dining Out" || dining.Depth != 1 || dining.Icon != "utensils-crossed" {
+		t.Fatalf("seed path/depth/icon = %q/%d/%q", dining.Path, dining.Depth, dining.Icon)
 	}
 	child, err := svc.CreateCategory(CategoryInput{Name: "Sushi Nights", Kind: "expense", ParentID: 101, Color: "#f97316"})
 	if err != nil {

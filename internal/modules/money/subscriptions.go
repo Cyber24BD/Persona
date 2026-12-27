@@ -10,7 +10,7 @@ import (
 
 const subSelect = `SELECT s.id, s.name, s.amount, s.currency, s.cycle, s.interval_count, s.custom_days, s.next_billing_date,
 	s.start_date, s.end_date, s.cancel_by_date, s.reminder_days, s.auto_renew, s.auto_post, s.notify_before_end, s.status,
-	COALESCE(s.wallet_id, 0), COALESCE(w.name, ''), COALESCE(s.category_id, 0), COALESCE(c.name, ''), COALESCE(c.color, ''),
+	COALESCE(s.wallet_id, 0), COALESCE(w.name, ''), COALESCE(s.category_id, 0), COALESCE(c.name, ''), COALESCE(c.color, ''), COALESCE(c.icon, ''),
 	s.url, s.notes, s.color, s.icon, s.reminder_fired_for, s.cancelled_at, s.created_at, s.updated_at
 	FROM finance_subscriptions s
 	LEFT JOIN finance_wallets w ON w.id = s.wallet_id
@@ -28,7 +28,7 @@ func scanSubscriptionRow(sc rowScanner) (subscriptionRow, error) {
 	var marker string
 	err := sc.Scan(&sub.ID, &sub.Name, &sub.Amount, &sub.Currency, &sub.Cycle, &sub.IntervalCount, &sub.CustomDays, &sub.NextBillingDate,
 		&sub.StartDate, &sub.EndDate, &sub.CancelByDate, &sub.ReminderDays, &autoRenew, &autoPost, &notify, &sub.Status,
-		&sub.WalletID, &sub.WalletName, &sub.CategoryID, &sub.CategoryName, &sub.CategoryColor,
+		&sub.WalletID, &sub.WalletName, &sub.CategoryID, &sub.CategoryName, &sub.CategoryColor, &sub.CategoryIcon,
 		&sub.URL, &sub.Notes, &sub.Color, &sub.Icon, &marker, &sub.CancelledAt, &sub.CreatedAt, &sub.UpdatedAt)
 	sub.AutoRenew = autoRenew != 0
 	sub.AutoPost = autoPost != 0

@@ -1,5 +1,6 @@
 <script lang="ts">
   import ConfirmDialog from "../ConfirmDialog.svelte";
+  import MoneyCategoryIcon from "./MoneyCategoryIcon.svelte";
   import * as MoneyService from "../../../../bindings/persona/moneyservice";
   import type { Category } from "../../../../bindings/persona/internal/modules/money/models";
   import { categoryToInput } from "../../money";
@@ -95,9 +96,9 @@
       <div class="divide-y divide-line">
         {#each visible as c (c.id)}
           <div class="flex flex-wrap items-center gap-2 px-4 py-2.5 transition hover:bg-surface2/30 {c.archived ? 'opacity-55' : ''}">
-            <div class="flex min-w-[160px] flex-1 items-center gap-2" style="padding-left:{Math.min(c.depth, 6) * 16}px">
+            <div class="flex min-w-[160px] flex-1 items-center gap-2.5" style="padding-left:{Math.min(c.depth, 6) * 14}px">
               {#if c.depth > 0}<CornerDownRight size={12} class="shrink-0 text-muted" />{/if}
-              <span class="h-3 w-3 shrink-0 rounded-[4px]" style="background:{c.color}"></span>
+              <MoneyCategoryIcon icon={c.icon} color={c.color} size={16} tile={30} rounded="rounded-[9px]" />
               <div class="min-w-0">
                 <div class="truncate text-[12.5px] font-medium text-ink">{c.name}</div>
                 {#if c.path && c.path !== c.name}<div class="truncate text-[10px] text-muted">{c.path}</div>{/if}

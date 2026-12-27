@@ -15,7 +15,7 @@ const txFrom = ` FROM finance_transactions t
 
 const txSelect = `SELECT t.id, t.kind, t.date, t.amount, t.currency, t.base_amount, t.base_rate,
 	t.wallet_id, COALESCE(w.name, ''), COALESCE(w.color, ''),
-	COALESCE(t.category_id, 0), COALESCE(c.name, ''), COALESCE(c.color, ''),
+	COALESCE(t.category_id, 0), COALESCE(c.name, ''), COALESCE(c.color, ''), COALESCE(c.icon, ''),
 	COALESCE(t.budget_id, 0), COALESCE(b.name, ''),
 	t.merchant, t.notes_md, t.import_hash, t.created_at, t.updated_at` + txFrom
 
@@ -23,7 +23,7 @@ func scanTransaction(sc rowScanner) (Transaction, error) {
 	var t Transaction
 	err := sc.Scan(&t.ID, &t.Kind, &t.Date, &t.Amount, &t.Currency, &t.BaseAmount, &t.BaseRate,
 		&t.WalletID, &t.WalletName, &t.WalletColor,
-		&t.CategoryID, &t.CategoryName, &t.CategoryColor,
+		&t.CategoryID, &t.CategoryName, &t.CategoryColor, &t.CategoryIcon,
 		&t.BudgetID, &t.BudgetName,
 		&t.Merchant, &t.NotesMD, &t.ImportHash, &t.CreatedAt, &t.UpdatedAt)
 	return t, err
@@ -43,6 +43,12 @@ func (s *Service) fillCategoryPaths(items []Transaction) {
 				items[i].CategoryPath = c.Path
 				if items[i].CategoryName == "" {
 					items[i].CategoryName = c.Name
+				}
+				if items[i].CategoryIcon == "" {
+					items[i].CategoryIcon = c.Icon
+				}
+				if items[i].CategoryColor == "" {
+					items[i].CategoryColor = c.Color
 				}
 			}
 		}
