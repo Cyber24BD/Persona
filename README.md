@@ -91,6 +91,7 @@ Persona is a **local-first AI personal manager for one person**. It runs as a na
 <details>
 <summary><strong>Recent highlights</strong></summary>
 
+- **Optimized mobile headings & banners (v0.3.5)**: the auto-show budget banner and weekly review banner now stack cleanly on phones (full-width title/meta, wrapped text, action row below), so budget names no longer collapse to a single letter or show `B...`; all chips stay single-line (`Active now`, `Archived`, etc.); Money overview, budget, recurring, subscription, account, currency and Today budget/renewal headings wrap cleanly instead of truncating.
 - **Readable tables & transaction rows (v0.3.4)**: data tables in Business (products, invoices, money entries, time entries) and invoice detail become labeled cards on phones instead of unreadable squeezed columns; Money transaction rows drop the cramped date column, give title/category/kind/wallet real room with wrapping + tooltips, move date/actions to a calm second row; overview recent transactions, budgets, recurring rules and plan items no longer collapse into `...`; category table header/rows aligned.
 - **Custom dropdown UI (v0.3.3)**: every native `<select>` app-wide now opens a shared themed dropdown layer instead of Android WebView’s giant OS dialog — compact rounded panel, searchable long lists, grouped options, keyboard navigation, checkmark selection, fixed/anchored positioning with auto above/below/keyboard-sheet modes, custom category icons/colors in options, and full compatibility with existing `bind:value`/`onchange` handlers.
 - **Wallet flows responsive fix (v0.3.2)**: Wallet flow cards now separate balance and currency clearly, truncate long names/amounts safely, and stack In/Out flow tiles automatically when the card is narrow — no more joined labels like “InBDT” or cramped overflow on phones.
@@ -256,7 +257,7 @@ go build -tags production,sqlite_fts5 -trimpath -buildvcs=false -o bin/persona .
 
 **Packaging outputs**
 
-Current release binaries are **v0.3.4** (`versionCode` 19). Ready-to-use release builds for non-developers are kept in `bin/`: `persona.exe` (Windows portable, 23,656,448 bytes, SHA-256 `AFC460B8BDBE5CB1E1FD8CDF8A16973AB8D45AAEE0896EB79EE04DAA8CD75E53`), `persona.apk` (Android fat release, 21,442,404 bytes, SHA-256 `D1040D12A8F4D437B302E9B154B3127C5A4A169BCB21660342547B009B0F4171`) and `persona.deb` when generated.
+Current release binaries are **v0.3.5** (`versionCode` 20). Ready-to-use release builds for non-developers are kept in `bin/`: `persona.exe` (Windows portable, 23,657,984 bytes, SHA-256 `D08228A04C3295329E650F35B740245ED8A830F77023246BEAD05DB1087CB65A`), `persona.apk` (Android fat release, 21,443,812 bytes, SHA-256 `6D786A6D7E267946CF7B33E3B14B00541E3C9F40BF11202580CDFFDC1A9BA793`) and `persona.deb` when generated.
 
 - **Windows portable**: `bin/persona.exe` — single file with embedded assets.
 - **Windows installer**: `bin/persona-amd64-installer.exe` via `wails3 task windows:package` (per-user NSIS installer; needs `makensis`).
@@ -347,6 +348,7 @@ Found a security issue? Please follow [SECURITY.md](SECURITY.md) instead of open
 - [x] Voice Quick Capture & audio memos, Focus/Pomodoro sessions, and Project timeline/Gantt with task dependencies
 - [x] Personal Money workspace: multi-currency wallets/transfers, flexible budgets (one-off/auto-show/rollover/custom cycles), next-N-days plans, subscription handler with cancel alerts, manual/auto rates, deep analysis, import/export, AI/MCP tools and release `v0.2.0`
 - [x] Money next step + Android keyboard/editing polish (`v0.3.0`, `versionCode` 15): recurring income/expense rules (auto-post, reminders, pause/resume, manual posting, plan projection), app-wide visual-viewport keyboard handling, modal body/footer layout, compact mobile panes and single-row scrollable markdown footers
+- [x] Optimized mobile headings & banners (`v0.3.5`, `versionCode` 20): stacked responsive Money auto-show budget banner/weekly review banner, single-line chips, wrapped heading/meta text across Money/Today cards with tooltips.
 - [x] Readable tables & rows (`v0.3.4`, `versionCode` 19): responsive `stack-table` labeled cards for Business/invoice tables on <900px, redesigned Money transaction rows (wrapping title/kind/category/wallet, date/actions second row, tooltips), aligned category table columns, no more `...` collapse in overview/budget/recurring/plan items.
 - [x] Custom dropdown UI (`v0.3.3`, `versionCode` 18): global pretty-select layer intercepting all native selects, anchored compact panel with search/groups/checkmarks/keyboard nav, above/below/sheet modes, Money category icons/colors in options.
 - [x] Wallet flows responsive fix (`v0.3.2`, `versionCode` 17): separated balance/currency, safe truncation titles, auto-stacking In/Out tiles via `repeat(auto-fit, minmax(132px,1fr))`, fixed joined “InBDT/OutBDT” labels and phone overflow in Money Insights.

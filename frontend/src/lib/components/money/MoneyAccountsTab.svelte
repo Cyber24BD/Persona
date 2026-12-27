@@ -142,12 +142,12 @@
           <div class="flex items-start justify-between gap-2">
             <div class="flex min-w-0 items-center gap-2.5">
               <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style="background:{w.color || '#4f46e5'}1f;color:{w.color || '#4f46e5'}"><Landmark size={16} /></span>
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <h3 class="truncate text-[13.5px] font-semibold text-ink">{w.name}</h3>
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <h3 class="min-w-0 break-words text-[13.5px] font-semibold leading-snug text-ink" title={w.name}>{w.name}</h3>
                   {#if w.archived}<span class="chip chip-neutral">Archived</span>{/if}
                 </div>
-                <p class="truncate text-[10.5px] text-muted">{kindLabel(w.kind)}{w.institution ? ` · ${w.institution}` : ""}{!w.includeInTotal ? " · excluded from total" : ""}</p>
+                <p class="mt-0.5 break-words text-[10.5px] leading-snug text-muted">{kindLabel(w.kind)}{w.institution ? ` · ${w.institution}` : ""}{!w.includeInTotal ? " · excluded from total" : ""}</p>
               </div>
             </div>
             <div class="flex shrink-0 items-center gap-1">

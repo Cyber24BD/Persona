@@ -338,8 +338,8 @@
           <div class="flex items-center gap-3 px-5 py-2.5">
             <span class="flex h-7 w-8 shrink-0 items-center justify-center rounded-md bg-surface2 font-mono text-[11px] font-semibold text-ink2">{c.code}</span>
             <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-1.5"><span class="truncate text-[12.5px] font-medium text-ink">{c.name}</span>{#if c.isBase}<span class="chip chip-accent">Base</span>{/if}</div>
-              <div class="truncate text-[10.5px] text-muted">{c.symbol} · {c.decimals} decimals · {c.isBase ? "reporting currency" : c.rateSource === "missing" ? "no rate yet" : `1 ${c.code} = ${c.baseRate.toPrecision(5)} ${baseCurrency} · ${c.rateSource.replaceAll("_", " ")}`}</div>
+              <div class="flex flex-wrap items-center gap-1.5"><span class="min-w-0 break-words text-[12.5px] font-medium leading-snug text-ink" title={c.name}>{c.name}</span>{#if c.isBase}<span class="chip chip-accent">Base</span>{/if}</div>
+              <div class="mt-0.5 line-clamp-2 break-words text-[10.5px] leading-snug text-muted">{c.symbol} · {c.decimals} decimals · {c.isBase ? "reporting currency" : c.rateSource === "missing" ? "no rate yet" : `1 ${c.code} = ${c.baseRate.toPrecision(5)} ${baseCurrency} · ${c.rateSource.replaceAll("_", " ")}`}</div>
             </div>
             {#if !c.isBase}
               <button class="icon-btn !h-7 !w-7 hover:!border-bad/40 hover:!text-bad" aria-label="Delete currency {c.code}" onclick={() => (deletingCurrency = c)}><Trash2 size={12} /></button>

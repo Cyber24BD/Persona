@@ -441,20 +441,24 @@
 
     {#if weeklyNudge}
       <div class="border-b border-accent/25 bg-accentsoft/80" role="status">
-        <div class="mx-auto flex max-w-[1180px] flex-wrap items-center gap-3 px-4 py-2.5 min-[480px]:px-5 min-[900px]:px-7">
-          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface text-accent shadow-sm">
-            <Sparkles size={15} />
-          </span>
-          <div class="min-w-0 flex-1">
-            <div class="truncate text-[12.5px] font-semibold text-ink">{weeklyNudge.title}</div>
-            <div class="truncate text-[11px] text-muted">{weeklyNudge.message}{#if weeklyNudge.dueDate} · week ending {weeklyNudge.dueDate}{/if}</div>
+        <div class="mx-auto flex max-w-[1180px] flex-col gap-3 px-4 py-3 min-[480px]:px-5 min-[900px]:flex-row min-[900px]:items-center min-[900px]:px-7">
+          <div class="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface text-accent shadow-sm">
+              <Sparkles size={15} />
+            </span>
+            <div class="min-w-0 flex-1">
+              <div class="break-words text-[12.5px] font-semibold leading-snug text-ink">{weeklyNudge.title}</div>
+              <div class="mt-0.5 break-words text-[11px] leading-snug text-muted">{weeklyNudge.message}{#if weeklyNudge.dueDate} · week ending {weeklyNudge.dueDate}{/if}</div>
+            </div>
           </div>
-          <button class="btn-accent !h-8 shrink-0 !px-3 !text-xs" onclick={() => openWeeklyNudge()}>
-            Open weekly review
-          </button>
-          <button class="btn-ghost !h-8 !w-8 shrink-0 !px-0" aria-label="Dismiss weekly review reminder" onclick={() => (weeklyNudge = null)}>
-            <X size={15} />
-          </button>
+          <div class="flex shrink-0 items-center gap-2 min-[900px]:ml-auto">
+            <button class="btn-accent !h-8 min-w-0 flex-1 !px-3 !text-xs min-[900px]:flex-none" onclick={() => openWeeklyNudge()}>
+              Open weekly review
+            </button>
+            <button class="btn-ghost !h-8 !w-8 shrink-0 !px-0" aria-label="Dismiss weekly review reminder" onclick={() => (weeklyNudge = null)}>
+              <X size={15} />
+            </button>
+          </div>
         </div>
       </div>
     {/if}

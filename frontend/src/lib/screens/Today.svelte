@@ -408,17 +408,17 @@
             <div class="mt-2 space-y-2">
               {#each (mm.activeBudgets ?? []).slice(0, 3) as b (b.id)}
                 {@const meta = budgetStatusMeta(b.status)}
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="h-2 w-2 shrink-0 rounded-full" style="background:{b.color || '#4f46e5'}"></span>
+                <div class="flex min-w-0 items-start gap-2">
+                  <span class="mt-1 h-2 w-2 shrink-0 rounded-full" style="background:{b.color || '#4f46e5'}"></span>
                   <div class="min-w-0 flex-1">
                     <div class="flex flex-wrap items-center gap-1.5">
-                      <span class="truncate text-[12px] font-medium text-ink">{b.name}</span>
+                      <span class="min-w-0 break-words text-[12px] font-medium leading-snug text-ink" title={b.name}>{b.name}</span>
                       <span class="chip {meta.chip}">{meta.label}</span>
                       {#if b.activeNow}<span class="chip chip-accent">Now</span>{/if}
                     </div>
-                    <div class="truncate text-[10px] text-muted">{moneyFmt(b.spent, b.currency)} of {moneyFmt(b.effectiveAmount || b.amount, b.currency)} · {budgetWindowText(b)}</div>
+                    <div class="mt-0.5 break-words text-[10px] leading-snug text-muted">{moneyFmt(b.spent, b.currency)} of {moneyFmt(b.effectiveAmount || b.amount, b.currency)} · {budgetWindowText(b)}</div>
                   </div>
-                  <button class="btn-accent btn-sm !h-7 !px-2" onclick={() => openMoneyBudget(b)}><Zap size={12} /> Log</button>
+                  <button class="btn-accent btn-sm !h-7 !px-2 shrink-0" onclick={() => openMoneyBudget(b)}><Zap size={12} /> Log</button>
                 </div>
               {/each}
             </div>
@@ -434,13 +434,13 @@
           {:else}
             <div class="mt-2 space-y-2">
               {#each (mm.upcomingSubscriptions ?? []).slice(0, 3) as sub (sub.id)}
-                <div class="flex items-center gap-2">
-                  <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-tealsoft text-teal"><Repeat size={12} /></span>
+                <div class="flex min-w-0 items-start gap-2">
+                  <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-tealsoft text-teal"><Repeat size={12} /></span>
                   <div class="min-w-0 flex-1">
-                    <div class="truncate text-[12px] font-medium text-ink">{sub.name}</div>
-                    <div class="truncate text-[10px] text-muted">{shortDate(sub.nextBillingDate)} · cancel by {shortDate(sub.cancelDeadline)}</div>
+                    <div class="line-clamp-2 break-words text-[12px] font-medium leading-snug text-ink" title={sub.name}>{sub.name}</div>
+                    <div class="mt-0.5 break-words text-[10px] leading-snug text-muted">{shortDate(sub.nextBillingDate)} · cancel by {shortDate(sub.cancelDeadline)}</div>
                   </div>
-                  <span class="num shrink-0 text-[11.5px] font-medium text-ink">{moneyFmt(sub.amount, sub.currency)}</span>
+                  <span class="num shrink-0 whitespace-nowrap text-[11.5px] font-medium text-ink">{moneyFmt(sub.amount, sub.currency)}</span>
                 </div>
               {/each}
             </div>

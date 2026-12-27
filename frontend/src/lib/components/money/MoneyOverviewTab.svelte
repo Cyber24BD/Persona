@@ -70,14 +70,14 @@
           {@const meta = budgetStatusMeta(b.status)}
           {@const pct = Math.min(100, Math.max(0, b.percent ?? 0))}
           <div class="group relative overflow-hidden rounded-xl border border-line bg-surface2/30 p-4 transition hover:border-linestrong hover:bg-surface2/60" style="border-left:3px solid {b.color || '#4f46e5'}">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5">
+            <div class="flex min-w-0 items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5">
                   {#if b.categoryId > 0}<MoneyCategoryIcon icon={b.categoryIcon} color={b.categoryColor || b.color || "#4f46e5"} size={12} tile={22} rounded="rounded-[7px]" />{/if}
-                  <span class="truncate text-[13px] font-semibold text-ink">{b.name}</span>
+                  <span class="min-w-0 break-words text-[13px] font-semibold leading-snug text-ink" title={b.name}>{b.name}</span>
                   {#if b.activeNow}<span class="chip chip-accent">Now</span>{/if}
                 </div>
-                <p class="mt-0.5 truncate text-[10.5px] text-muted">{b.kind === "income" ? "Target" : "Budget"} · {budgetWindowText(b)}</p>
+                <p class="mt-0.5 break-words text-[10.5px] leading-snug text-muted">{b.kind === "income" ? "Target" : "Budget"} · {budgetWindowText(b)}</p>
               </div>
               <span class="chip {meta.chip} shrink-0">{meta.label}</span>
             </div>
@@ -144,8 +144,8 @@
             <div class="flex items-center gap-2.5">
               <span class="h-7 w-1.5 shrink-0 rounded-full" style="background:{w.color}"></span>
               <span class="min-w-0 flex-1">
-                <span class="block truncate text-[12.5px] font-medium text-ink">{w.name}</span>
-                <span class="block truncate text-[10.5px] text-muted">{w.kind} · {w.currency}</span>
+                <span class="block line-clamp-2 break-words text-[12.5px] font-medium leading-snug text-ink" title={w.name}>{w.name}</span>
+                <span class="mt-0.5 block break-words text-[10.5px] leading-snug text-muted">{w.kind} · {w.currency}</span>
               </span>
               <span class="text-right">
                 <span class="num block text-[12.5px] font-semibold {w.balance < 0 ? 'text-bad' : 'text-ink'}">{money(w.balance, w.currency)}</span>
@@ -176,8 +176,8 @@
             <div class="flex items-center gap-2.5">
               <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-tealsoft text-teal"><Repeat size={13} /></span>
               <span class="min-w-0 flex-1">
-                <span class="block truncate text-[12.5px] font-medium text-ink">{s.name}</span>
-                <span class="block truncate text-[10.5px] {due <= 3 ? 'text-warn' : 'text-muted'}">{due <= 0 ? "Renews today" : `Renews in ${due}d`} · cancel by {shortDate(s.cancelDeadline)}</span>
+                <span class="block line-clamp-2 break-words text-[12.5px] font-medium leading-snug text-ink" title={s.name}>{s.name}</span>
+                <span class="mt-0.5 block break-words text-[10.5px] leading-snug {due <= 3 ? 'text-warn' : 'text-muted'}">{due <= 0 ? "Renews today" : `Renews in ${due}d`} · cancel by {shortDate(s.cancelDeadline)}</span>
               </span>
               <span class="num text-[12px] font-medium text-ink">{money(s.amount, s.currency)}</span>
             </div>

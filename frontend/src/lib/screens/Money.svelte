@@ -262,17 +262,21 @@
   <!-- Auto-show banner when a budget window is active and user is on another tab -->
   {#if tonightBudgets.length > 0 && tab !== "overview" && tab !== "budgets"}
     {@const b = tonightBudgets[0]}
-    <div class="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-warn/25 bg-warnsoft/70 px-4 py-2.5">
-      <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface text-warn shadow-sm"><Zap size={15} /></span>
-      <div class="min-w-0 flex-1">
-        <div class="flex flex-wrap items-center gap-1.5 text-[12.5px] font-semibold text-ink">
-          <span class="truncate">{b.name}</span>
-          <span class="chip chip-warn">{b.activeNow ? "Active now" : "Upcoming"}</span>
+    <div class="mb-4 flex min-w-0 flex-col gap-3 rounded-xl border border-warn/25 bg-warnsoft/70 px-4 py-3 sm:flex-row sm:items-center">
+      <div class="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface text-warn shadow-sm"><Zap size={15} /></span>
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold text-ink">
+            <span class="min-w-0 break-words leading-snug" title={b.name}>{b.name}</span>
+            <span class="chip chip-warn shrink-0">{b.activeNow ? "Active now" : "Upcoming"}</span>
+          </div>
+          <div class="mt-1 break-words text-[11px] leading-snug text-muted" title={`${money(b.spent, b.currency)} of ${money(b.effectiveAmount || b.amount, b.currency)} · ${budgetWindowText(b)}`}>{money(b.spent, b.currency)} of {money(b.effectiveAmount || b.amount, b.currency)} · {budgetWindowText(b)}{tonightBudgets.length > 1 ? ` · +${tonightBudgets.length - 1} more` : ""}</div>
         </div>
-        <div class="truncate text-[11px] text-muted">{money(b.spent, b.currency)} of {money(b.effectiveAmount || b.amount, b.currency)} · {budgetWindowText(b)}{tonightBudgets.length > 1 ? ` · +${tonightBudgets.length - 1} more` : ""}</div>
       </div>
-      <button class="btn-accent btn-sm shrink-0" onclick={() => onBudgetQuick(b)}><Zap size={13} /> Log actual</button>
-      <button class="btn-secondary btn-sm shrink-0" onclick={() => selectTab("budgets")}>Budgets</button>
+      <div class="flex shrink-0 items-center gap-2 sm:ml-auto">
+        <button class="btn-accent btn-sm min-w-0 flex-1 sm:flex-none" onclick={() => onBudgetQuick(b)}><Zap size={13} /> Log actual</button>
+        <button class="btn-secondary btn-sm min-w-0 flex-1 sm:flex-none" onclick={() => selectTab("budgets")}>Budgets</button>
+      </div>
     </div>
   {/if}
 

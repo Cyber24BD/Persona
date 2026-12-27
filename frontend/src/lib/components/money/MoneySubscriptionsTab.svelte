@@ -253,12 +253,12 @@
               <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style="background:{s.color || '#0f7a7a'}1f;color:{s.color || '#0f7a7a'}"><Repeat size={16} /></span>
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-1.5">
-                  <h3 class="truncate text-[14px] font-semibold text-ink">{s.name}</h3>
+                  <h3 class="min-w-0 line-clamp-2 break-words text-[14px] font-semibold leading-snug text-ink" title={s.name}>{s.name}</h3>
                   <span class="chip {meta.chip}">{meta.label}</span>
                   {#if s.autoPost}<span class="chip chip-violet">Auto-post</span>{/if}
                   {#if s.notifyBeforeEnd && s.status === "active"}<span class="chip chip-teal"><BellRing size={10} /> Reminder</span>{/if}
                 </div>
-                <p class="mt-0.5 truncate text-[11px] text-muted">{subscriptionCycleLabel(s.cycle, s.intervalCount, s.customDays)}{s.walletName ? ` · ${s.walletName}` : ""}{s.categoryName ? ` · ${s.categoryName}` : ""}</p>
+                <p class="mt-0.5 line-clamp-2 break-words text-[11px] leading-snug text-muted" title={`${subscriptionCycleLabel(s.cycle, s.intervalCount, s.customDays)}${s.walletName ? ` · ${s.walletName}` : ""}${s.categoryName ? ` · ${s.categoryName}` : ""}`}>{subscriptionCycleLabel(s.cycle, s.intervalCount, s.customDays)}{s.walletName ? ` · ${s.walletName}` : ""}{s.categoryName ? ` · ${s.categoryName}` : ""}</p>
               </div>
             </div>
             <div class="shrink-0 text-right">

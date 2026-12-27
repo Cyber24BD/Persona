@@ -247,7 +247,7 @@
   .chip-teal,
   .chip-neutral,
   .chip-accent {
-    @apply inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium leading-4;
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-medium leading-4;
   }
   .chip-ok {
     @apply bg-oksoft text-ok;
