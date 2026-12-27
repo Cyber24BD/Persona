@@ -387,14 +387,27 @@
             {:else}
               <div class="mt-4 space-y-3">
                 {#each analysis.walletFlows as wf (wf.walletId)}
-                  <div class="rounded-xl border border-line bg-surface2/30 p-3">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="flex min-w-0 items-center gap-2"><span class="h-2.5 w-2.5 shrink-0 rounded-full" style="background:{wf.color}"></span><span class="truncate text-[12.5px] font-medium text-ink">{wf.name}</span><span class="text-[10px] text-muted">{wf.currency}</span></span>
-                      <span class="num shrink-0 text-[12px] font-semibold {wf.balance < 0 ? 'text-bad' : 'text-ink'}">{money(wf.balance, wf.currency)}</span>
+                  {@const bal = money(wf.balance, wf.currency)}
+                  {@const inc = money(wf.income, analysis.currency)}
+                  {@const out = money(wf.expense, analysis.currency)}
+                  <div class="min-w-0 rounded-xl border border-line bg-surface2/30 p-3">
+                    <div class="flex min-w-0 items-start justify-between gap-3">
+                      <div class="flex min-w-0 flex-1 items-center gap-2">
+                        <span class="h-2.5 w-2.5 shrink-0 rounded-full" style="background:{wf.color}"></span>
+                        <span class="min-w-0 truncate text-[12.5px] font-medium text-ink" title={wf.name}>{wf.name}</span>
+                        <span class="shrink-0 rounded-md bg-surface px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.06em] text-muted">{wf.currency}</span>
+                      </div>
+                      <span class="num min-w-0 max-w-[58%] truncate text-right text-[12px] font-semibold {wf.balance < 0 ? 'text-bad' : 'text-ink'}" title={bal}>{bal}</span>
                     </div>
-                    <div class="mt-2 grid grid-cols-2 gap-2 text-[11px]">
-                      <div><span class="text-muted">In </span><span class="num font-medium text-ok">{money(wf.income, analysis.currency)}</span></div>
-                      <div class="text-right"><span class="text-muted">Out </span><span class="num font-medium text-bad">{money(wf.expense, analysis.currency)}</span></div>
+                    <div class="mt-2.5 grid gap-1.5" style="grid-template-columns:repeat(auto-fit,minmax(132px,1fr))">
+                      <div class="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-line/70 bg-surface px-2.5 py-1.5">
+                        <span class="shrink-0 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">In</span>
+                        <span class="num min-w-0 truncate text-right text-[11.5px] font-semibold text-ok" title={inc}>{inc}</span>
+                      </div>
+                      <div class="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-line/70 bg-surface px-2.5 py-1.5">
+                        <span class="shrink-0 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Out</span>
+                        <span class="num min-w-0 truncate text-right text-[11.5px] font-semibold text-bad" title={out}>{out}</span>
+                      </div>
                     </div>
                   </div>
                 {/each}
