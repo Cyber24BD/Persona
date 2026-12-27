@@ -7,6 +7,7 @@
   import MoneyPlanTab from "../components/money/MoneyPlanTab.svelte";
   import MoneyAccountsTab from "../components/money/MoneyAccountsTab.svelte";
   import MoneySubscriptionsTab from "../components/money/MoneySubscriptionsTab.svelte";
+  import MoneyRecurringTab from "../components/money/MoneyRecurringTab.svelte";
   import MoneyInsightsTab from "../components/money/MoneyInsightsTab.svelte";
   import MoneyCategoriesTab from "../components/money/MoneyCategoriesTab.svelte";
   import MoneyCurrenciesTab from "../components/money/MoneyCurrenciesTab.svelte";
@@ -33,6 +34,7 @@
   import { toasts } from "../toast.svelte";
   import { money, budgetWindowText, todayISO } from "../money";
   import {
+    CalendarClock,
     CalendarRange,
     ChartColumn,
     ChartLine,
@@ -46,7 +48,7 @@
     Zap,
   } from "lucide-svelte";
 
-  type Tab = "overview" | "transactions" | "budgets" | "plan" | "accounts" | "subscriptions" | "insights" | "categories" | "currencies";
+  type Tab = "overview" | "transactions" | "budgets" | "plan" | "accounts" | "subscriptions" | "recurring" | "insights" | "categories" | "currencies";
 
   const tabs: { id: Tab; label: string; icon: any }[] = [
     { id: "overview", label: "Overview", icon: ChartColumn },
@@ -55,6 +57,7 @@
     { id: "plan", label: "Plan", icon: CalendarRange },
     { id: "accounts", label: "Accounts", icon: Landmark },
     { id: "subscriptions", label: "Subscriptions", icon: Repeat },
+    { id: "recurring", label: "Recurring", icon: CalendarClock },
     { id: "insights", label: "Insights", icon: ChartLine },
     { id: "categories", label: "Categories", icon: Coins },
     { id: "currencies", label: "Currencies", icon: CircleDollarSign },
@@ -328,6 +331,16 @@
         {refreshKey}
         wallets={activeWallets}
         categories={activeCategories}
+        currencies={activeCurrencies}
+        {baseCurrency}
+        {onRefresh}
+      />
+    {:else if tab === "recurring"}
+      <MoneyRecurringTab
+        {refreshKey}
+        wallets={activeWallets}
+        categories={activeCategories}
+        {budgets}
         currencies={activeCurrencies}
         {baseCurrency}
         {onRefresh}

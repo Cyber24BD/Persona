@@ -413,6 +413,46 @@ func (s *Service) GetPlan(start string, days int, currency string) (PlanResult, 
 		})
 	}
 
+	// Upcoming recurring income/expense occurrences inside the window. These are
+	// projected alongside subscription renewals and can be posted automatically
+	// or manually from the Recurring tab.
+	rules, err := s.ListRecurringRules(RecurringRuleFilter{Active: "active"})
+	if err != nil {
+		return PlanResult{}, err
+	}
+	for _, rule := range rules {
+		converted, _, _, _, ok := res.convert(rule.Amount, rule.Currency, cur)
+		if !ok {
+			return PlanResult{}, fmt.Errorf("no exchange rate from %s to %s", rule.Currency, cur)
+		}
+		date := rule.NextDate
+		for guard := 0; guard < 400 && date != "" && date <= endDate; guard++ {
+			if rule.EndDate != "" && date > rule.EndDate {
+				break
+			}
+			if date >= startDate {
+				kind := "recurring_expense"
+				note := "Recurring expense"
+				if rule.Kind == "income" {
+					kind = "recurring_income"
+					note = "Recurring income"
+				}
+				if rule.AutoPost {
+					note += " (auto-posted)"
+				}
+				subsByDate[date] = append(subsByDate[date], PlanAutoItem{
+					Kind: kind, SourceID: rule.ID, Title: rule.Name, Amount: res.round(cur, converted),
+					Currency: cur, Date: date, AffectsBalance: true, Note: note,
+				})
+			}
+			next := advanceRecurringDate(date, rule.Frequency, rule.IntervalCount, rule.CustomDays)
+			if next <= date {
+				break
+			}
+			date = next
+		}
+	}
+
 	budgets, err := s.ListBudgets()
 	if err != nil {
 		return PlanResult{}, err
@@ -472,7 +512,12 @@ func (s *Service) GetPlan(start string, days int, currency string) (PlanResult, 
 			}
 		}
 		for _, ev := range subsByDate[day] {
-			if ev.AffectsBalance {
+			if !ev.AffectsBalance {
+				continue
+			}
+			if ev.Kind == "recurring_income" {
+				inc += ev.Amount
+			} else {
 				exp += ev.Amount
 			}
 		}

@@ -188,10 +188,10 @@ func clearSpecs() []clearSpec {
 		{
 			key:         "money",
 			label:       "Money & budgets",
-			description: "Personal wallets, categories, transactions, transfers, budgets/envelopes, subscriptions and history, flexible plan items and money settings. The currency catalog and exchange rates stay.",
+			description: "Personal wallets, categories, transactions, transfers, budgets/envelopes, subscriptions and history, recurring income/expense rules, flexible plan items and money settings. The currency catalog and exchange rates stay.",
 			tables: []string{
 				"finance_subscription_history", "finance_plan_items", "finance_transfers", "finance_transactions",
-				"finance_subscriptions", "finance_budgets", "finance_categories", "finance_wallets",
+				"finance_recurring_rules", "finance_subscriptions", "finance_budgets", "finance_categories", "finance_wallets",
 			},
 			settingPrefix: "money_",
 			activity:      []string{"money"},

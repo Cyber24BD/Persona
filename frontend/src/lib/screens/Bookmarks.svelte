@@ -1196,7 +1196,7 @@
 >
   <!-- Left: library -->
   {#if !mobile || mobilePane === "library"}
-    <aside class="card flex min-h-0 flex-col overflow-hidden {mobile ? 'h-[calc(100dvh-260px)] min-h-[320px]' : ''}">
+    <aside class="card flex min-h-0 flex-col overflow-hidden {mobile ? 'mobile-pane-h' : ''}">
       <div class="flex items-center justify-between border-b border-line px-3 py-2.5">
         <div class="flex items-center gap-1.5">
           {#if mobile}
@@ -1397,7 +1397,7 @@
 
   <!-- Middle: bookmark list -->
   {#if !mobile || mobilePane === "list"}
-    <div class="card flex min-h-0 flex-col overflow-hidden {mobile ? 'h-[calc(100dvh-260px)] min-h-[320px]' : ''}">
+    <div class="card flex min-h-0 flex-col overflow-hidden {mobile ? 'mobile-pane-h' : ''}">
       <div class="border-b border-line p-2.5">
         <div class="flex items-center gap-2">
           {#if mobile}
@@ -1645,13 +1645,13 @@
   <!-- Right: bookmark detail -->
   {#if !mobile || mobilePane === "detail"}
     {#if detailLoading && !detail}
-      <section class="card flex min-h-0 flex-col gap-3 p-5 {mobile ? 'h-[calc(100dvh-260px)] min-h-[320px]' : ''}">
+      <section class="card flex min-h-0 flex-col gap-3 p-5 {mobile ? 'mobile-pane-h' : ''}">
         <div class="h-8 w-2/3 animate-pulse rounded-lg bg-surface2/60"></div>
         <div class="h-4 w-1/3 animate-pulse rounded bg-surface2/50"></div>
         <div class="mt-2 min-h-0 flex-1 animate-pulse rounded-lg bg-surface2/40"></div>
       </section>
     {:else if detailError && !detail}
-      <section class="card flex min-h-0 flex-col items-center justify-center gap-3 p-6 text-center {mobile ? 'h-[calc(100dvh-260px)] min-h-[320px]' : ''}">
+      <section class="card flex min-h-0 flex-col items-center justify-center gap-3 p-6 text-center {mobile ? 'mobile-pane-h' : ''}">
         <p class="text-[13px] text-bad">Could not load bookmark: {detailError}</p>
         {#if selectedId != null}
           <button class="btn-secondary btn-sm" onclick={() => void loadDetail(selectedId!)}>
@@ -1660,7 +1660,7 @@
         {/if}
       </section>
     {:else if detail}
-      <section class="card flex min-h-0 flex-col overflow-hidden {mobile ? 'h-[calc(100dvh-260px)] min-h-[320px]' : ''}">
+      <section class="card flex min-h-0 flex-col overflow-hidden {mobile ? 'mobile-pane-h' : ''}">
         <div class="min-h-0 flex-1 overflow-y-auto">
           {#if detail.imageUrl}
             <div class="h-36 w-full overflow-hidden border-b border-line bg-surface2">
@@ -1977,7 +1977,7 @@
         </div>
       </section>
     {:else}
-      <section class="card flex min-h-0 items-center justify-center {mobile ? 'h-[calc(100dvh-260px)] min-h-[320px]' : ''}">
+      <section class="card flex min-h-0 items-center justify-center {mobile ? 'mobile-pane-h' : ''}">
         <EmptyState
           icon={BookmarkIcon}
           title="No bookmark open"

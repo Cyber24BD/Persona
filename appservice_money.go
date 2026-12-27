@@ -383,6 +383,71 @@ func (s *MoneyService) ListSubscriptionHistory(subscriptionID int64, limit int) 
 	return s.rt.Money.ListSubscriptionHistory(subscriptionID, limit)
 }
 
+// --- Recurring income / expense rules ---
+
+func (s *MoneyService) ListRecurringRules(filter money.RecurringRuleFilter) ([]money.RecurringRule, error) {
+	return s.rt.Money.ListRecurringRules(filter)
+}
+
+func (s *MoneyService) GetRecurringRule(id int64) (money.RecurringRule, error) {
+	return s.rt.Money.GetRecurringRule(id)
+}
+
+func (s *MoneyService) CreateRecurringRule(in money.RecurringRuleInput) (money.RecurringRule, error) {
+	out, err := s.rt.Money.CreateRecurringRule(in)
+	if err != nil {
+		return money.RecurringRule{}, err
+	}
+	emitMoneyChanged("recurring_rule_created", out.ID)
+	return out, nil
+}
+
+func (s *MoneyService) UpdateRecurringRule(in money.RecurringRuleInput) (money.RecurringRule, error) {
+	out, err := s.rt.Money.UpdateRecurringRule(in)
+	if err != nil {
+		return money.RecurringRule{}, err
+	}
+	emitMoneyChanged("recurring_rule_updated", out.ID)
+	return out, nil
+}
+
+func (s *MoneyService) DeleteRecurringRule(id int64) error {
+	if err := s.rt.Money.DeleteRecurringRule(id); err != nil {
+		return err
+	}
+	emitMoneyChanged("recurring_rule_deleted", id)
+	return nil
+}
+
+func (s *MoneyService) SetRecurringRuleActive(id int64, active bool) (money.RecurringRule, error) {
+	out, err := s.rt.Money.SetRecurringRuleActive(id, active)
+	if err != nil {
+		return money.RecurringRule{}, err
+	}
+	emitMoneyChanged("recurring_rule_status", out.ID)
+	return out, nil
+}
+
+func (s *MoneyService) PostRecurringRule(id int64, date string) (money.RecurringPostResult, error) {
+	out, err := s.rt.Money.PostRecurringRule(id, date)
+	if err != nil {
+		return money.RecurringPostResult{}, err
+	}
+	emitMoneyChanged("recurring_rule_posted", out.Rule.ID)
+	return out, nil
+}
+
+func (s *MoneyService) ProcessDueRecurringRulesNow() (int, error) {
+	n, err := s.rt.Money.ProcessDueRecurringRulesAt(time.Now())
+	if err != nil {
+		return n, err
+	}
+	if n > 0 {
+		emitMoneyChanged("recurring_posted", 0)
+	}
+	return n, nil
+}
+
 // --- Flexible plan ---
 
 func (s *MoneyService) GetPlan(start string, days int, currency string) (money.PlanResult, error) {

@@ -717,9 +717,15 @@ func (s *Service) RunScheduledAt(now time.Time) ([]Reminder, int) {
 	if posted > 0 {
 		s.emitChanged("subscription_posted", 0)
 	}
+	postedRules, _ := s.ProcessDueRecurringRulesAt(now)
+	if postedRules > 0 {
+		s.emitChanged("recurring_posted", 0)
+	}
 	subReminders, _ := s.CheckSubscriptionRemindersAt(now)
+	recurringReminders, _ := s.CheckRecurringRuleRemindersAt(now)
 	budgetReminders, _ := s.CheckBudgetRemindersAt(now)
 	reminders = append(reminders, subReminders...)
+	reminders = append(reminders, recurringReminders...)
 	reminders = append(reminders, budgetReminders...)
 	for _, r := range reminders {
 		s.emitReminder(r)

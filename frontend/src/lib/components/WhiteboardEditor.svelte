@@ -1810,14 +1810,14 @@
 />
 
 {#if loading}
-  <div class="flex h-dvh items-center justify-center bg-bg text-ink">
+  <div class="flex app-shell items-center justify-center bg-bg text-ink">
     <div class="flex flex-col items-center gap-3 text-muted">
       <LoaderCircle size={26} class="animate-spin" />
       <span class="text-[13px]">Opening whiteboard…</span>
     </div>
   </div>
 {:else if loadError || !detail}
-  <div class="flex h-dvh items-center justify-center bg-bg px-6 text-ink">
+  <div class="flex app-shell items-center justify-center bg-bg px-6 text-ink">
     <div class="card max-w-md p-6 text-center">
       <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-badsoft text-bad">
         <TriangleAlert size={20} />
@@ -1831,7 +1831,7 @@
     </div>
   </div>
 {:else}
-  <div class="flex h-dvh flex-col bg-bg text-ink">
+  <div class="flex app-shell flex-col bg-bg text-ink">
     <header class="flex min-h-14 shrink-0 flex-wrap items-center gap-1.5 border-b border-line bg-surface px-2 py-1.5 sm:flex-nowrap sm:gap-2 sm:px-3 sm:py-0">
       <button class="btn-ghost !h-8 shrink-0 !px-2" onclick={onclose} title="Back to whiteboards" aria-label="Back to whiteboards">
         <ArrowLeft size={16} />

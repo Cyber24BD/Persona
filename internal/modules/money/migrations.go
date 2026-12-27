@@ -300,4 +300,44 @@ INSERT OR IGNORE INTO settings(key, value) VALUES
 	('money_last_rate_sync_error', '');
 `,
 	},
+	{
+		Version: 2,
+		Name:    "money: recurring income and expense rules",
+		SQL: `
+CREATE TABLE IF NOT EXISTS finance_recurring_rules (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	name TEXT NOT NULL,
+	kind TEXT NOT NULL DEFAULT 'expense' CHECK (kind IN ('income', 'expense')),
+	amount REAL NOT NULL CHECK (amount > 0),
+	currency TEXT NOT NULL REFERENCES finance_currencies(code),
+	wallet_id INTEGER REFERENCES finance_wallets(id) ON DELETE SET NULL,
+	category_id INTEGER REFERENCES finance_categories(id) ON DELETE SET NULL,
+	budget_id INTEGER REFERENCES finance_budgets(id) ON DELETE SET NULL,
+	frequency TEXT NOT NULL DEFAULT 'monthly' CHECK (frequency IN ('daily', 'weekly', 'monthly', 'quarterly', 'semiannual', 'yearly', 'custom')),
+	interval_count INTEGER NOT NULL DEFAULT 1,
+	custom_days INTEGER NOT NULL DEFAULT 0,
+	start_date TEXT NOT NULL,
+	next_date TEXT NOT NULL,
+	end_date TEXT NOT NULL DEFAULT '',
+	auto_post INTEGER NOT NULL DEFAULT 1,
+	reminder_days INTEGER NOT NULL DEFAULT 3,
+	notify INTEGER NOT NULL DEFAULT 1,
+	active INTEGER NOT NULL DEFAULT 1,
+	notes TEXT NOT NULL DEFAULT '',
+	color TEXT NOT NULL DEFAULT '#4f46e5',
+	icon TEXT NOT NULL DEFAULT '',
+	reminder_fired_for TEXT NOT NULL DEFAULT '',
+	last_posted_date TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_finance_recurring_active_next ON finance_recurring_rules(active, next_date);
+CREATE INDEX IF NOT EXISTS idx_finance_recurring_auto_next ON finance_recurring_rules(active, auto_post, next_date);
+CREATE INDEX IF NOT EXISTS idx_finance_recurring_wallet ON finance_recurring_rules(wallet_id);
+CREATE INDEX IF NOT EXISTS idx_finance_recurring_category ON finance_recurring_rules(category_id);
+
+ALTER TABLE finance_transactions ADD COLUMN recurring_rule_id INTEGER REFERENCES finance_recurring_rules(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_finance_tx_recurring_rule ON finance_transactions(recurring_rule_id);
+`,
+	},
 }

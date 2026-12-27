@@ -6,6 +6,8 @@ import type {
   CategoryInput,
   PlanItem,
   PlanItemInput,
+  RecurringRule,
+  RecurringRuleInput,
   Settings,
   Subscription,
   SubscriptionInput,
@@ -39,6 +41,16 @@ export const budgetPeriods = [
 ];
 
 export const subscriptionCycles = [
+  { id: "weekly", label: "Weekly" },
+  { id: "monthly", label: "Monthly" },
+  { id: "quarterly", label: "Quarterly" },
+  { id: "semiannual", label: "Every 6 months" },
+  { id: "yearly", label: "Yearly" },
+  { id: "custom", label: "Custom days" },
+];
+
+export const recurringFrequencies = [
+  { id: "daily", label: "Every N days (daily)" },
   { id: "weekly", label: "Weekly" },
   { id: "monthly", label: "Monthly" },
   { id: "quarterly", label: "Quarterly" },
@@ -184,9 +196,10 @@ export function budgetWindowText(b: BudgetStatus): string {
 
 export function subscriptionCycleLabel(cycle: string, interval = 1, customDays = 0): string {
   const count = interval > 0 ? interval : 1;
-  const unit: Record<string, string> = { weekly: "week", monthly: "month", quarterly: "quarter", semiannual: "6 months", yearly: "year", custom: "days" };
+  const unit: Record<string, string> = { daily: "day", weekly: "week", monthly: "month", quarterly: "quarter", semiannual: "6 months", yearly: "year", custom: "days" };
   if (cycle === "custom") return `every ${(customDays || 30) * count} days`;
-  return count === 1 ? `every ${unit[cycle] ?? cycle}` : `every ${count} ${unit[cycle] ?? cycle}s`;
+  if (count === 1) return cycle === "daily" ? "every day" : `every ${unit[cycle] ?? cycle}`;
+  return `every ${count} ${unit[cycle] ?? cycle}s`;
 }
 
 export function subscriptionStatusMeta(status: string): { label: string; chip: string } {
@@ -386,6 +399,58 @@ export function subscriptionToInput(s: Subscription): SubscriptionInput {
     notes: s.notes,
     color: s.color,
     icon: s.icon,
+  };
+}
+
+export function defaultRecurringInput(currency = "USD", walletId = 0): RecurringRuleInput {
+  return {
+    id: 0,
+    name: "",
+    kind: "expense",
+    amount: 0,
+    currency,
+    walletId,
+    categoryId: 0,
+    budgetId: 0,
+    frequency: "monthly",
+    intervalCount: 1,
+    customDays: 0,
+    startDate: todayISO(),
+    nextDate: todayISO(),
+    endDate: "",
+    autoPost: true,
+    reminderDays: 2,
+    notify: true,
+    active: true,
+    notes: "",
+    color: "#4f46e5",
+    icon: "",
+  };
+}
+
+export function recurringToInput(r: RecurringRule): RecurringRuleInput {
+  return {
+    id: r.id,
+    name: r.name,
+    kind: r.kind,
+    amount: r.amount,
+    currency: r.currency,
+    walletId: r.walletId,
+    categoryId: r.categoryId,
+    budgetId: r.budgetId,
+    frequency: r.frequency,
+    intervalCount: r.intervalCount,
+    customDays: r.customDays,
+    startDate: r.startDate,
+    nextDate: r.nextDate,
+    endDate: r.endDate,
+    autoPost: r.autoPost,
+    reminderDays: r.reminderDays,
+    notify: r.notify,
+    active: r.active,
+    notes: r.notes,
+    color: r.color,
+    icon: r.icon,
   };
 }
 

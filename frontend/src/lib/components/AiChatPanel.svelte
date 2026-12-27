@@ -329,9 +329,9 @@
   <!-- Messages -->
   <div
     bind:this={scrollEl}
-    class="{compact
+    class="ai-chat-messages {compact
       ? 'max-h-[46vh] min-h-[140px]'
-      : 'min-h-[300px] flex-1'} space-y-3.5 overflow-y-auto rounded-lg border border-line bg-bg/40 p-3.5"
+      : 'min-h-[180px] flex-1 sm:min-h-[300px]'} space-y-3.5 overflow-y-auto rounded-lg border border-line bg-bg/40 p-3.5"
   >
     {#if visible.length === 0 && !ai.running}
       <div class="flex h-full min-h-[140px] flex-col items-center justify-center gap-2 px-4 text-center">

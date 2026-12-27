@@ -272,9 +272,11 @@
                     </div>
                   {/each}
                   {#each day.autoItems ?? [] as ev (ev.kind + ev.sourceId + ev.title)}
+                    {@const isRecurring = ev.kind.startsWith("recurring_")}
+                    {@const isIncome = ev.kind === "recurring_income"}
                     <div class="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-line px-3 py-2">
-                      <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md {ev.kind === 'subscription' ? 'bg-tealsoft text-teal' : 'bg-warnsoft text-warn'}">
-                        {#if ev.kind === "subscription"}<Repeat size={12} />{:else}<Clock size={12} />{/if}
+                      <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md {ev.kind === 'subscription' ? 'bg-tealsoft text-teal' : isIncome ? 'bg-oksoft text-ok' : isRecurring ? 'bg-badsoft text-bad' : 'bg-warnsoft text-warn'}">
+                        {#if ev.kind === "subscription" || isRecurring}<Repeat size={12} />{:else}<Clock size={12} />{/if}
                       </span>
                       <div class="min-w-0 flex-1">
                         <div class="truncate text-[12px] font-medium text-ink">{ev.title}</div>
@@ -282,6 +284,8 @@
                       </div>
                       {#if ev.kind === "subscription" && ev.amount > 0}
                         <div class="num shrink-0 text-[12px] font-medium text-bad">−{money(ev.amount, ev.currency)}</div>
+                      {:else if isRecurring && ev.amount > 0}
+                        <div class="num shrink-0 text-[12px] font-medium {isIncome ? 'text-ok' : 'text-bad'}">{isIncome ? "+" : "−"}{money(ev.amount, ev.currency)}</div>
                       {/if}
                     </div>
                   {/each}

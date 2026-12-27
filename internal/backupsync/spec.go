@@ -73,6 +73,7 @@ var tableOrder = []string{
 	"finance_budgets",
 	"finance_subscriptions",
 	"finance_subscription_history",
+	"finance_recurring_rules",
 	"finance_transactions",
 	"finance_transfers",
 	"finance_plan_items",
@@ -330,12 +331,28 @@ func buildSpecs() []*Spec {
 			},
 		},
 		{
+			Name:   "finance_recurring_rules",
+			Module: "money",
+			LocalOnly: []string{
+				"reminder_fired_for",
+			},
+			InsertDefaults: map[string]any{
+				"reminder_fired_for": "",
+			},
+			Refs: []RefSpec{
+				{Column: "wallet_id", Kind: RefForeignKey, Table: "finance_wallets", Nullable: true},
+				{Column: "category_id", Kind: RefForeignKey, Table: "finance_categories", Nullable: true},
+				{Column: "budget_id", Kind: RefForeignKey, Table: "finance_budgets", Nullable: true},
+			},
+		},
+		{
 			Name:   "finance_transactions",
 			Module: "money",
 			Refs: []RefSpec{
 				{Column: "wallet_id", Kind: RefForeignKey, Table: "finance_wallets", Required: true},
 				{Column: "category_id", Kind: RefForeignKey, Table: "finance_categories", Nullable: true},
 				{Column: "budget_id", Kind: RefForeignKey, Table: "finance_budgets", Nullable: true},
+				{Column: "recurring_rule_id", Kind: RefForeignKey, Table: "finance_recurring_rules", Nullable: true},
 			},
 		},
 		{

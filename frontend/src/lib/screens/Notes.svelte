@@ -848,7 +848,7 @@
 
 <svelte:window onclick={() => (openMenu = null)} />
 
-<PageHeader eyebrow="Work" title="Notes" subtitle="Notes, ideas and brainstorm boards.">
+<PageHeader eyebrow="Work" title="Notes" subtitle="Notes, ideas and brainstorm boards." className="notes-page-header">
   {#snippet actions()}
     <button class="btn-secondary" onclick={() => (graphOpen = true)} title="Visualize notes and wiki links">
       <Network size={15} /> Graph
@@ -926,7 +926,7 @@
 >
   <!-- Left: library -->
   {#if !mobile || mobilePane === "library"}
-  <aside class="card flex min-h-0 flex-col overflow-hidden {mobile ? 'h-[calc(100dvh-260px)] min-h-[320px]' : ''}">
+  <aside class="card flex min-h-0 flex-col overflow-hidden {mobile ? 'mobile-pane-h' : ''}">
     <div class="flex items-center justify-between border-b border-line px-3 py-2.5">
       <div class="flex items-center gap-1.5">
         {#if mobile}
@@ -1026,7 +1026,7 @@
 
   {#if !boardMode && (!mobile || mobilePane === "list")}
     <!-- Middle: note list -->
-    <div class="card flex min-h-0 flex-col overflow-hidden {mobile ? 'h-[calc(100dvh-260px)] min-h-[320px]' : ''}">
+    <div class="card flex min-h-0 flex-col overflow-hidden {mobile ? 'mobile-pane-h' : ''}">
       <div class="border-b border-line p-2.5">
         <div class="flex items-center gap-2">
           {#if mobile}
@@ -1125,13 +1125,13 @@
   <!-- Right: editor or board -->
   {#if !mobile || mobilePane === "editor"}
   {#if detailLoading && !detail}
-    <section class="card flex min-h-0 flex-col gap-3 p-5 {mobile ? 'h-[calc(100dvh-260px)] min-h-[320px]' : ''}">
+    <section class="card flex min-h-0 flex-col gap-3 p-5 {mobile ? 'mobile-pane-h' : ''}">
       <div class="h-8 w-2/3 animate-pulse rounded-lg bg-surface2/60"></div>
       <div class="h-4 w-1/3 animate-pulse rounded bg-surface2/50"></div>
       <div class="mt-2 min-h-0 flex-1 animate-pulse rounded-lg bg-surface2/40"></div>
     </section>
   {:else if detailError && !detail}
-    <section class="card flex min-h-0 flex-col items-center justify-center gap-3 p-6 text-center {mobile ? 'h-[calc(100dvh-260px)] min-h-[320px]' : ''}">
+    <section class="card flex min-h-0 flex-col items-center justify-center gap-3 p-6 text-center {mobile ? 'mobile-pane-h' : ''}">
       <p class="text-[13px] text-bad">Could not load note: {detailError}</p>
       {#if selectedId != null}
         <button class="btn-secondary btn-sm" onclick={() => void selectNote(selectedId!)}>
@@ -1140,7 +1140,7 @@
       {/if}
     </section>
   {:else if detail}
-    <section class="card flex min-h-0 flex-col overflow-hidden {mobile ? 'h-[calc(100dvh-260px)] min-h-[320px]' : ''}">
+    <section class="card flex min-h-0 flex-col overflow-hidden {mobile ? 'mobile-pane-h' : ''}">
       <!-- Title header -->
       <div class="flex items-start gap-2 border-b border-line px-4 pb-3 pt-3 min-[900px]:gap-3 min-[900px]:px-5 min-[900px]:pt-4">
         {#if mobile}
@@ -1221,10 +1221,10 @@
       {/if}
 
       <!-- Footer meta -->
-      <div class="border-t border-line bg-surface px-4 py-3">
-        <div class="flex flex-wrap items-center gap-2">
+      <div class="notes-editor-footer shrink-0 border-t border-line bg-surface px-3 py-2 sm:px-4 sm:py-3">
+        <div class="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto overscroll-x-contain sm:flex-wrap sm:overflow-x-visible">
           <select
-            class="input !h-8 !w-[142px] !py-0 !pl-2.5 !pr-7 !text-[12px]"
+            class="input !h-8 !w-[128px] shrink-0 !py-0 !pl-2.5 !pr-7 !text-[12px] sm:!w-[142px]"
             value={noteNotebookId}
             aria-label="Notebook"
             onchange={onNotebookChange}
@@ -1235,7 +1235,7 @@
             {/each}
           </select>
           <input
-            class="input !h-8 min-w-[150px] flex-1 !py-0 !text-[12px]"
+            class="input !h-8 !w-[156px] min-w-[120px] flex-none !py-0 !text-[12px] sm:!w-auto sm:min-w-[150px] sm:flex-1"
             value={tagsInput}
             placeholder="tags, comma separated"
             aria-label="Tags"
@@ -1244,19 +1244,19 @@
             onkeydown={onTagsKeydown}
           />
           {#if detail.note.type === "note"}
-            <label class="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-[6px] border border-line bg-surface px-2 text-[11px] text-muted" title="Note color">
+            <label class="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-[6px] border border-line bg-surface px-1.5 text-[11px] text-muted" title="Note color">
               <input
                 type="color"
-                class="h-8 w-8 cursor-pointer border-0 bg-transparent p-0"
+                class="h-7 w-7 cursor-pointer border-0 bg-transparent p-0"
                 value={noteColor || "#b83a6b"}
                 aria-label="Note color"
                 onchange={onColorChange}
               />
-              Color
+              <span class="hidden sm:inline">Color</span>
             </label>
           {/if}
           <button
-            class="btn-ghost !h-8 !px-2 {detailsOpen ? '!bg-surface2 !text-ink' : ''}"
+            class="btn-ghost !h-8 shrink-0 whitespace-nowrap !px-2 {detailsOpen ? '!bg-surface2 !text-ink' : ''}"
             aria-expanded={detailsOpen}
             aria-label="Links and backlinks"
             title="Links and backlinks"
@@ -1268,13 +1268,13 @@
               <span class="num rounded bg-surface2 px-1 text-[10px]">{entityLinks.length + wikiLinks.length + backlinks.length}</span>
             {/if}
           </button>
-          <button class="btn-ghost !h-8 !px-2" title="Link to a project, task or note" onclick={() => (linkModalFor = detail?.note.id ?? null)}>
+          <button class="btn-ghost !h-8 shrink-0 whitespace-nowrap !px-2" title="Link to a project, task or note" onclick={() => (linkModalFor = detail?.note.id ?? null)}>
             <Plus size={13} /> Link
           </button>
         </div>
 
         {#if detail.note.type === "note"}
-          <div class="mt-2.5 flex flex-wrap items-center gap-2">
+          <div class="mt-2 flex items-center gap-2 overflow-x-auto overscroll-x-contain no-scrollbar">
             <VoiceRecorder
               transcribe={false}
               compact
@@ -1282,7 +1282,7 @@
               disabled={attaching}
               onAudio={addAudioMemo}
             />
-            <span class="text-[10.5px] text-muted">Record or upload an audio memo</span>
+            <span class="hidden shrink-0 text-[10.5px] text-muted sm:inline">Record or upload an audio memo</span>
           </div>
         {/if}
 
@@ -1412,7 +1412,7 @@
       </div>
     </section>
   {:else}
-    <section class="card flex min-h-0 items-center justify-center {mobile ? 'h-[calc(100dvh-260px)] min-h-[320px]' : ''}">
+    <section class="card flex min-h-0 items-center justify-center {mobile ? 'mobile-pane-h' : ''}">
       <EmptyState
         icon={NotebookPen}
         title="No note open"

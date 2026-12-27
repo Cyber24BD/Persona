@@ -384,36 +384,41 @@
 </script>
 
 <div class="flex min-h-0 flex-1 flex-col">
-  <div class="flex flex-wrap items-center gap-0.5 border-b border-line bg-surface px-3 py-1.5" role="toolbar" aria-label="Markdown formatting">
-    <button type="button" class="btn-ghost !h-8 !min-w-8 !px-1.5 !text-[11px] font-semibold" title="Heading 1" aria-label="Heading 1" disabled={preview} onmousedown={keepSelection} onclick={() => toggleHeading(1)}>H1</button>
-    <button type="button" class="btn-ghost !h-8 !min-w-8 !px-1.5 !text-[11px] font-semibold" title="Heading 2" aria-label="Heading 2" disabled={preview} onmousedown={keepSelection} onclick={() => toggleHeading(2)}>H2</button>
-    <button type="button" class="btn-ghost !h-8 !min-w-8 !px-1.5 !text-[11px] font-semibold" title="Heading 3" aria-label="Heading 3" disabled={preview} onmousedown={keepSelection} onclick={() => toggleHeading(3)}>H3</button>
-    <span class="mx-1 h-4 w-px bg-line"></span>
-    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Bold (Ctrl+B)" aria-label="Bold" disabled={preview} onmousedown={keepSelection} onclick={() => exec("bold")}><Bold size={14} /></button>
-    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Italic (Ctrl+I)" aria-label="Italic" disabled={preview} onmousedown={keepSelection} onclick={() => exec("italic")}><Italic size={14} /></button>
-    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Inline code (Ctrl+E)" aria-label="Inline code" disabled={preview} onmousedown={keepSelection} onclick={wrapInlineCode}><Code size={14} /></button>
-    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Link" aria-label="Insert link" disabled={preview} onmousedown={keepSelection} onclick={openLinkPanel}><Link size={14} /></button>
-    <span class="mx-1 h-4 w-px bg-line"></span>
-    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Bullet list" aria-label="Bullet list" disabled={preview} onmousedown={keepSelection} onclick={() => exec("insertUnorderedList")}><List size={14} /></button>
-    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Numbered list" aria-label="Numbered list" disabled={preview} onmousedown={keepSelection} onclick={() => exec("insertOrderedList")}><ListOrdered size={14} /></button>
-    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Checkbox" aria-label="Checkbox" disabled={preview} onmousedown={keepSelection} onclick={toggleTaskList}><SquareCheck size={14} /></button>
-    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Quote" aria-label="Quote" disabled={preview} onmousedown={keepSelection} onclick={() => toggleBlock("blockquote")}><Quote size={14} /></button>
-    <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Code block" aria-label="Code block" disabled={preview} onmousedown={keepSelection} onclick={() => toggleBlock("pre")}><SquareCode size={14} /></button>
-    {#if onlink}
-      <span class="mx-1 h-4 w-px bg-line"></span>
-      <button type="button" class="btn-ghost !h-8 !min-w-8 !px-1.5" title="Link to a project, task or note" aria-label="Link to a record" onclick={() => onlink?.()}><Link2 size={14} /><span class="hidden sm:inline">Link</span></button>
-    {/if}
-    {#if onattach}
-      <button type="button" class="btn-ghost !h-8 !min-w-8 !px-1.5" title="Attach a file (up to 25 MB)" aria-label="Attach file" disabled={attaching} onclick={() => fileEl?.click()}>
-        {#if attaching}<LoaderCircle size={14} class="animate-spin" />{:else}<Paperclip size={14} />{/if}
-        <span class="hidden sm:inline">{attaching ? "Adding…" : "Attach"}</span>
-      </button>
-      <input bind:this={fileEl} type="file" class="hidden" onchange={handleFile} />
-    {/if}
+  <div class="flex shrink-0 items-center gap-1 border-b border-line bg-surface py-1.5 pl-2 pr-1.5" role="toolbar" aria-label="Markdown formatting">
+    <div class="no-scrollbar flex min-w-0 flex-1 items-center overflow-x-auto overscroll-x-contain" role="group" aria-label="Formatting tools">
+      <div class="flex shrink-0 items-center gap-0.5">
+        <button type="button" class="btn-ghost !h-8 !min-w-8 !px-1.5 !text-[11px] font-semibold" title="Heading 1" aria-label="Heading 1" disabled={preview} onmousedown={keepSelection} onclick={() => toggleHeading(1)}>H1</button>
+        <button type="button" class="btn-ghost !h-8 !min-w-8 !px-1.5 !text-[11px] font-semibold" title="Heading 2" aria-label="Heading 2" disabled={preview} onmousedown={keepSelection} onclick={() => toggleHeading(2)}>H2</button>
+        <button type="button" class="btn-ghost !h-8 !min-w-8 !px-1.5 !text-[11px] font-semibold" title="Heading 3" aria-label="Heading 3" disabled={preview} onmousedown={keepSelection} onclick={() => toggleHeading(3)}>H3</button>
+        <span class="mx-0.5 h-4 w-px shrink-0 bg-line"></span>
+        <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Bold (Ctrl+B)" aria-label="Bold" disabled={preview} onmousedown={keepSelection} onclick={() => exec("bold")}><Bold size={14} /></button>
+        <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Italic (Ctrl+I)" aria-label="Italic" disabled={preview} onmousedown={keepSelection} onclick={() => exec("italic")}><Italic size={14} /></button>
+        <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Inline code (Ctrl+E)" aria-label="Inline code" disabled={preview} onmousedown={keepSelection} onclick={wrapInlineCode}><Code size={14} /></button>
+        <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Link" aria-label="Insert link" disabled={preview} onmousedown={keepSelection} onclick={openLinkPanel}><Link size={14} /></button>
+        <span class="mx-0.5 h-4 w-px shrink-0 bg-line"></span>
+        <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Bullet list" aria-label="Bullet list" disabled={preview} onmousedown={keepSelection} onclick={() => exec("insertUnorderedList")}><List size={14} /></button>
+        <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Numbered list" aria-label="Numbered list" disabled={preview} onmousedown={keepSelection} onclick={() => exec("insertOrderedList")}><ListOrdered size={14} /></button>
+        <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Checkbox" aria-label="Checkbox" disabled={preview} onmousedown={keepSelection} onclick={toggleTaskList}><SquareCheck size={14} /></button>
+        <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Quote" aria-label="Quote" disabled={preview} onmousedown={keepSelection} onclick={() => toggleBlock("blockquote")}><Quote size={14} /></button>
+        <button type="button" class="btn-ghost !h-8 !w-8 !px-0" title="Code block" aria-label="Code block" disabled={preview} onmousedown={keepSelection} onclick={() => toggleBlock("pre")}><SquareCode size={14} /></button>
+        {#if onlink}
+          <span class="mx-0.5 h-4 w-px shrink-0 bg-line"></span>
+          <button type="button" class="btn-ghost !h-8 !min-w-8 !px-1.5" title="Link to a project, task or note" aria-label="Link to a record" onclick={() => onlink?.()}><Link2 size={14} /><span class="hidden sm:inline">Link</span></button>
+        {/if}
+        {#if onattach}
+          <button type="button" class="btn-ghost !h-8 !min-w-8 !px-1.5" title="Attach a file (up to 25 MB)" aria-label="Attach file" disabled={attaching} onclick={() => fileEl?.click()}>
+            {#if attaching}<LoaderCircle size={14} class="animate-spin" />{:else}<Paperclip size={14} />{/if}
+            <span class="hidden sm:inline">{attaching ? "Adding…" : "Attach"}</span>
+          </button>
+          <input bind:this={fileEl} type="file" class="hidden" onchange={handleFile} />
+        {/if}
+      </div>
+    </div>
 
+    <span class="h-5 w-px shrink-0 bg-line"></span>
     <button
       type="button"
-      class="btn-ghost !ml-auto !h-8 !px-2 {preview ? '!bg-accentsoft !text-accent' : ''}"
+      class="btn-ghost !h-8 shrink-0 !px-2 {preview ? '!bg-accentsoft !text-accent' : ''}"
       title={preview ? "Back to editing" : "Preview note"}
       aria-label={preview ? "Back to editing" : "Preview note"}
       aria-pressed={preview}
@@ -422,18 +427,18 @@
         preview = !preview;
       }}
     >
-      {#if preview}<Pencil size={14} /><span>Edit</span>{:else}<Eye size={14} /><span>Preview</span>{/if}
+      {#if preview}<Pencil size={14} /><span class="hidden min-[340px]:inline">Edit</span>{:else}<Eye size={14} /><span class="hidden min-[340px]:inline">Preview</span>{/if}
     </button>
   </div>
 
   {#if linkPanelOpen}
-    <div class="border-b border-line bg-surface2/40 px-3 py-2">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Link</span>
+    <div class="shrink-0 border-b border-line bg-surface2/40 px-2.5 py-2">
+      <div class="flex items-center gap-1.5">
+        <span class="hidden shrink-0 text-[11px] font-semibold uppercase tracking-[0.1em] text-muted sm:inline">Link</span>
         <input
-          class="input !h-8 min-w-[140px] flex-1 !py-0 !text-[12px]"
+          class="input !h-8 min-w-0 flex-1 !px-2 !py-0 !text-[12px]"
           bind:value={linkText}
-          placeholder="Link text"
+          placeholder="Text"
           aria-label="Link text"
           onkeydown={(e) => {
             if (e.key === "Enter") {
@@ -443,7 +448,7 @@
           }}
         />
         <input
-          class="input !h-8 min-w-[160px] flex-1 !py-0 !text-[12px]"
+          class="input !h-8 min-w-0 flex-[1.35] !px-2 !py-0 !text-[12px]"
           bind:value={linkUrl}
           placeholder="https://example.com"
           aria-label="Link URL"
@@ -454,15 +459,15 @@
             } else if (e.key === "Escape") closeLinkPanel();
           }}
         />
-        <button type="button" class="btn-accent btn-sm" onclick={applyLink}><Check size={13} /> Insert</button>
-        <button type="button" class="btn-ghost !h-8 !w-8 !px-0" aria-label="Cancel link" title="Cancel" onclick={closeLinkPanel}><X size={13} /></button>
+        <button type="button" class="btn-accent btn-sm shrink-0 !px-2" onclick={applyLink} aria-label="Insert link" title="Insert link"><Check size={13} /><span class="hidden min-[380px]:inline">Insert</span></button>
+        <button type="button" class="btn-ghost !h-8 !w-8 shrink-0 !px-0" aria-label="Cancel link" title="Cancel" onclick={closeLinkPanel}><X size={13} /></button>
       </div>
     </div>
   {/if}
 
-  <div class="min-h-0 flex-1 overflow-y-auto">
+  <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
     {#if preview}
-      <div class="px-6 py-5">
+      <div class="px-4 py-4 sm:px-6 sm:py-5">
         {#if body.trim()}
           <MarkdownView content={body} onWikiLink={onwikilink} />
         {:else}
@@ -472,7 +477,7 @@
     {:else}
       <div
         bind:this={editorEl}
-        class="markdown-body md-editor min-h-full bg-transparent px-6 py-5 text-[14px] leading-relaxed text-ink outline-none"
+        class="markdown-body md-editor min-h-full bg-transparent px-4 py-4 text-[14px] leading-relaxed text-ink outline-none sm:px-6 sm:py-5"
         contenteditable="true"
         role="textbox"
         tabindex="0"

@@ -468,6 +468,83 @@ type SubscriptionChargeResult struct {
 	Transaction  Transaction  `json:"transaction"`
 }
 
+// --- Recurring income / expense rules ---
+
+// RecurringRule is a scheduled personal income or expense (salary, rent,
+// utility bill, allowance…) that can auto-post or be posted manually.
+type RecurringRule struct {
+	ID              int64   `json:"id"`
+	Name            string  `json:"name"`
+	Kind            string  `json:"kind"` // income | expense
+	Amount          float64 `json:"amount"`
+	Currency        string  `json:"currency"`
+	WalletID        int64   `json:"walletId"`
+	WalletName      string  `json:"walletName"`
+	CategoryID      int64   `json:"categoryId"`
+	CategoryName    string  `json:"categoryName"`
+	CategoryColor   string  `json:"categoryColor"`
+	BudgetID        int64   `json:"budgetId"`
+	BudgetName      string  `json:"budgetName"`
+	Frequency       string  `json:"frequency"` // daily, weekly, monthly, quarterly, semiannual, yearly, custom
+	IntervalCount   int     `json:"intervalCount"`
+	CustomDays      int     `json:"customDays"`
+	StartDate       string  `json:"startDate"`
+	NextDate        string  `json:"nextDate"`
+	EndDate         string  `json:"endDate"`
+	AutoPost        bool    `json:"autoPost"`
+	ReminderDays    int     `json:"reminderDays"`
+	Notify          bool    `json:"notify"`
+	Active          bool    `json:"active"`
+	Notes           string  `json:"notes"`
+	Color           string  `json:"color"`
+	Icon            string  `json:"icon"`
+	LastPostedDate  string  `json:"lastPostedDate"`
+	DaysUntilDue    int     `json:"daysUntilDue"`
+	MonthlyCurrency float64 `json:"monthlyCurrency"`
+	MonthlyBase     float64 `json:"monthlyBase"`
+	YearlyBase      float64 `json:"yearlyBase"`
+	CreatedAt       string  `json:"createdAt"`
+	UpdatedAt       string  `json:"updatedAt"`
+}
+
+// RecurringRuleInput creates or updates a recurring rule.
+type RecurringRuleInput struct {
+	ID            int64   `json:"id"`
+	Name          string  `json:"name"`
+	Kind          string  `json:"kind"`
+	Amount        float64 `json:"amount"`
+	Currency      string  `json:"currency"`
+	WalletID      int64   `json:"walletId"`
+	CategoryID    int64   `json:"categoryId"`
+	BudgetID      int64   `json:"budgetId"`
+	Frequency     string  `json:"frequency"`
+	IntervalCount int     `json:"intervalCount"`
+	CustomDays    int     `json:"customDays"`
+	StartDate     string  `json:"startDate"`
+	NextDate      string  `json:"nextDate"`
+	EndDate       string  `json:"endDate"`
+	AutoPost      bool    `json:"autoPost"`
+	ReminderDays  int     `json:"reminderDays"`
+	Notify        bool    `json:"notify"`
+	Active        bool    `json:"active"`
+	Notes         string  `json:"notes"`
+	Color         string  `json:"color"`
+	Icon          string  `json:"icon"`
+}
+
+// RecurringRuleFilter filters recurring rules.
+type RecurringRuleFilter struct {
+	Kind   string `json:"kind"`
+	Active string `json:"active"`
+	Search string `json:"search"`
+}
+
+// RecurringPostResult is returned when a recurring occurrence is posted.
+type RecurringPostResult struct {
+	Rule        RecurringRule `json:"rule"`
+	Transaction Transaction   `json:"transaction"`
+}
+
 // --- Flexible plan ---
 
 // PlanItem is one planned income or expense on a future (or current) date.
@@ -748,6 +825,7 @@ type ExportFile struct {
 	Budgets             []ExportBudget        `json:"budgets"`
 	Subscriptions       []ExportSubscription  `json:"subscriptions"`
 	SubscriptionHistory []SubscriptionHistory `json:"subscriptionHistory"`
+	RecurringRules      []ExportRecurringRule `json:"recurringRules"`
 	Transactions        []ExportTransaction   `json:"transactions"`
 	Transfers           []ExportTransfer      `json:"transfers"`
 	PlanItems           []ExportPlanItem      `json:"planItems"`
@@ -845,6 +923,34 @@ type ExportSubscription struct {
 	CancelledAt     string  `json:"cancelledAt"`
 	CreatedAt       string  `json:"createdAt"`
 	UpdatedAt       string  `json:"updatedAt"`
+}
+
+// ExportRecurringRule is a portable recurring income/expense rule.
+type ExportRecurringRule struct {
+	ID             int64   `json:"id"`
+	Name           string  `json:"name"`
+	Kind           string  `json:"kind"`
+	Amount         float64 `json:"amount"`
+	Currency       string  `json:"currency"`
+	WalletID       int64   `json:"walletId"`
+	CategoryID     int64   `json:"categoryId"`
+	BudgetID       int64   `json:"budgetId"`
+	Frequency      string  `json:"frequency"`
+	IntervalCount  int     `json:"intervalCount"`
+	CustomDays     int     `json:"customDays"`
+	StartDate      string  `json:"startDate"`
+	NextDate       string  `json:"nextDate"`
+	EndDate        string  `json:"endDate"`
+	AutoPost       bool    `json:"autoPost"`
+	ReminderDays   int     `json:"reminderDays"`
+	Notify         bool    `json:"notify"`
+	Active         bool    `json:"active"`
+	Notes          string  `json:"notes"`
+	Color          string  `json:"color"`
+	Icon           string  `json:"icon"`
+	LastPostedDate string  `json:"lastPostedDate"`
+	CreatedAt      string  `json:"createdAt"`
+	UpdatedAt      string  `json:"updatedAt"`
 }
 
 // ExportTransaction is a portable transaction.

@@ -111,6 +111,13 @@ func (s *Service) BuildExport() (ExportFile, error) {
 		return out, err
 	}
 	out.SubscriptionHistory = hist
+	rules, err := s.ListRecurringRules(RecurringRuleFilter{})
+	if err != nil {
+		return out, err
+	}
+	for _, r := range rules {
+		out.RecurringRules = append(out.RecurringRules, ExportRecurringRule{ID: r.ID, Name: r.Name, Kind: r.Kind, Amount: r.Amount, Currency: r.Currency, WalletID: r.WalletID, CategoryID: r.CategoryID, BudgetID: r.BudgetID, Frequency: r.Frequency, IntervalCount: r.IntervalCount, CustomDays: r.CustomDays, StartDate: r.StartDate, NextDate: r.NextDate, EndDate: r.EndDate, AutoPost: r.AutoPost, ReminderDays: r.ReminderDays, Notify: r.Notify, Active: r.Active, Notes: r.Notes, Color: r.Color, Icon: r.Icon, LastPostedDate: r.LastPostedDate, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt})
+	}
 	txs, err := s.allTransactions(TransactionFilter{Sort: "date_asc"})
 	if err != nil {
 		return out, err
@@ -285,7 +292,7 @@ func (s *Service) importReplace(file ExportFile, res *ImportResult) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	for _, table := range []string{"finance_subscription_history", "finance_plan_items", "finance_transfers", "finance_transactions", "finance_subscriptions", "finance_budgets", "finance_categories", "finance_wallets", "finance_rates", "finance_currencies"} {
+	for _, table := range []string{"finance_subscription_history", "finance_plan_items", "finance_transfers", "finance_transactions", "finance_recurring_rules", "finance_subscriptions", "finance_budgets", "finance_categories", "finance_wallets", "finance_rates", "finance_currencies"} {
 		if _, err := tx.Exec(`DELETE FROM ` + table); err != nil {
 			return fmt.Errorf("clear %s: %w", table, err)
 		}
@@ -479,6 +486,50 @@ func (s *Service) importReplace(file ExportFile, res *ImportResult) error {
 			res.Created++
 		}
 	}
+	validRule := map[int64]bool{}
+	walletExists := map[int64]bool{}
+	for _, w := range file.Wallets {
+		if w.ID > 0 {
+			walletExists[w.ID] = true
+		}
+	}
+	for _, r := range file.RecurringRules {
+		cur := strings.ToUpper(strings.TrimSpace(r.Currency))
+		if r.Name == "" || r.Amount <= 0 || !validDate(r.StartDate) || !validDate(r.NextDate) || !resolver.has(cur) {
+			res.Failed++
+			addImportMessage(res, "recurring rule %q skipped: invalid data", r.Name)
+			continue
+		}
+		freq := r.Frequency
+		if freq != "daily" && freq != "weekly" && freq != "monthly" && freq != "quarterly" && freq != "semiannual" && freq != "yearly" && freq != "custom" {
+			freq = "monthly"
+		}
+		kind := r.Kind
+		if kind != "income" && kind != "expense" {
+			kind = "expense"
+		}
+		walletID := int64(0)
+		if r.WalletID > 0 && walletExists[r.WalletID] {
+			walletID = r.WalletID
+		}
+		catID := int64(0)
+		if r.CategoryID > 0 && inserted[r.CategoryID] {
+			catID = r.CategoryID
+		}
+		budgetID := int64(0)
+		if r.BudgetID > 0 && validBudget[r.BudgetID] {
+			budgetID = r.BudgetID
+		}
+		if _, err := tx.Exec(`INSERT INTO finance_recurring_rules(id, name, kind, amount, currency, wallet_id, category_id, budget_id, frequency, interval_count, custom_days, start_date, next_date, end_date, auto_post, reminder_days, notify, active, notes, color, icon, last_posted_date, created_at, updated_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			r.ID, r.Name, kind, r.Amount, cur, nullID(walletID), nullID(catID), nullID(budgetID), freq, maxInt(r.IntervalCount, 1), r.CustomDays, r.StartDate, r.NextDate, r.EndDate, boolInt(r.AutoPost), r.ReminderDays, boolInt(r.Notify), boolInt(r.Active), r.Notes, cleanColor(r.Color, "#4f46e5"), r.Icon, r.LastPostedDate, validExportTimestamp(r.CreatedAt), validExportTimestamp(r.UpdatedAt)); err != nil {
+			res.Failed++
+			addImportMessage(res, "recurring rule %q skipped: %v", r.Name, err)
+			continue
+		}
+		validRule[r.ID] = true
+		res.Created++
+	}
+	_ = validRule
 	txMap := map[int64]int64{}
 	for _, t := range file.Transactions {
 		kind := strings.ToLower(t.Kind)
@@ -901,6 +952,46 @@ func (s *Service) importMerge(file ExportFile, res *ImportResult) error {
 			localSub, defaultString(h.Kind, "updated"), h.OldAmount, h.NewAmount, h.OldCycle, h.NewCycle, h.Message, validExportTimestamp(h.CreatedAt)); err != nil {
 			res.Skipped++
 		}
+	}
+	// Recurring rules by lower(name)+start_date+frequency.
+	for _, r := range file.RecurringRules {
+		cur := strings.ToUpper(strings.TrimSpace(r.Currency))
+		freq := r.Frequency
+		if freq != "daily" && freq != "weekly" && freq != "monthly" && freq != "quarterly" && freq != "semiannual" && freq != "yearly" && freq != "custom" {
+			freq = "monthly"
+		}
+		if r.Name == "" || r.Amount <= 0 || !resolver.has(cur) || !validDate(r.StartDate) || !validDate(r.NextDate) {
+			res.Skipped++
+			continue
+		}
+		var existingID int64
+		err := tx.QueryRow(`SELECT id FROM finance_recurring_rules WHERE LOWER(name) = LOWER(?) AND start_date = ? AND frequency = ? ORDER BY id LIMIT 1`, r.Name, r.StartDate, freq).Scan(&existingID)
+		if err == nil {
+			res.Skipped++
+			continue
+		}
+		if err != sql.ErrNoRows {
+			return err
+		}
+		var walletID, catID, budgetID int64
+		if w, ok := walletMap[r.WalletID]; ok {
+			walletID = w
+		}
+		if c, ok := catMap[r.CategoryID]; ok {
+			catID = c
+		}
+		if b, ok := budgetMap[r.BudgetID]; ok {
+			budgetID = b
+		}
+		kind := r.Kind
+		if kind != "income" && kind != "expense" {
+			kind = "expense"
+		}
+		if _, err := tx.Exec(`INSERT INTO finance_recurring_rules(name, kind, amount, currency, wallet_id, category_id, budget_id, frequency, interval_count, custom_days, start_date, next_date, end_date, auto_post, reminder_days, notify, active, notes, color, icon, last_posted_date, created_at, updated_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			r.Name, kind, r.Amount, cur, nullID(walletID), nullID(catID), nullID(budgetID), freq, maxInt(r.IntervalCount, 1), r.CustomDays, r.StartDate, r.NextDate, r.EndDate, boolInt(r.AutoPost), r.ReminderDays, boolInt(r.Notify), boolInt(r.Active), r.Notes, cleanColor(r.Color, "#4f46e5"), r.Icon, r.LastPostedDate, now, now); err != nil {
+			return err
+		}
+		res.Created++
 	}
 	// Existing transaction hashes for dedupe.
 	hashes := map[string]bool{}

@@ -330,9 +330,9 @@
 <svelte:window {onkeydown} />
 
 {#if app.paletteOpen}
-  <div class="modal-backdrop !items-start !pt-[12vh]" role="presentation">
+  <div class="command-palette modal-backdrop !items-start !pt-[12vh]" role="presentation">
     <button class="absolute inset-0 h-full w-full cursor-default" tabindex="-1" aria-label="Close command palette" onclick={() => (app.paletteOpen = false)}></button>
-    <div class="relative w-full max-w-[580px] overflow-hidden rounded-[12px] border border-line bg-surface shadow-pop" role="dialog" aria-modal="true" aria-label="Search and commands">
+    <div class="command-palette-panel relative w-full max-w-[580px] rounded-[12px] border border-line bg-surface shadow-pop" role="dialog" aria-modal="true" aria-label="Search and commands">
       <div class="flex items-center gap-2.5 border-b border-line px-4">
         {#if searchBusy}
           <Loader2 size={16} class="shrink-0 animate-spin text-accent" aria-hidden="true" />
@@ -363,7 +363,7 @@
           >{f.label}</button>
         {/each}
       </div>
-      <div class="max-h-[46vh] overflow-y-auto p-2 sm:max-h-[52vh]">
+      <div class="command-palette-results p-2">
         {#if filtered.length === 0}
           <div class="px-3 py-8 text-center text-[13px] text-muted" role="status">
             {#if searchError && query.trim().length >= 2}

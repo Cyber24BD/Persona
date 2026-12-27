@@ -551,6 +551,111 @@ func registerMoneyTools(reg *ai.Registry, svc *money.Service) {
 		},
 	})
 
+	// --- Recurring income / expense rules ---
+
+	addRead(reg, "money_list_recurring_rules", "money",
+		"List recurring personal income/expense rules (salary, rent, bills, allowances) with next due date, frequency, auto-post, reminder settings and normalized monthly/yearly base cost. Optional kind (income/expense), active (active/inactive) and search.",
+		s(map[string]string{"kind": tString, "active": tString, "search": tString}),
+		func(ctx context.Context, raw json.RawMessage) (any, error) {
+			var f money.RecurringRuleFilter
+			if err := decodeArgs(raw, &f); err != nil {
+				return nil, err
+			}
+			return svc.ListRecurringRules(f)
+		})
+	addCreate(reg, "money_create_recurring_rule", "money",
+		"Create a recurring income or expense rule. kind income/expense, amount + currency, frequency daily/weekly/monthly/quarterly/semiannual/yearly/custom (+customDays), intervalCount (default 1), startDate, nextDate (default startDate), endDate optional, walletId/categoryId/budgetId optional, autoPost (auto-create a transaction when due), reminderDays 0-60 + notify (upcoming reminder), notes/color/icon. New rules start active.",
+		s(map[string]string{
+			"name": tString, "kind": tString, "amount": tNumber, "currency": tString, "walletId": tInteger,
+			"categoryId": tInteger, "budgetId": tInteger, "frequency": tString, "intervalCount": tInteger,
+			"customDays": tInteger, "startDate": tString, "nextDate": tString, "endDate": tString,
+			"autoPost": tBool, "reminderDays": tInteger, "notify": tBool, "notes": tString, "color": tString, "icon": tString,
+		}, "name", "amount"),
+		svc.CreateRecurringRule, undoDelete(svc.DeleteRecurringRule))
+	addUpdate(reg, "money_update_recurring_rule", "money",
+		"Update a recurring income/expense rule. Send id plus fields to change. active false pauses it. Editing resets its pending reminder so it can notify again.",
+		s(map[string]string{
+			"id": tInteger, "name": tString, "kind": tString, "amount": tNumber, "currency": tString, "walletId": tInteger,
+			"categoryId": tInteger, "budgetId": tInteger, "frequency": tString, "intervalCount": tInteger,
+			"customDays": tInteger, "startDate": tString, "nextDate": tString, "endDate": tString,
+			"autoPost": tBool, "reminderDays": tInteger, "notify": tBool, "active": tBool, "notes": tString, "color": tString, "icon": tString,
+		}, "id"),
+		svc.UpdateRecurringRule, svc.GetRecurringRule)
+	addDelete(reg, "money_delete_recurring_rule", "money",
+		"Delete a recurring rule. Transactions already posted stay in the ledger and lose the rule link. Always asks approval.",
+		s(map[string]string{"id": tInteger}, "id"), svc.DeleteRecurringRule, svc.GetRecurringRule, svc.CreateRecurringRule)
+	reg.MustRegister(ai.Tool{
+		Name: "money_set_recurring_rule_active", Module: "money", Kind: ai.KindWrite,
+		Description: "Pause or resume a recurring income/expense rule (active true/false).",
+		InputSchema: s(map[string]string{"id": tInteger, "active": tBool}, "id", "active"),
+		Handler: func(ctx context.Context, raw json.RawMessage) (any, error) {
+			var in struct {
+				ID     int64 `json:"id"`
+				Active bool  `json:"active"`
+			}
+			if err := decodeArgs(raw, &in); err != nil {
+				return nil, err
+			}
+			if in.ID <= 0 {
+				return nil, errors.New("id is required")
+			}
+			return svc.SetRecurringRuleActive(in.ID, in.Active)
+		},
+		Snapshot: func(ctx context.Context, raw json.RawMessage) (json.RawMessage, error) {
+			r, err := svc.GetRecurringRule(idFrom(raw))
+			if err != nil {
+				return nil, err
+			}
+			return json.Marshal(r)
+		},
+		Undo: func(ctx context.Context, before, after json.RawMessage) error {
+			var prev money.RecurringRule
+			if err := json.Unmarshal(before, &prev); err != nil {
+				return errors.New("cannot read previous recurring rule")
+			}
+			_, err := svc.SetRecurringRuleActive(prev.ID, prev.Active)
+			return err
+		},
+	})
+	reg.MustRegister(ai.Tool{
+		Name: "money_post_recurring_rule", Module: "money", Kind: ai.KindWrite,
+		Description: "Post the next occurrence of a recurring rule as a real transaction and advance its schedule by one cycle. Optional date is the ledger date (defaults to today).",
+		InputSchema: s(map[string]string{"id": tInteger, "date": tString}, "id"),
+		Handler: func(ctx context.Context, raw json.RawMessage) (any, error) {
+			var in struct {
+				ID   int64  `json:"id"`
+				Date string `json:"date"`
+			}
+			if err := decodeArgs(raw, &in); err != nil {
+				return nil, err
+			}
+			if in.ID <= 0 {
+				return nil, errors.New("id is required")
+			}
+			return svc.PostRecurringRule(in.ID, in.Date)
+		},
+		Snapshot: func(ctx context.Context, raw json.RawMessage) (json.RawMessage, error) {
+			r, err := svc.GetRecurringRule(idFrom(raw))
+			if err != nil {
+				return nil, err
+			}
+			return json.Marshal(r)
+		},
+		Undo: func(ctx context.Context, before, after json.RawMessage) error {
+			var res money.RecurringPostResult
+			if err := json.Unmarshal(after, &res); err == nil && res.Transaction.ID > 0 {
+				_ = svc.DeleteTransaction(res.Transaction.ID)
+			}
+			var prev money.RecurringRule
+			if err := json.Unmarshal(before, &prev); err != nil {
+				return errors.New("cannot read previous recurring rule")
+			}
+			in := money.RecurringRuleInput{ID: prev.ID, Name: prev.Name, Kind: prev.Kind, Amount: prev.Amount, Currency: prev.Currency, WalletID: prev.WalletID, CategoryID: prev.CategoryID, BudgetID: prev.BudgetID, Frequency: prev.Frequency, IntervalCount: prev.IntervalCount, CustomDays: prev.CustomDays, StartDate: prev.StartDate, NextDate: prev.NextDate, EndDate: prev.EndDate, AutoPost: prev.AutoPost, ReminderDays: prev.ReminderDays, Notify: prev.Notify, Active: prev.Active, Notes: prev.Notes, Color: prev.Color, Icon: prev.Icon}
+			_, err := svc.UpdateRecurringRule(in)
+			return err
+		},
+	})
+
 	// --- Flexible plan ---
 
 	addCreate(reg, "money_create_plan_item", "money", "Add a planned income or expense for a future/current date. date, kind income/expense, title, amount, currency (default wallet/base), optional walletId, categoryId, budgetId, notes. Status starts planned.",

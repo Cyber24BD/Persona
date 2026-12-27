@@ -37,7 +37,7 @@
 <svelte:window {onkeydown} />
 
 {#if open}
-  <div class="fixed inset-0 z-40 flex justify-end">
+  <div class="app-viewport-fixed fixed inset-0 z-40 flex justify-end">
     <button class="absolute inset-0 h-full w-full cursor-default bg-ink/35 backdrop-blur-sm" tabindex="-1" aria-label="Close panel" onclick={onclose}></button>
     <div class="relative flex h-full max-w-[calc(100vw-2rem)] flex-col border-l border-line bg-surface shadow-pop {width}" role="dialog" aria-modal="true" aria-label={title}>
       <div class="flex items-start justify-between gap-3 border-b border-line px-5 py-4">

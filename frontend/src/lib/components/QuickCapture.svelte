@@ -521,7 +521,7 @@
 
 {#if app.quickCaptureOpen}
   <div
-    class="fixed inset-0 z-[60] flex items-start justify-center bg-ink/40 px-3 pb-4 pt-[6vh] backdrop-blur-sm sm:px-4 sm:pt-[11vh]"
+    class="quick-capture-overlay app-viewport-fixed fixed inset-0 z-[60] flex items-start justify-center bg-ink/40 px-3 pb-4 pt-[6vh] backdrop-blur-sm sm:px-4 sm:pt-[11vh]"
     role="presentation"
   >
     <button
@@ -531,7 +531,7 @@
       onclick={close}
     ></button>
     <div
-      class="relative w-full max-w-[680px] overflow-hidden rounded-[16px] border border-line bg-surface shadow-pop"
+      class="quick-capture-panel relative w-full max-w-[680px] rounded-[16px] border border-line bg-surface shadow-pop"
       role="dialog"
       aria-modal="true"
       aria-label="Quick capture"

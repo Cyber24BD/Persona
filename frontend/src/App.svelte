@@ -326,12 +326,12 @@
 <svelte:window {onkeydown} />
 
 {#if lock.loading}
-  <div class="flex h-dvh items-center justify-center bg-bg text-[12px] text-muted">Unlocking Persona…</div>
+  <div class="app-shell flex items-center justify-center bg-bg text-[12px] text-muted">Unlocking Persona…</div>
 {:else if lock.status?.locked}
   <LockScreen />
 {:else}
 
-<div class="flex h-dvh min-h-0 bg-bg text-ink">
+<div class="app-shell flex min-h-0 bg-bg text-ink">
   <!-- Desktop sidebar (>= 900px) -->
   <aside class="hidden w-[248px] shrink-0 flex-col border-r border-line bg-surface min-[900px]:flex">
     <SidebarContent />
@@ -405,7 +405,7 @@
           <span class="mx-1 h-4 w-px bg-line"></span>
           <span class="inline-flex items-center gap-1.5 font-mono text-[11px]">
             <CircleDot size={12} class={app.status?.serverRunning ? "text-ok" : "text-muted"} />
-            v{app.status?.version ?? "0.1.0"}
+            v{app.status?.version ?? "0.2.0"}
           </span>
         </div>
       </div>
@@ -461,9 +461,9 @@
     {#if whiteboardEditor}
       <Whiteboards />
     {:else}
-      <div class={app.screen === "notes" || app.screen === "bookmarks" || app.screen === "library"
+      <div class="screen-{app.screen} min-w-0 {app.screen === "notes" || app.screen === "bookmarks" || app.screen === "library"
         ? "w-full px-4 py-5 pb-24 min-[480px]:px-5 min-[900px]:px-7 min-[900px]:py-7 min-[900px]:pb-7"
-        : "mx-auto max-w-[1180px] px-4 py-5 pb-24 min-[480px]:px-5 min-[900px]:px-7 min-[900px]:py-7 min-[900px]:pb-7"}>
+        : "mx-auto max-w-[1180px] px-4 py-5 pb-24 min-[480px]:px-5 min-[900px]:px-7 min-[900px]:py-7 min-[900px]:pb-7"}">
         {#if app.screen === "today"}
           <Today />
         {:else if app.screen === "planner"}

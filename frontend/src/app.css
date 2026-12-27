@@ -32,6 +32,16 @@
   --teal-soft: #e0f3f3;
   --shadow-card: 0 1px 0 rgba(23, 24, 26, 0.04), 0 1px 2px rgba(23, 24, 26, 0.04);
   --shadow-pop: 0 24px 60px -12px rgba(23, 24, 26, 0.28), 0 2px 6px rgba(23, 24, 26, 0.08);
+  /* Set by src/lib/keyboard.ts from window.visualViewport. */
+  --app-height: 100dvh;
+  --layout-height: 100dvh;
+  --vv-top: 0px;
+  --keyboard-inset: 0px;
+  --mobile-chrome-h: 260px;
+}
+
+.keyboard-open {
+  --mobile-chrome-h: 168px;
 }
 
 .dark {
@@ -110,6 +120,11 @@
   body,
   #app {
     height: 100%;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
   }
   body {
     background: var(--bg);
@@ -118,6 +133,7 @@
     font-feature-settings: "cv11", "ss01";
     -webkit-font-smoothing: antialiased;
     overscroll-behavior: none;
+    overflow-x: hidden;
   }
   button {
     -webkit-tap-highlight-color: transparent;
@@ -149,15 +165,24 @@
   button:disabled {
     cursor: not-allowed;
   }
+  input,
+  textarea,
+  select,
+  [contenteditable="true"] {
+    scroll-margin-top: 72px;
+    scroll-margin-bottom: 24px;
+  }
 }
 
 @layer components {
   .card {
     @apply rounded-[10px] border border-line bg-surface;
     box-shadow: var(--shadow-card);
+    min-width: 0;
   }
   .card-flat {
     @apply rounded-[10px] border border-line bg-surface;
+    min-width: 0;
   }
   .eyebrow {
     @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-muted;
@@ -258,13 +283,32 @@
     @apply px-4 py-3 text-[13px] align-middle;
   }
   .modal-backdrop {
-    @apply fixed inset-0 z-40 flex items-center justify-center bg-ink/35 p-4 backdrop-blur-sm;
+    @apply fixed inset-0 z-40 flex items-center justify-center bg-ink/35 p-3 backdrop-blur-sm;
+    top: var(--vv-top, 0px);
+    bottom: auto;
+    height: var(--app-height, 100dvh);
+    max-height: var(--app-height, 100dvh);
+    overflow: hidden;
   }
   .modal-panel {
     @apply w-full rounded-[10px] border border-line bg-surface p-6;
-    max-height: 90vh;
-    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(var(--app-height, 100dvh) - 1.5rem);
+    overflow: hidden;
     box-shadow: var(--shadow-pop);
+  }
+  .modal-body {
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-right: 2px;
+  }
+  .modal-footer {
+    flex-shrink: 0;
   }
   .num {
     font-variant-numeric: tabular-nums;
@@ -279,8 +323,121 @@
   }
 }
 
+/* App shell + keyboard-aware helpers (unlayered so they win over utilities). */
+.app-shell {
+  height: var(--app-height, 100dvh);
+  min-height: 0;
+}
+
+.app-viewport-fixed {
+  top: var(--vv-top, 0px);
+  bottom: auto;
+  height: var(--app-height, 100dvh);
+  max-height: var(--app-height, 100dvh);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.quick-capture-panel {
+  max-height: calc(var(--app-height, 100dvh) - 2rem);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.command-palette-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(var(--app-height, 100dvh) - 2rem);
+  overflow: hidden;
+}
+.command-palette-results {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* While a soft keyboard is open, pin every full-screen overlay to the visible
+   visual viewport, hide the bottom tab bar and compact top spacing. */
+.keyboard-open .fixed.inset-0 {
+  top: var(--vv-top, 0px);
+  bottom: auto;
+  height: var(--app-height, 100dvh);
+  max-height: var(--app-height, 100dvh);
+}
+.keyboard-open nav.fixed.inset-x-0.bottom-0 {
+  display: none;
+}
+.keyboard-open .command-palette {
+  padding-top: 0.5rem !important;
+}
+.keyboard-open .quick-capture-overlay {
+  padding-top: 0.5rem !important;
+}
+
+.ai-conversation-card {
+  height: 600px;
+}
+
 /* Mobile / Android phone and small tablet layout (desktop starts at 900px) */
 @media (max-width: 899px) {
+  .ai-conversation-card {
+    height: min(600px, calc(var(--app-height, 100dvh) - 250px));
+    min-height: 300px;
+  }
+  .keyboard-open .screen-ai .page-header {
+    display: none;
+  }
+  .keyboard-open .screen-ai {
+    padding-top: 0.5rem !important;
+    padding-bottom: 0.5rem !important;
+  }
+  .keyboard-open .screen-ai .ai-sessions {
+    display: none;
+  }
+  .keyboard-open .screen-ai .ai-conversation-card {
+    height: calc(var(--app-height, 100dvh) - 136px);
+    min-height: 170px;
+  }
+  .keyboard-open .screen-ai .ai-chat-messages {
+    min-height: 60px !important;
+  }
+  .mobile-pane-h {
+    height: calc(var(--app-height, 100dvh) - var(--mobile-chrome-h, 260px));
+    min-height: 220px;
+  }
+  .keyboard-open .mobile-pane-h {
+    min-height: 160px;
+  }
+  /* Inside the Notes editor the page header is redundant while typing. */
+  .keyboard-open .screen-notes {
+    padding-top: 0.5rem !important;
+    padding-bottom: 0.5rem !important;
+  }
+  .keyboard-open .screen-notes .notes-page-header {
+    display: none;
+  }
+  .keyboard-open .screen-notes .mobile-pane-h {
+    height: calc(var(--app-height, 100dvh) - 92px);
+    min-height: 150px;
+  }
+  .keyboard-open .modal-backdrop {
+    padding-bottom: 0.5rem;
+  }
+  .keyboard-open .modal-footer {
+    padding-top: 0.5rem;
+  }
   .page-title {
     font-size: 22px;
   }
@@ -295,9 +452,12 @@
   .modal-panel {
     width: 100%;
     max-width: 100%;
-    max-height: 92dvh;
+    max-height: calc(var(--app-height, 100dvh) - 0.5rem);
     padding: 1rem;
     border-radius: 14px;
+  }
+  .modal-body {
+    padding-right: 1px;
   }
   .th,
   .td {

@@ -6,15 +6,17 @@
     title,
     subtitle = "",
     actions,
+    className = "",
   }: {
     eyebrow: string;
     title: string;
     subtitle?: string;
     actions?: Snippet;
+    className?: string;
   } = $props();
 </script>
 
-<header class="mb-7 flex flex-wrap items-end justify-between gap-4">
+<header class="page-header mb-7 flex flex-wrap items-end justify-between gap-4 {className}">
   <div class="min-w-0">
     <div class="eyebrow">{eyebrow}</div>
     <h1 class="page-title mt-1">{title}</h1>

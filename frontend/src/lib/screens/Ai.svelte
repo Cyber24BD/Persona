@@ -484,7 +484,7 @@
 {#if ai.tab === "chat"}
   <div class="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
     <!-- Sessions -->
-    <aside class="card flex max-h-[640px] flex-col overflow-hidden">
+    <aside class="ai-sessions card flex max-h-[640px] flex-col overflow-hidden">
       <div class="flex items-center justify-between border-b border-line px-3 py-2.5">
         <span class="eyebrow">Chats</span>
         <button class="btn-ghost !h-8 !w-8 !px-0" onclick={() => void ai.newChat()} title="New chat" aria-label="New chat">
@@ -512,7 +512,7 @@
     </aside>
 
     <!-- Conversation -->
-    <div class="card flex h-[600px] min-w-0 flex-col p-4">
+    <div class="ai-conversation-card card flex min-w-0 flex-col p-4">
       {#if ai.activeSession}
         <div class="mb-2 flex items-start justify-between gap-3 border-b border-line pb-2.5">
           <div class="min-w-0">

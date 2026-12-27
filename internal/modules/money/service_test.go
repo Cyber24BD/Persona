@@ -843,6 +843,147 @@ func TestHighVolumePaginationAndAnalysis(t *testing.T) {
 	}
 }
 
+func TestRecurringRulesAutoPostReminderPlanAndExport(t *testing.T) {
+	now := time.Date(2026, 12, 27, 9, 0, 0, 0, time.Local)
+	svc, _ := newTestService(t, now)
+	wallet := mustWallet(t, svc, "Bank", "USD", 0)
+
+	salary, err := svc.CreateRecurringRule(RecurringRuleInput{
+		Name: "Salary", Kind: "income", Amount: 1000, Currency: "USD", WalletID: wallet.ID, CategoryID: 14,
+		Frequency: "monthly", IntervalCount: 1, StartDate: "2026-12-01", NextDate: "2026-12-28",
+		AutoPost: true, ReminderDays: 2, Notify: true, Active: true, Color: "#157f52",
+	})
+	if err != nil {
+		t.Fatalf("create salary rule: %v", err)
+	}
+	if !salary.Active || salary.DaysUntilDue != 1 || salary.MonthlyBase != 1000 || salary.YearlyBase != 12000 {
+		t.Fatalf("salary rule fields = %+v", salary)
+	}
+	if _, err := svc.CreateRecurringRule(RecurringRuleInput{Name: "Bad custom", Kind: "expense", Amount: 10, Frequency: "custom", CustomDays: 0}); err == nil {
+		t.Fatal("expected custom frequency validation error")
+	}
+	if _, err := svc.CreateRecurringRule(RecurringRuleInput{Name: "Bad date", Kind: "expense", Amount: 10, StartDate: "2026-12-20", NextDate: "2026-12-10"}); err == nil {
+		t.Fatal("expected next date before start error")
+	}
+
+	// Upcoming reminder fires once in the reminder window.
+	rems, err := svc.CheckRecurringRuleRemindersAt(now)
+	if err != nil || len(rems) != 1 || rems[0].Kind != "recurring_due" || rems[0].EntityID != salary.ID || rems[0].DueDate != "2026-12-28" {
+		t.Fatalf("recurring reminder = %+v err=%v", rems, err)
+	}
+	if again, _ := svc.CheckRecurringRuleRemindersAt(now); len(again) != 0 {
+		t.Fatalf("reminder fired twice: %+v", again)
+	}
+
+	// Due auto-post posts salary once and advances one month.
+	posted, err := svc.ProcessDueRecurringRulesAt(time.Date(2026, 12, 28, 9, 0, 0, 0, time.Local))
+	if err != nil || posted != 1 {
+		t.Fatalf("process salary posted=%d err=%v", posted, err)
+	}
+	salary, _ = svc.GetRecurringRule(salary.ID)
+	if salary.NextDate != "2027-01-28" || salary.LastPostedDate != "2026-12-28" || !salary.Active {
+		t.Fatalf("salary after post = %+v", salary)
+	}
+	if again, _ := svc.ProcessDueRecurringRulesAt(time.Date(2026, 12, 28, 9, 0, 0, 0, time.Local)); again != 0 {
+		t.Fatalf("salary double-posted: %d", again)
+	}
+	w, _ := svc.GetWallet(wallet.ID)
+	if w.Balance != 1000 {
+		t.Fatalf("wallet after salary = %v", w.Balance)
+	}
+
+	// Expense rule with no reminders still auto-posts.
+	rent, err := svc.CreateRecurringRule(RecurringRuleInput{
+		Name: "Rent", Kind: "expense", Amount: 400, Currency: "USD", WalletID: wallet.ID, CategoryID: 121,
+		Frequency: "monthly", StartDate: "2026-12-01", NextDate: "2026-12-29", AutoPost: true, Notify: false, Active: true,
+	})
+	if err != nil {
+		t.Fatalf("create rent rule: %v", err)
+	}
+	posted, err = svc.ProcessDueRecurringRulesAt(time.Date(2026, 12, 29, 9, 0, 0, 0, time.Local))
+	if err != nil || posted != 1 {
+		t.Fatalf("process rent posted=%d err=%v", posted, err)
+	}
+	rent, _ = svc.GetRecurringRule(rent.ID)
+	if rent.NextDate != "2027-01-29" || rent.Active != true {
+		t.Fatalf("rent after post = %+v", rent)
+	}
+	w, _ = svc.GetWallet(wallet.ID)
+	if w.Balance != 600 {
+		t.Fatalf("wallet after rent = %v", w.Balance)
+	}
+
+	// Manual future rule appears in the flexible plan projection and can be posted now.
+	internet, err := svc.CreateRecurringRule(RecurringRuleInput{
+		Name: "Internet", Kind: "expense", Amount: 50, Currency: "USD", WalletID: wallet.ID, CategoryID: 133,
+		Frequency: "monthly", StartDate: "2026-12-30", NextDate: "2026-12-30", AutoPost: false, Notify: true, ReminderDays: 0, Active: true,
+	})
+	if err != nil {
+		t.Fatalf("create internet rule: %v", err)
+	}
+	plan, err := svc.GetPlan("2026-12-27", 5, "USD")
+	if err != nil {
+		t.Fatalf("plan with recurring rules: %v", err)
+	}
+	foundRecurring := false
+	for _, ev := range plan.DaysList[3].AutoItems {
+		if ev.Kind == "recurring_expense" && ev.Title == "Internet" && ev.Amount == 50 && ev.AffectsBalance {
+			foundRecurring = true
+		}
+	}
+	if !foundRecurring || plan.DaysList[3].ProjectedExpense != 50 {
+		t.Fatalf("recurring item missing from plan / day4 = %+v", plan.DaysList[3])
+	}
+	manual, err := svc.PostRecurringRule(internet.ID, "2026-12-27")
+	if err != nil || manual.Transaction.Kind != "expense" || manual.Transaction.Amount != 50 || manual.Transaction.CategoryID != 133 || manual.Transaction.Date != "2026-12-27" {
+		t.Fatalf("manual recurring post = %+v err=%v", manual, err)
+	}
+	if manual.Rule.NextDate != "2027-01-30" {
+		t.Fatalf("manual rule next date = %s", manual.Rule.NextDate)
+	}
+	w, _ = svc.GetWallet(wallet.ID)
+	if w.Balance != 550 {
+		t.Fatalf("wallet after manual internet = %v", w.Balance)
+	}
+	// Pause/resume.
+	if paused, err := svc.SetRecurringRuleActive(internet.ID, false); err != nil || paused.Active {
+		t.Fatalf("pause rule = %+v err=%v", paused, err)
+	}
+	if resumed, err := svc.SetRecurringRuleActive(internet.ID, true); err != nil || !resumed.Active {
+		t.Fatalf("resume rule = %+v err=%v", resumed, err)
+	}
+
+	// JSON export replace + repeated merge keeps exactly three recurring rules.
+	raw, err := svc.ExportJSONBytes()
+	if err != nil {
+		t.Fatalf("export: %v", err)
+	}
+	fresh, _ := newTestService(t, now)
+	if res, err := fresh.ImportJSON(string(raw), "replace"); err != nil || res.Failed != 0 {
+		t.Fatalf("replace import = %+v err=%v", res, err)
+	}
+	restored, _ := fresh.ListRecurringRules(RecurringRuleFilter{})
+	if len(restored) != 3 {
+		t.Fatalf("restored recurring rules = %d, want 3: %+v", len(restored), restored)
+	}
+	_, _ = fresh.ImportJSON(string(raw), "merge")
+	merge2, err := fresh.ImportJSON(string(raw), "merge")
+	if err != nil || merge2.Failed != 0 {
+		t.Fatalf("merge2 = %+v err=%v", merge2, err)
+	}
+	restored, _ = fresh.ListRecurringRules(RecurringRuleFilter{})
+	if len(restored) != 3 {
+		t.Fatalf("recurring rules after merge = %d, want 3", len(restored))
+	}
+	if err := svc.DeleteRecurringRule(rent.ID); err != nil {
+		t.Fatalf("delete rule: %v", err)
+	}
+	page, _ := svc.ListTransactions(TransactionFilter{Search: "Rent"})
+	if page.Total != 1 || page.Items[0].Amount != 400 {
+		t.Fatalf("posted transaction should stay after rule delete: %+v", page)
+	}
+}
+
 func min(a, b int) int {
 	if a < b {
 		return a
