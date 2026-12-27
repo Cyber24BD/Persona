@@ -170,8 +170,18 @@ wails3 task android:bundle           # release AAB arm64 -> bin/persona.aab (Pla
 wails3 task android:bundle:fat       # release AAB arm64 + x86_64
 ```
 
-Optional release signing (otherwise the debug keystore is used for install/testing; use an
-absolute keystore path):
+Optional release signing. Priority in `build/android/app/build.gradle`:
+1. Environment variables (`ANDROID_KEYSTORE_FILE` absolute path, `ANDROID_KEYSTORE_PASSWORD`,
+   `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`).
+2. `~/.persona/android/persona-release.properties` (`storeFile`, `storePassword`, `keyAlias`,
+   `keyPassword`), auto-detected if present. The keystore is kept outside the repository; published
+   builds use it so the certificate stays identical across releases.
+3. Debug keystore fallback for local testing only.
+
+Android requires the same package (`com.persona.app`), the **same signing certificate**, and a
+higher `versionCode` for an APK to update an installed app and keep its data. Losing/changing the
+certificate produces "App not installed as package conflicts with an existing package"; the user
+must then back up, uninstall once, and reinstall. Back up the release keystore and never commit it.
 
 ```bash
 ANDROID_KEYSTORE_FILE=/abs/path/persona-release.jks \

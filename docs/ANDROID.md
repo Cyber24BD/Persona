@@ -187,7 +187,7 @@ Environment variables used by the build:
 | `ANDROID_HOME` / `ANDROID_SDK_ROOT` | SDK location |
 | `ANDROID_NDK_HOME` | Explicit NDK location (otherwise newest under `$ANDROID_HOME/ndk`) |
 | `JAVA_HOME` | JDK 21 for Gradle |
-| `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Optional release signing; otherwise release APK is signed with the debug keystore for install/testing |
+| `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Optional release signing override. Otherwise Gradle auto-loads `~/.persona/android/persona-release.properties` + its keystore if present (stable Persona release key used for published APKs), and falls back to the debug keystore only when neither exists |
 | `PERSONA_DATA_DIR` | Optional runtime data directory override (works on every platform) |
 
 ### Build commands
@@ -223,10 +223,20 @@ wails3 task android:package:fat      # arm64 + x86_64 (devices + emulator) -> bi
 
 Artifacts in `bin/` are gitignored and must not be committed, except the ready-to-use release
 distributables published for direct download (`bin/persona.apk`, `bin/persona.exe`, and
-`bin/persona.deb`). Release APKs are signed with the
-Android debug keystore unless `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`,
-`ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` are set (use an absolute keystore path). Configure
-a real upload key before Play Store distribution (an AAB is required by Play).
+`bin/persona.deb`). Release signing priority in `build/android/app/build.gradle`:
+1. `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+   `ANDROID_KEY_PASSWORD` environment variables (absolute path).
+2. `~/.persona/android/persona-release.properties` (`storeFile`, `storePassword`, `keyAlias`,
+   `keyPassword`), loaded automatically when present. The keystore lives next to it outside the
+   repository and signs published local builds with the stable Persona release certificate
+   (SHA-256 `a366eb00318f9c77d5fe361ec32fdfb239e1adddcf413af3d2e4f606689d8319`).
+3. Android debug keystore fallback for local development only.
+
+Do not commit `.jks`, `.keystore` or signing properties files. Android only accepts an in-place
+update when the package (`com.persona.app`), signing certificate and higher `versionCode` match;
+keep the stable keystore backed up. If a phone has an older Persona signed by a different
+certificate, back up its data, uninstall it once, then install the new APK. Configure a real
+upload key before Play Store distribution (an AAB is required by Play).
 
 ### How the Android build works
 

@@ -32,8 +32,8 @@ android {
         applicationId "com.persona.app"
         minSdk 21
         targetSdk 35
-        versionCode 20
-        versionName "0.3.5"
+        versionCode 21
+        versionName "0.3.6"
 
         // Package only the Go shared libraries that androidtool compiled into
         // jniLibs (one ABI for android:package, both for android:package:fat).
@@ -42,19 +42,45 @@ android {
         }
     }
 
-    def keystoreFile = System.getenv("ANDROID_KEYSTORE_FILE")
-    def hasKeystore = keystoreFile != null && !keystoreFile.trim().isEmpty()
+    def keystoreFile = System.getenv("ANDROID_KEYSTORE_FILE")?.trim()
+    def signingStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+    def signingKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+    def signingKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+
+    // Keep one stable signing key for published local builds. Without this,
+    // Gradle falls back to the machine's debug keystore, which can change
+    // between machines/reinstalls and makes Android reject updates with a
+    // signature conflict. The keystore + properties live outside the repo
+    // (not committed) under ~/.persona/android/; env vars still take priority.
+    def stablePropsFile = new File(System.getProperty("user.home"), ".persona/android/persona-release.properties")
+    if ((keystoreFile == null || keystoreFile.isEmpty()) && stablePropsFile.isFile()) {
+        def props = new Properties()
+        stablePropsFile.withInputStream { props.load(it) }
+        def storeName = props.getProperty("storeFile", "").trim()
+        if (!storeName.isEmpty()) {
+            def candidate = new File(storeName)
+            if (!candidate.isAbsolute()) candidate = new File(stablePropsFile.parentFile, storeName)
+            if (candidate.isFile()) {
+                keystoreFile = candidate.absolutePath
+                signingStorePassword = props.getProperty("storePassword", "")
+                signingKeyAlias = props.getProperty("keyAlias", "")
+                signingKeyPassword = props.getProperty("keyPassword", "")
+            }
+        }
+    }
+    def hasKeystore = keystoreFile != null && !keystoreFile.isEmpty()
 
     signingConfigs {
-        // A real keystore can be provided via environment variables; without
-        // one, release builds are signed with the debug keystore so they can
-        // be installed for testing (not suitable for Play Store uploads).
+        // A real keystore can be provided via environment variables or the
+        // stable ~/.persona/android/ files; without one, release builds are
+        // signed with the debug keystore for install/testing (not suitable
+        // for Play Store uploads or long-lived update chains across machines).
         release {
             if (hasKeystore) {
                 storeFile file(keystoreFile)
-                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("ANDROID_KEY_ALIAS")
-                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                storePassword signingStorePassword
+                keyAlias signingKeyAlias
+                keyPassword signingKeyPassword
             }
         }
     }
