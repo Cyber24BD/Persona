@@ -133,7 +133,7 @@
         <span class="label">Parent category</span>
         <select class="input" bind:value={form.parentId}>
           <option value={0}>None (top level)</option>
-          {#each parentOptions as c (c.id)}<option value={c.id}>{categoryLabel(c)}</option>{/each}
+          {#each parentOptions as c (c.id)}<option value={c.id} data-icon={c.icon} data-color={c.color}>{categoryLabel(c)}</option>{/each}
         </select>
       </label>
     </div>

@@ -223,7 +223,7 @@
       </select>
       <select class="input !w-auto !py-1.5 !text-[12px]" bind:value={categoryId}>
         <option value={0}>All categories</option>
-        {#each catOptions as c (c.id)}<option value={c.id}>{c.path || c.name}</option>{/each}
+        {#each catOptions as c (c.id)}<option value={c.id} data-icon={c.icon} data-color={c.color}>{c.path || c.name}</option>{/each}
       </select>
       {#if categoryId > 0}
         <label class="flex items-center gap-1.5 text-[12px] text-ink2"><input type="checkbox" bind:checked={includeSubcategories} /> Include subcategories</label>

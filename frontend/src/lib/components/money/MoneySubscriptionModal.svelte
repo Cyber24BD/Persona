@@ -158,7 +158,7 @@
         <span class="label">Category</span>
         <select class="input" bind:value={form.categoryId}>
           <option value={0}>Subscriptions (auto)</option>
-          {#each cats as c (c.id)}<option value={c.id}>{categoryLabel(c)}</option>{/each}
+          {#each cats as c (c.id)}<option value={c.id} data-icon={c.icon} data-color={c.color}>{categoryLabel(c)}</option>{/each}
         </select>
       </label>
       {#if subscription}

@@ -205,7 +205,7 @@
       </select>
       <select class="input !py-2 !text-[12px]" bind:value={categoryId} onchange={() => reload()}>
         <option value={0}>All categories</option>
-        {#each categories.filter((c) => !c.archived) as c (c.id)}<option value={c.id}>{categoryLabel(c)}</option>{/each}
+        {#each categories.filter((c) => !c.archived) as c (c.id)}<option value={c.id} data-icon={c.icon} data-color={c.color}>{categoryLabel(c)}</option>{/each}
       </select>
       <select class="input !py-2 !text-[12px]" bind:value={budgetId} onchange={() => reload()}>
         <option value={0}>All budgets</option>

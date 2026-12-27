@@ -16,6 +16,7 @@
   import SidebarContent from "./lib/components/SidebarContent.svelte";
   import ToastHost from "./lib/components/ToastHost.svelte";
   import CommandPalette from "./lib/components/CommandPalette.svelte";
+  import PrettySelectMenu from "./lib/components/PrettySelectMenu.svelte";
   import QuickCapture from "./lib/components/QuickCapture.svelte";
   import LockScreen from "./lib/components/LockScreen.svelte";
   import WeeklyReviewWizard from "./lib/components/WeeklyReviewWizard.svelte";
@@ -551,6 +552,7 @@
 
 <CommandPalette />
 <QuickCapture />
+<PrettySelectMenu />
 {#if analysis.reviewOpen}<WeeklyReviewWizard />{/if}
 <AiDrawer />
 <ToastHost />

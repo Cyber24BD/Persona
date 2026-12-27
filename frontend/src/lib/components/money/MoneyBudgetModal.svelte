@@ -167,7 +167,7 @@
         <span class="label">Category <span class="normal-case tracking-normal text-muted">(optional)</span></span>
         <select class="input" bind:value={form.categoryId}>
           <option value={0}>All categories</option>
-          {#each cats as c (c.id)}<option value={c.id}>{categoryLabel(c)}</option>{/each}
+          {#each cats as c (c.id)}<option value={c.id} data-icon={c.icon} data-color={c.color}>{categoryLabel(c)}</option>{/each}
         </select>
       </label>
       <label class="block">

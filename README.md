@@ -91,6 +91,7 @@ Persona is a **local-first AI personal manager for one person**. It runs as a na
 <details>
 <summary><strong>Recent highlights</strong></summary>
 
+- **Custom dropdown UI (v0.3.3)**: every native `<select>` app-wide now opens a shared themed dropdown layer instead of Android WebView’s giant OS dialog — compact rounded panel, searchable long lists, grouped options, keyboard navigation, checkmark selection, fixed/anchored positioning with auto above/below/keyboard-sheet modes, custom category icons/colors in options, and full compatibility with existing `bind:value`/`onchange` handlers.
 - **Wallet flows responsive fix (v0.3.2)**: Wallet flow cards now separate balance and currency clearly, truncate long names/amounts safely, and stack In/Out flow tiles automatically when the card is narrow — no more joined labels like “InBDT” or cramped overflow on phones.
 - **Beautiful category icons (v0.3.1)**: Money categories now use a curated library of ~100 minimal Lucide icons with soft color-tinted tiles, searchable icon picker, auto-suggest from the category name, custom emoji/symbol support, custom color picker, and seeded icons for every default category. Icons appear in Categories, Transactions, Overview active/recent lists, Budgets, Plan items and Recurring rules.
 - **Android keyboard & mobile editing (v0.3.0)**: app-wide visual-viewport keyboard handling keeps focused inputs, textareas, markdown editors and modals visible above the Android soft keyboard; modals now pin to the visible viewport with a fixed header/footer and scrollable body, bottom navigation hides while typing, Notes/AI compact their chrome during editing, Notes footer controls become a single compact scrollable row, and Markdown/Article formatting toolbars stay on one line with horizontally scrollable tools and a pinned Preview/Edit button.
@@ -254,7 +255,7 @@ go build -tags production,sqlite_fts5 -trimpath -buildvcs=false -o bin/persona .
 
 **Packaging outputs**
 
-Current release binaries are **v0.3.2** (`versionCode` 17). Ready-to-use release builds for non-developers are kept in `bin/`: `persona.exe` (Windows portable, 23,638,528 bytes, SHA-256 `D66DCF8622A43FB86B83D445EAB688089C7671F522B3313EE951915EDC95B857`), `persona.apk` (Android fat release, 21,434,964 bytes, SHA-256 `1BCACBA16EE9E2E9BA32C7E56F2DC14B1999ABCA83E6B5D76DFA814D1B4D354A`) and `persona.deb` when generated.
+Current release binaries are **v0.3.3** (`versionCode` 18). Ready-to-use release builds for non-developers are kept in `bin/`: `persona.exe` (Windows portable, 23,651,840 bytes, SHA-256 `8FB495E038FB24361D25CFB4EC580F81333B61FEEEC8ADE3A41E63F91700E97D`), `persona.apk` (Android fat release, 21,439,844 bytes, SHA-256 `71B64511C4FA2105D0F170942E58CD6B3B77508B7730481CC0A4E9ADA24384DD`) and `persona.deb` when generated.
 
 - **Windows portable**: `bin/persona.exe` — single file with embedded assets.
 - **Windows installer**: `bin/persona-amd64-installer.exe` via `wails3 task windows:package` (per-user NSIS installer; needs `makensis`).
@@ -345,6 +346,7 @@ Found a security issue? Please follow [SECURITY.md](SECURITY.md) instead of open
 - [x] Voice Quick Capture & audio memos, Focus/Pomodoro sessions, and Project timeline/Gantt with task dependencies
 - [x] Personal Money workspace: multi-currency wallets/transfers, flexible budgets (one-off/auto-show/rollover/custom cycles), next-N-days plans, subscription handler with cancel alerts, manual/auto rates, deep analysis, import/export, AI/MCP tools and release `v0.2.0`
 - [x] Money next step + Android keyboard/editing polish (`v0.3.0`, `versionCode` 15): recurring income/expense rules (auto-post, reminders, pause/resume, manual posting, plan projection), app-wide visual-viewport keyboard handling, modal body/footer layout, compact mobile panes and single-row scrollable markdown footers
+- [x] Custom dropdown UI (`v0.3.3`, `versionCode` 18): global pretty-select layer intercepting all native selects, anchored compact panel with search/groups/checkmarks/keyboard nav, above/below/sheet modes, Money category icons/colors in options.
 - [x] Wallet flows responsive fix (`v0.3.2`, `versionCode` 17): separated balance/currency, safe truncation titles, auto-stacking In/Out tiles via `repeat(auto-fit, minmax(132px,1fr))`, fixed joined “InBDT/OutBDT” labels and phone overflow in Money Insights.
 - [x] Money category icons (`v0.3.1`, `versionCode` 16): curated 100+ Lucide icon library with searchable picker, auto-suggest, custom emoji/symbols, custom color, migration v3 seeded icons, icon rendering across categories/transactions/overview/budgets/plans/recurring
 

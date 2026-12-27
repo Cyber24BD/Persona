@@ -112,7 +112,7 @@
         <select class="input" bind:value={form.categoryId}>
           <option value={0}>Uncategorized</option>
           {#each cats as c (c.id)}
-            <option value={c.id}>{c.path || c.name}</option>
+            <option value={c.id} data-icon={c.icon} data-color={c.color}>{c.path || c.name}</option>
           {/each}
         </select>
       </label>
