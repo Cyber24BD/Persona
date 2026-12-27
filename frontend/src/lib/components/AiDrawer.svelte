@@ -76,6 +76,12 @@
       { label: "Find something to watch", prompt: "Recommend something from my watchlist based on what I have finished and rated highly." },
       { label: "Reading recap", prompt: "Summarize my reading history this year: finished books, pages read, favorites and notes." },
     ],
+    money: [
+      { label: "Money snapshot", prompt: "Give me a money snapshot: net worth, this month's income, spending and net, active budgets and upcoming subscriptions." },
+      { label: "Dinner budget", prompt: "Create a one-off Dinner budget for tonight from 18:00 to 23:00 in my base currency, with auto-show enabled." },
+      { label: "Next 14 days", prompt: "Show my flexible cash-flow plan for the next 14 days, including upcoming subscription renewals and where the balance dips lowest." },
+      { label: "Subscription audit", prompt: "List active subscriptions with monthly and yearly cost, renewal dates and any cancel deadlines coming up." },
+    ],
     business: [
       { label: "Money snapshot", prompt: "Give me a business snapshot: income, expenses, profit, unpaid invoices and open deals." },
       { label: "Chase unpaid invoices", prompt: "List unpaid invoices with the client name and the amount due, and offer to draft a reminder note." },

@@ -3,7 +3,7 @@
 
   <h1>Persona</h1>
 
-  <p><strong>Your work, habits, notes, money, calendar and AI — in one private workspace on Windows, Linux and Android.</strong></p>
+  <p><strong>Your work, habits, notes, money, budgets, calendar and AI — in one private workspace on Windows, Linux and Android.</strong></p>
 
   <p>
     <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-MIT-4f46e5.svg" alt="MIT License" /></a>
@@ -27,7 +27,7 @@
 
 ## 💡 Why Persona?
 
-Persona is a **local-first AI personal manager for one person**. It runs as a native app on Windows, Linux, and Android from one shared Go + Svelte codebase, keeps everything in one local SQLite database, and connects your projects, tasks, habits, notes, skills, business, and calendar through a single tool registry that both AI chat and MCP clients can use.
+Persona is a **local-first AI personal manager for one person**. It runs as a native app on Windows, Linux, and Android from one shared Go + Svelte codebase, keeps everything in one local SQLite database, and connects your projects, tasks, habits, notes, skills, **personal money & budgets**, business, and calendar through a single tool registry that both AI chat and MCP clients can use.
 
 <table>
   <tr>
@@ -70,13 +70,14 @@ Persona is a **local-first AI personal manager for one person**. It runs as a na
 | **Daily Planner** | Time-block your day on a vertical 24-hour timeline: drag blocks to move, pull edges to resize, click open slots to add, quick blocks (deep work, task sprint, admin, break, personal), link open tasks (completing the block completes the task), track planned/free/done stats and category breakdown. Blocks sync via Cloud Sync and are editable by AI/MCP tools. Start a **Focus/Pomodoro session** directly from a planner block, task or Today. |
 | **Focus / Pomodoro** | Start timed focus sessions (25/50/90 or custom minutes, optional 5/10/15-minute break, or no break) from a task, planner block, Today, Todos or the Focus screen. Pause/resume/finish/cancel with a live countdown ring; completing a session auto-logs a Business time entry (idempotent), optionally logs a build habit check-in, marks the linked planner block done, and sends focus-complete/break reminders. Focus stats, streaks, daily bars and top tasks/projects appear on Today, the Focus screen and Analysis; managed by `focus_*` AI/MCP tools. |
 | **Habits** | Track check, count, duration, weekly, and quit/avoid habits with streaks, heatmaps, notes, moods, and reminders. For quitting habits: log slips (time, count, duration, trigger, mood), resisted urges, clean-streak timer, and harm analysis by time of day and trigger. |
-| **Reminders & nudges** | Per-habit reminders, optional daily journal reminder (skipped when today's entry exists), weekly review nudges (skipped when the week's review is saved), and upcoming recurring bill/subscription reminders (once per due occurrence). Fire while Persona runs, with in-app toasts, native desktop notifications (Windows Toast, Linux D-Bus, macOS Notification Center) and Android local notifications when backgrounded; weekly nudges open a banner straight to the review wizard. |
+| **Reminders & nudges** | Per-habit reminders, optional daily journal reminder (skipped when today's entry exists), weekly review nudges (skipped when the week's review is saved), upcoming recurring bill/subscription reminders, **personal subscription cancellation/renewal alerts**, and **auto-show budget windows** (for example Dinner at night). Fire while Persona runs, with in-app toasts, native desktop notifications (Windows Toast, Linux D-Bus, macOS Notification Center) and Android local notifications when backgrounded; weekly nudges open a banner straight to the review wizard. |
 | **Goals** | Set quarterly, yearly, monthly or custom goals with categories, dates, colors, tags and milestones. Progress is derived from completed milestones (or manual when none), completing all milestones completes the goal, and stats show active/completed, average progress, due soon/overdue and category breakdown. AI/MCP tools with undo. |
 | **Journal** | Write one daily entry per day with title, mood 1–5, energy 1–5, gratitude, highlights, challenges, a Markdown reflection and tags. Record or upload **audio memos** on any entry and play them inline (stored under `attachments/journal/`, synced/backed up/cleared with the entry). Customize every mood/energy/section label and prompt, hide sections, configure autosave delay, use the completion ring + prompt shuffle/insert, browse a mood-colored calendar, click mood distributions to filter entries, and see streaks/averages. AI/MCP tools included. |
 | **Analysis deep insights** | Same shared analysis engine on Windows, Linux and Android: forecasts, correlations, goal pacing, weekly review wizard, analytics covering indexes and write-version result cache; weekly reviews sync/backup as `weekly_reviews` and reports. |
 | **Skills** | Log progress, set goals, collect resources, and attach certificates to the skills you are building. |
 | **Notes & Brainstorm** | Write Markdown notes in notebooks with live preview, autosave, FTS5 search, wiki links (including Obsidian `[[Note|Alias]]`, `[[Note#Heading]]` and folder-path syntax), contextual backlinks, attachments (including inline **audio memos**), `.md` import/export, **7 built-in + custom note templates** with placeholders, **two-way Obsidian vault sync** (pull/push/rename/delete/conflict reporting, optional push of local notes), idea boards, and an interactive note knowledge graph with unresolved ghost nodes, entity links, filters, drag/zoom, hub stats and neighbor/backlink inspection. |
 | **Whiteboards** | Plan on an infinite canvas with templates, a flow builder with `+` child branches and YES/NO decisions, rich shapes, charts, embeds, and linked Persona cards. |
+| **Money (personal finance)** | A dedicated flexible money workspace: **wallets/accounts** in any currency (cash, bank, card, savings, e-wallet, investment, loan, other) with derived balances, net worth, opening balances, cross-currency **transfers** with optional fees, and multi-level **categories/subcategories** (nested to 8 levels). **Transactions** for income/expense with wallet currency, base-currency snapshots, merchant, notes, optional budget link, filters, pagination, CSV import/export, full JSON export/restore/merge. **Flexible budgets/envelopes**: one-off events (Dinner tonight with 50 in any currency and a 18:00–23:00 auto-show window), daily/weekly/monthly/yearly/custom N-day cycles, category subtrees, wallet scope, rollover (up to 24 periods), warning threshold, under/over tracking, quick high/low actual logging and once-per-window auto-show reminders. **Flexible plan** for the next N days (1–180) projecting wallet total + planned income/expenses + subscription renewals + budget windows, with lowest balance/deficit warnings and posting planned lines with actual amounts. **Subscription handler**: cycles, next billing, cancel-by date, reminder days, auto-renew, optional auto-post charges, cancel-before-renewal notifications, pause/resume/cancel/reactivate, price/cycle/status history, monthly/yearly base totals. **Multi-currency**: ~39 seeded currencies + custom codes, manual direct rates, automatic free-provider sync (manual always wins), inverse and multi-hop cross conversion, reporting-currency switching with base snapshot rebuilds, and a live converter. **Deep analysis**: animated income/expense/net trend, hierarchical category drill-down with shares/averages, top merchants, wallet flows, weekday patterns, daily heatmap, previous-period deltas, savings rate, largest expense and data-backed insights. Managed by `money_*` AI/MCP tools with undo, indexed for high-volume data, included in backup/Cloud Sync/Clear, and surfaced on Today with one-tap budget logging. |
 | **Business** | Run clients, deals pipeline, products and services, invoices and payments (with print-ready HTML invoice export, recurring invoice series, filtered CSV exports), money entries and categories, time tracking, **monthly/weekly/yearly category budgets with rollover, custom warning thresholds, per-period threshold alerts, progress status**, **recurring income/expense rules that auto-post money entries**, upcoming bills, and a **subscription tracker** with monthly/yearly cost, renewal reminders and **price-change history** surfaced in Analysis. |
 | **Schedule** | Plan with calendar books, categories, birthdays, repeating events, reminders, read-only ICS subscriptions, one-click `.ics` import into a new local calendar (merge by UID), and `.ics` export of all local events (with alarms and repeat rules). |
 | **Google Calendar & CalDAV sync** | Two-way calendar sync in the shared schedule module: bring your own Google OAuth desktop client (PKCE + loopback callback, token refresh/revoke) or connect a CalDAV collection (discovery, Basic auth with app password). Incremental sync tokens, local create/edit/delete push, remote create/edit/delete pull, `If-Match` conflict checks and newer-wins conflict reporting, retry on expired tokens, and device-local sync mappings. Client secret, tokens and CalDAV passwords live only in the OS keychain / Android secure storage. |
@@ -90,11 +91,12 @@ Persona is a **local-first AI personal manager for one person**. It runs as a na
 <details>
 <summary><strong>Recent highlights</strong></summary>
 
+- **Money workspace (v0.2.0)**: a complete personal finance module with wallets, multi-currency accounts and transfers, nested categories, income/expense ledger with pagination and CSV/JSON import/export, flexible one-off/rolling/custom budgets with under/over quick logging, auto-show Dinner budgets at night, next-N-days cash-flow planning with actual posting, subscription auto-post/cancel reminders/history, manual + auto exchange rates with multi-hop conversion, animated deep analysis, `money_*` AI/MCP tools, backup/Cloud Sync/Clear integration, and a Today money card with one-tap budget spend logging.
 - **Quick Capture** (`Ctrl+Shift+Space`): one sentence becomes a task, event, habit, note or goal, with a live preview of the parsed date, time, repeat, priority, tags and reminder — no AI provider needed.
 - **Journal**: a daily check-in with mood, energy, gratitude, highlights, challenges and Markdown reflection, a mood-colored month calendar, streaks and averages, search/filter timeline, and a Today prompt.
 - **Goals**: OKR-style goals with periods, categories, tags, milestones, derived progress, due/overdue tracking and AI/MCP tools.
 - **Note graph**: visualize notes and resolved `[[wiki]]` links in an interactive SVG graph with selection highlighting and open-note action.
-- **Universal search**: `Ctrl+K` upgrades to a ranked FTS5 index across projects, todos, journal entries, goals, notes, habits, clients and invoices (with LIKE fallback on builds without FTS5), module filter chips, highlighted snippets, recent search history, and a read-only `search_all` MCP/AI tool.
+- **Universal search**: `Ctrl+K` upgrades to a ranked FTS5 index across projects, todos, journal entries, goals, notes, habits, clients, invoices and **money transactions** (with LIKE fallback on builds without FTS5), module filter chips, highlighted snippets, recent search history, and a read-only `search_all` MCP/AI tool.
 - **Budgets, bills & subscriptions**: category and overall budgets with progress/alert status, recurring money rules that auto-post due entries and catch up safely, upcoming bill timeline, subscription monthly/yearly totals, and native bill reminders.
 - **AI Automations**: scheduled AI jobs with prompts, provider/model, read-only or auto-approve tool policy, notifications/Today banner/journal draft delivery, manual run, run history and MCP/AI management tools.
 - **Voice capture & audio memos**: Android native speech into Quick Capture (system `SpeechRecognizer`, runtime `RECORD_AUDIO`), desktop/web recording or upload → configured `/audio/transcriptions` provider, plus inline audio memos on Journal entries and Notes.
@@ -121,7 +123,7 @@ Persona is a **modular monolith**: one binary (or Android shared library), one p
 flowchart LR
     UI["Svelte 5 UI"] <-->|"Wails bindings + events"| W["Wails services"]
     W --> R["Module registry"]
-    R --> M["Projects · Todos · Habits · Skills<br/>Notes · Schedule · Business<br/>Analysis · Backup"]
+    R --> M["Projects · Todos · Habits · Skills<br/>Notes · Schedule · Business · Money<br/>Analysis · Backup"]
     R --> AI["AI engine + approvals"]
     R --> MCP["MCP server + client"]
     R --> S["Background scheduler"]
@@ -249,7 +251,7 @@ go build -tags production,sqlite_fts5 -trimpath -buildvcs=false -o bin/persona .
 
 **Packaging outputs**
 
-Ready-to-use release build for non-developers are kept in `bin/`: `persona.exe` (Windows portable) and `persona.apk` (Android fat release); `persona.deb` is added when generated.
+Current release binaries are **v0.2.0** (`versionCode` 14). Ready-to-use release builds for non-developers are kept in `bin/`: `persona.exe` (Windows portable, 23,438,848 bytes, SHA-256 `4761CAEDC48DB87A6F24BB680BD9472383977259129AA89E807539151348B614`) and `persona.apk` (Android fat release, 21,336,205 bytes, SHA-256 `FAAE81125EB354FC2214B40E73E347D221BB9156A15633A26FDD316D8EC99CE2`); `persona.deb` is added when generated.
 
 - **Windows portable**: `bin/persona.exe` — single file with embedded assets.
 - **Windows installer**: `bin/persona-amd64-installer.exe` via `wails3 task windows:package` (per-user NSIS installer; needs `makensis`).
@@ -309,7 +311,7 @@ Found a security issue? Please follow [SECURITY.md](SECURITY.md) instead of open
 │   ├── search/            # Unified FTS5/LIKE workspace search index + ranked queries
 │   ├── mcp/               # Local MCP server + stdio/http client
 │   ├── analysis/          # Cross-module analytics and reports
-│   ├── modules/           # One Go package per feature module
+│   ├── modules/           # One Go package per feature module (incl. money, business, focus, media)
 │   ├── store/             # SQLite open, migrations, helpers
 │   ├── secrets/           # OS keychain / Android Keystore + fallback
 │   ├── backup/            # Shared zip backup/restore
@@ -338,6 +340,7 @@ Found a security issue? Please follow [SECURITY.md](SECURITY.md) instead of open
 - [x] Android app (native Wails v3 host, responsive mobile layout, Keystore secrets, backups, Cloud Sync + foreground auto-sync)
 - [x] Business budgets, recurring bills & subscriptions, Analysis spend forecast, AI Automations and unified full-text workspace search
 - [x] Voice Quick Capture & audio memos, Focus/Pomodoro sessions, and Project timeline/Gantt with task dependencies
+- [x] Personal Money workspace: multi-currency wallets/transfers, flexible budgets (one-off/auto-show/rollover/custom cycles), next-N-days plans, subscription handler with cancel alerts, manual/auto rates, deep analysis, import/export, AI/MCP tools and release `v0.2.0`
 
 Have an idea? [Open a feature request](https://github.com/Cyber24BD/Persona/issues/new/choose).
 

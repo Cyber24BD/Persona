@@ -14,6 +14,7 @@ import (
 	"persona/internal/modules/focus"
 	"persona/internal/modules/habits"
 	"persona/internal/modules/journal"
+	"persona/internal/modules/money"
 	"persona/internal/modules/schedule"
 	"persona/internal/modules/todos"
 )
@@ -91,6 +92,15 @@ func main() {
 			DueDate: a.PeriodEnd,
 		})
 	})
+	rt.Money.SetReminderHook(func(r money.Reminder) {
+		emitReminder(ReminderEvent{
+			Module: "money", EntityID: r.EntityID, Title: r.Title, Message: r.Message,
+			DueDate: r.DueDate, DueTime: r.DueTime,
+		})
+	})
+	rt.Money.SetChangedHook(func(action string, id int64) {
+		emitChanged("money", action, id)
+	})
 	rt.Focus.SetReminderHook(func(ev focus.FocusEvent) {
 		emitReminder(ReminderEvent{
 			Module: "focus", EntityID: ev.SessionID, Title: ev.Title, Message: ev.Message,
@@ -149,6 +159,7 @@ func main() {
 			application.NewService(NewScheduleService(rt)),
 			application.NewService(NewCaptureService(rt)),
 			application.NewService(NewBusinessService(rt)),
+			application.NewService(NewMoneyService(rt)),
 			application.NewService(NewWhiteboardService(rt)),
 			application.NewService(NewPlannerService(rt)),
 			application.NewService(NewFocusService(rt)),
@@ -168,6 +179,7 @@ func main() {
 		},
 	})
 
+	eventsReady.Store(true)
 	win := wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "Persona",
 		Width:            1360,

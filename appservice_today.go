@@ -8,6 +8,7 @@ import (
 	"persona/internal/modules/goals"
 	"persona/internal/modules/habits"
 	"persona/internal/modules/journal"
+	"persona/internal/modules/money"
 	"persona/internal/modules/planner"
 	"persona/internal/modules/projects"
 	"persona/internal/modules/schedule"
@@ -61,6 +62,21 @@ type TodayView struct {
 	ExpensesThisMonth float64                    `json:"expensesThisMonth"`
 	ProfitThisMonth   float64                    `json:"profitThisMonth"`
 	Currency          string                     `json:"currency"`
+	Money             MoneyToday                 `json:"money"`
+}
+
+// MoneyToday is the personal money summary on the Today dashboard.
+type MoneyToday struct {
+	BaseCurrency          string               `json:"baseCurrency"`
+	NetWorth              float64              `json:"netWorth"`
+	MonthIncome           float64              `json:"monthIncome"`
+	MonthExpense          float64              `json:"monthExpense"`
+	MonthNet              float64              `json:"monthNet"`
+	ActiveBudgets         []money.BudgetStatus `json:"activeBudgets"`
+	BudgetAlertCount      int                  `json:"budgetAlertCount"`
+	UpcomingSubscriptions []money.Subscription `json:"upcomingSubscriptions"`
+	SubscriptionMonthly   float64              `json:"subscriptionMonthly"`
+	PlanNext7Expense      float64              `json:"planNext7Expense"`
 }
 
 // GetToday returns the KPI numbers, today's focus tasks and active projects.
@@ -166,6 +182,17 @@ func (s *TodayService) GetToday(today string) (TodayView, error) {
 			focusActive = fs.Active
 		}
 	}
+	moneyToday := MoneyToday{BaseCurrency: "USD", ActiveBudgets: []money.BudgetStatus{}, UpcomingSubscriptions: []money.Subscription{}}
+	if s.rt.Money != nil {
+		if mo, err := s.rt.Money.Overview(); err == nil {
+			moneyToday = MoneyToday{
+				BaseCurrency: mo.BaseCurrency, NetWorth: mo.NetWorth, MonthIncome: mo.MonthIncome,
+				MonthExpense: mo.MonthExpense, MonthNet: mo.MonthNet, ActiveBudgets: mo.ActiveBudgets,
+				BudgetAlertCount: mo.BudgetAlertCount, UpcomingSubscriptions: mo.UpcomingSubscriptions,
+				SubscriptionMonthly: mo.SubscriptionMonthly, PlanNext7Expense: mo.PlanNext7Expense,
+			}
+		}
+	}
 	return TodayView{
 		Today:             today,
 		FocusActive:       focusActive,
@@ -192,5 +219,6 @@ func (s *TodayService) GetToday(today string) (TodayView, error) {
 		ExpensesThisMonth: overview.Expenses,
 		ProfitThisMonth:   overview.Profit,
 		Currency:          overview.Currency,
+		Money:             moneyToday,
 	}, nil
 }

@@ -9,6 +9,7 @@
   import AutomationTodayBanner from "../components/AutomationTodayBanner.svelte";
   import FocusTimerCard from "../components/FocusTimerCard.svelte";
   import DependencyWarningsCard from "../components/DependencyWarningsCard.svelte";
+  import MoneyQuickSpendModal from "../components/money/MoneyQuickSpendModal.svelte";
   import * as TodayService from "../../../bindings/persona/todayservice";
   import * as TodosService from "../../../bindings/persona/todosservice";
   import * as ProjectsService from "../../../bindings/persona/projectsservice";
@@ -17,10 +18,13 @@
   import type { Task, TaskInput } from "../../../bindings/persona/internal/modules/todos/models";
   import type { Habit, TodayEntry } from "../../../bindings/persona/internal/modules/habits/models";
   import type { Project } from "../../../bindings/persona/internal/modules/projects/models";
+  import type { BudgetStatus, BudgetSpendResult, Wallet as MoneyWallet } from "../../../bindings/persona/internal/modules/money/models";
+  import * as MoneyService from "../../../bindings/persona/moneyservice";
   import { app } from "../stores/app.svelte";
   import { toneTiles } from "../nav";
   import { onChanged } from "../api/events";
   import { errorMessage, formatMoney } from "../format";
+  import { budgetStatusMeta, budgetWindowText, money as moneyFmt, shortDate } from "../money";
   import { toasts } from "../toast.svelte";
   import { todayISO, addDays, dueInfo, dueChipClass, priorityMeta, emptyTaskInput, formatDay } from "../tasks";
   import { minutesToTime } from "../planner";
@@ -53,6 +57,8 @@
     Sparkles,
     ShieldAlert,
     Waves,
+    Repeat,
+    Clock,
   } from "lucide-svelte";
 
   interface FocusGroup {
@@ -87,6 +93,8 @@
   let habitBusy = $state<number | null>(null);
   let habitSlipModal = $state<{ habit: Habit } | null>(null);
   let habitUrgeModal = $state<{ habit: Habit } | null>(null);
+  let moneySpend = $state<BudgetStatus | null>(null);
+  let moneyWallets = $state<MoneyWallet[]>([]);
   let loadSeq = 0;
   let changeTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -114,7 +122,7 @@
     void loadLists();
     if (!app.status && !app.statusLoading) void app.loadStatus();
     const off = onChanged((e) => {
-      if (e.module === "todos" || e.module === "projects" || e.module === "habits" || e.module === "schedule" || e.module === "journal" || e.module === "goals" || e.module === "planner" || e.module === "focus") {
+      if (e.module === "todos" || e.module === "projects" || e.module === "habits" || e.module === "schedule" || e.module === "journal" || e.module === "goals" || e.module === "planner" || e.module === "focus" || e.module === "money") {
         // A single focus completion emits focus, business, habits and planner
         // events together; coalesce bursts into one reload.
         scheduleReload();
@@ -173,6 +181,31 @@
     } catch {
       // keep the previous list
     }
+    try {
+      moneyWallets = ((await MoneyService.ListWallets(false)) ?? []).filter((w) => !w.archived);
+    } catch {
+      // money is optional on Today
+    }
+  }
+
+  const showMoneyCard = $derived.by(() => {
+    const m = view?.money;
+    if (!m) return false;
+    return (m.activeBudgets?.length ?? 0) > 0 || (m.upcomingSubscriptions?.length ?? 0) > 0 || m.netWorth !== 0 || m.monthIncome !== 0 || m.monthExpense !== 0 || m.planNext7Expense !== 0;
+  });
+
+  function openMoneyBudget(status: BudgetStatus) {
+    if (moneyWallets.length === 0) {
+      toasts.info("Add a wallet in Money first");
+      app.navigate("money");
+      return;
+    }
+    moneySpend = status;
+  }
+
+  async function moneySpent(res: BudgetSpendResult) {
+    void res;
+    await load(true);
   }
 
   async function quickAdd() {
@@ -335,6 +368,87 @@
       {/snippet}
     </StatCard>
   </section>
+
+  <!-- Personal money snapshot -->
+  {#if showMoneyCard && view?.money}
+    {@const mm = view.money}
+    {@const mb = mm.baseCurrency || "USD"}
+    <section class="card p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg {toneTiles.ok}"><Wallet size={15} /></span>
+          <div>
+            <h2 class="text-sm font-semibold tracking-[-0.01em]">Money</h2>
+            <p class="text-[11px] text-muted">{moneyFmt(mm.netWorth, mb)} net worth · {moneyFmt(mm.monthNet, mb)} net this month</p>
+          </div>
+        </div>
+        <button class="btn-secondary btn-sm shrink-0" onclick={() => app.navigate("money")}>
+          Open Money <ArrowUpRight size={13} />
+        </button>
+      </div>
+      <div class="mt-3 grid gap-3 lg:grid-cols-[0.9fr_1.2fr_0.9fr]">
+        <div class="grid grid-cols-2 gap-2 lg:grid-cols-1">
+          <div class="rounded-xl border border-line bg-surface2/30 px-3 py-2.5">
+            <div class="text-[10px] font-medium text-muted">Net worth</div>
+            <div class="num mt-1 text-[16px] font-semibold text-ink">{moneyFmt(mm.netWorth, mb)}</div>
+          </div>
+          <div class="rounded-xl border border-line bg-surface2/30 px-3 py-2.5">
+            <div class="text-[10px] font-medium text-muted">Next 7 days out</div>
+            <div class="num mt-1 text-[16px] font-semibold text-bad">{moneyFmt(mm.planNext7Expense, mb)}</div>
+          </div>
+        </div>
+        <div class="min-w-0 rounded-xl border border-line bg-surface2/30 p-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-semibold text-ink2">Active budgets</span>
+            <button class="btn-ghost btn-sm !h-6 !px-1.5" onclick={() => app.navigate("money")}>All <ArrowUpRight size={11} /></button>
+          </div>
+          {#if (mm.activeBudgets ?? []).length === 0}
+            <p class="mt-2 text-[11.5px] text-muted">No auto-show budget is active right now.</p>
+          {:else}
+            <div class="mt-2 space-y-2">
+              {#each (mm.activeBudgets ?? []).slice(0, 3) as b (b.id)}
+                {@const meta = budgetStatusMeta(b.status)}
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="h-2 w-2 shrink-0 rounded-full" style="background:{b.color || '#4f46e5'}"></span>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="truncate text-[12px] font-medium text-ink">{b.name}</span>
+                      <span class="chip {meta.chip}">{meta.label}</span>
+                      {#if b.activeNow}<span class="chip chip-accent">Now</span>{/if}
+                    </div>
+                    <div class="truncate text-[10px] text-muted">{moneyFmt(b.spent, b.currency)} of {moneyFmt(b.effectiveAmount || b.amount, b.currency)} · {budgetWindowText(b)}</div>
+                  </div>
+                  <button class="btn-accent btn-sm !h-7 !px-2" onclick={() => openMoneyBudget(b)}><Zap size={12} /> Log</button>
+                </div>
+              {/each}
+            </div>
+          {/if}
+        </div>
+        <div class="min-w-0 rounded-xl border border-line bg-surface2/30 p-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-semibold text-ink2">Upcoming renewals</span>
+            <button class="btn-ghost btn-sm !h-6 !px-1.5" onclick={() => app.navigate("money")}>Manage <ArrowUpRight size={11} /></button>
+          </div>
+          {#if (mm.upcomingSubscriptions ?? []).length === 0}
+            <p class="mt-2 text-[11.5px] text-muted">{moneyFmt(mm.subscriptionMonthly, mb)}/mo tracked.</p>
+          {:else}
+            <div class="mt-2 space-y-2">
+              {#each (mm.upcomingSubscriptions ?? []).slice(0, 3) as sub (sub.id)}
+                <div class="flex items-center gap-2">
+                  <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-tealsoft text-teal"><Repeat size={12} /></span>
+                  <div class="min-w-0 flex-1">
+                    <div class="truncate text-[12px] font-medium text-ink">{sub.name}</div>
+                    <div class="truncate text-[10px] text-muted">{shortDate(sub.nextBillingDate)} · cancel by {shortDate(sub.cancelDeadline)}</div>
+                  </div>
+                  <span class="num shrink-0 text-[11.5px] font-medium text-ink">{moneyFmt(sub.amount, sub.currency)}</span>
+                </div>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      </div>
+    </section>
+  {/if}
 
   <div class="grid gap-5 lg:grid-cols-5">
     <!-- Today's focus -->
@@ -897,4 +1011,7 @@
     onclose={() => (habitUrgeModal = null)}
     onsaved={() => void load(true)}
   />
+{/if}
+{#if moneySpend}
+  <MoneyQuickSpendModal status={moneySpend} wallets={moneyWallets} onclose={() => (moneySpend = null)} onsaved={moneySpent} />
 {/if}

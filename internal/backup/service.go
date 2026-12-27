@@ -35,6 +35,7 @@ var moduleTables = map[string][]string{
 	"skills":      {"skills", "skill_logs", "skill_goals", "skill_resources", "skill_certificates"},
 	"schedule":    {"calendar_books", "ics_subscriptions", "events", "event_links", "event_reminder_fires"},
 	"business":    {"clients", "deal_stages", "deals", "products", "invoices", "invoice_items", "payments", "money_categories", "money_entries", "time_entries", "budgets", "recurring_money_rules", "subscription_price_history"},
+	"money":       {"finance_currencies", "finance_rates", "finance_wallets", "finance_categories", "finance_budgets", "finance_transactions", "finance_transfers", "finance_subscriptions", "finance_subscription_history", "finance_plan_items"},
 	"whiteboards": {"whiteboards", "whiteboard_nodes", "whiteboard_edges"},
 	"ai":          {"ai_providers", "ai_models", "ai_chat_sessions", "ai_chat_messages", "audit_log", "ai_automations", "ai_automation_runs"},
 	"mcp":         {"mcp_servers", "mcp_server_tools", "mcp_call_log"},
@@ -43,7 +44,7 @@ var moduleTables = map[string][]string{
 }
 
 // ModuleOrders is the fixed module order used in row counts.
-var moduleOrder = []string{"core", "projects", "todos", "habits", "journal", "goals", "notes", "bookmarks", "media", "skills", "schedule", "business", "whiteboards", "focus", "ai", "mcp", "analysis"}
+var moduleOrder = []string{"core", "projects", "todos", "habits", "journal", "goals", "notes", "bookmarks", "media", "skills", "schedule", "business", "money", "whiteboards", "focus", "ai", "mcp", "analysis"}
 
 // Service creates, validates, lists, prunes and restores backups and runs the
 // backup scheduler.

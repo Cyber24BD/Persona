@@ -12,6 +12,7 @@ import {
   GraduationCap,
   LibraryBig,
   Briefcase,
+  Wallet,
   Bookmark,
   NotebookPen,
   BookOpen,
@@ -38,6 +39,7 @@ export type ScreenId =
   | "journal"
   | "skills"
   | "library"
+  | "money"
   | "business"
   | "notes"
   | "bookmarks"
@@ -254,6 +256,24 @@ export const navGroups: NavGroup[] = [
         subtitle: "Books, movies, series, anime, documentaries and learning you want, started, finished or dropped.",
         tone: "teal",
         milestone: "M39",
+        ready: true,
+        coming: [],
+      },
+    ],
+  },
+  {
+    section: "Money",
+    items: [
+      {
+        id: "money",
+        label: "Money",
+        icon: Wallet,
+        section: "Money",
+        eyebrow: "Personal finance",
+        title: "Money",
+        subtitle: "Income, expenses, flexible budgets, plans, subscriptions and multi-currency wallets.",
+        tone: "ok",
+        milestone: "M40",
         ready: true,
         coming: [],
       },

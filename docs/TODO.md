@@ -1,8 +1,9 @@
 # Persona — Delivery TODO
 
-Last updated: 2026-12-23
+Last updated: 2026-12-27
 
 ## Done in current loop
+- [x] M40 Personal Money workspace (release v0.2.0, `versionCode` 14): new `internal/modules/money` with 10 `finance_*` tables; multi-currency wallets/transfers; nested categories; paginated income/expense ledger; flexible one-off/auto-show/rolling/custom budgets with under/over quick logging; next-N-days flexible plan with actual posting; subscription handler with auto-post/cancel-before-renewal reminders/history; 39 seeded currencies + custom codes, manual-first direct/inverse/multi-hop rates + auto free-provider sync, base-currency rebasing; deep cached hierarchical analysis; JSON replace/merge + CSV import/export; 52 `money_*` AI/MCP tools with undo; Today card + quick actual logging; search/command palette filter; backup/Cloud Sync/Clear integration; responsive 9-tab UI + animated charts; tests + docs; rebuilt `bin/persona.exe` and fat `bin/persona.apk` (see `docs/PROGRESS.md` for checksums/verification)
 - [x] M23 Recurring invoice series (weekly/monthly/quarterly/yearly, auto drafts, end dates)
 - [x] M22 Filtered CSV exports for invoices and money entries
 - [x] M24 Calendar `.ics` import (merge by UID, new local calendar) + `goal:` Quick Capture
@@ -27,10 +28,11 @@ Last updated: 2026-12-23
 - [x] M38 Bookmarks subcollections: migration v2 `parent_id` self-FK with per-sibling unique names, cycle/self-parent/depth validation, recursive `TotalBookmarkCount`, move collection via update/drag-and-drop or Parent collection picker, recursive delete that deletes nested subcollections while unfiling bookmarks, `IncludeSubcollections` bookmark filter, expandable collection tree with persistent expanded state, child-subcollection rows in list, hierarchical collection labels in bookmark/collection pickers, new-subcollection quick actions and AI/MCP collection `parentId` support + updated tests/docs
 - [x] M38 Bookmarks & link library: new `bookmarks` module (`bookmark_collections`, `bookmarks`, `bookmark_highlights`, lazy `bookmarks_fts` + triggers/LIKE fallback) with canonical URL duplicate detection, metadata/OG/favicon/image/readable-text extraction (2 MB cap, 15 s timeout, word count/reading time), SSRF host/DNS/dial guard blocking local/private networks incl. redirects, on-demand link-health checks (`ok`/`redirect`/`broken`/`blocked`, parallel probes), reading status (`unread`/`reading`/`read`/`archived`), favorites, open tracking, collections with colors/icons, color-coded highlights/annotations, rich personal notes, full-text search + central workspace search/command palette, dashboard summary/facets, bulk actions, Netscape HTML/JSON/plain-URL import and HTML/JSON archive export, `bookmarks_*` AI/MCP tools with undo, backup/Cloud Sync/Clear integration, full-width 3-pane shared UI with mobile library/list/detail and add/edit/collection modals; tests + docs
 - [x] M37 release binaries rebuilt from current source (`versionCode` 13): `bin/persona.exe` 22,105,600 bytes SHA-256 `4FC296E12B7D6754B2B28C8F95C964DE30272493DE9A8CACA8513F31F3B6D59B` smoke-tested `/health` 200 with 17 modules; `bin/persona.apk` 20,808,749 bytes arm64-v8a + x86_64 SHA-256 `7E50930386DFFF4FCFB87CBFE62AA08FDD30A486423168505F7F66AA79D9FBAA`, compiled via Gradle and verified with aapt2 (`com.persona.app` 0.1.0/13, minSdk 21, targetSdk 35, fat libs) and apksigner (v1/v2 debug cert fallback)
-- [x] Automated checks (`go test` plain + `sqlite_fts5`, `go test .`, `go vet`, production build smoke, `svelte-check`, `vite build`) and docs sync
+- [x] M40 release binaries rebuilt: `bin/persona.exe` 23,438,848 bytes SHA-256 `4761CAEDC48DB87A6F24BB680BD9472383977259129AA89E807539151348B614` (v0.2.0, `/health` 200 with 20 modules including `money`); `bin/persona.apk` 21,336,205 bytes fat arm64-v8a + x86_64 SHA-256 `FAAE81125EB354FC2214B40E73E347D221BB9156A15633A26FDD316D8EC99CE2`, verified with aapt2 (`com.persona.app` 0.2.0/14, minSdk 21, targetSdk 35, fat libs) and apksigner (v1/v2 debug cert fallback)
+- [x] Automated checks (`go test` plain + `sqlite_fts5`, `go test .`, `go vet`, production build smoke, `svelte-check` 0 errors/warnings, `vite build`) and docs sync
 
 ## Requested backlog & batch status
-- [ ] Multi-currency rates: per-record currency + manual/remote exchange rates with converted totals in Business, Analysis and reports
+- [x] Multi-currency rates: personal Money workspace (M40) has per-wallet/transaction/budget/subscription/plan currency, manual + auto multi-hop exchange rates, base-currency snapshots/rebasing and converted analytics; Business/Analysis/report legacy aggregation for the separate Business money ledger remains optional
 - [x] Google Calendar OAuth two-way sync + CalDAV sync (implemented with user-supplied OAuth desktop client / CalDAV URL + app password in Calendars; credentials stay in `internal/secrets`)
 - [x] Budgets, recurring bills & subscriptions with Analysis spend forecast (M35)
 - [x] AI Automations — scheduled AI jobs with delivery, policies, history and tools (M35)
@@ -41,7 +43,7 @@ Last updated: 2026-12-23
 
 ## Notes
 - AI automations require a configured AI provider/model; scheduled jobs and bill reminders run while Persona is running (no replay of missed days). The unified search index is derived local data (rebuilt after restore, excluded from Cloud Sync).
-- Release binaries (`bin/persona.exe`, `bin/persona.apk`) include M35+M36+M37 and are rebuilt after M37 with `versionCode` 13; Android Java/native speech code compiled via Gradle and APK verified with aapt2/apksigner.
+- Release binaries (`bin/persona.exe`, `bin/persona.apk`) are v0.2.0 (`versionCode` 14) with M38–M40; Windows portable smoke-tested `/health` 200, Android Java/native fat libs verified with aapt2/apksigner.
 - OAuth/CalDAV/RAG/tray/widget items need external accounts, provider credentials, or native platform host work; they should be
   implemented as separate modules/migrations with tests rather than shortcuts, so they are tracked here rather than faked.
 - Google Calendar and CalDAV sync require the user to add their own OAuth desktop client credentials or CalDAV server/app password in the UI; the full sync engine is covered by mock-server tests.

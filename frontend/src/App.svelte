@@ -35,6 +35,7 @@
   import Goals from "./lib/screens/Goals.svelte";
   import Whiteboards from "./lib/screens/Whiteboards.svelte";
   import Business from "./lib/screens/Business.svelte";
+  import Money from "./lib/screens/Money.svelte";
   import Ai from "./lib/screens/Ai.svelte";
   import Automations from "./lib/screens/Automations.svelte";
   import Mcp from "./lib/screens/Mcp.svelte";
@@ -491,6 +492,8 @@
           <Bookmarks />
         {:else if app.screen === "library"}
           <Library />
+        {:else if app.screen === "money"}
+          <Money />
         {:else if app.screen === "business"}
           <Business />
         {:else if app.screen === "ai"}

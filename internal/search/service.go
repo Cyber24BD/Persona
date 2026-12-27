@@ -331,7 +331,7 @@ func normalizeModule(raw string) (string, bool) {
 	switch m {
 	case "", "all":
 		return "", true
-	case "projects", "todos", "journal", "goals", "notes", "bookmarks", "media", "habits", "business":
+	case "projects", "todos", "journal", "goals", "notes", "bookmarks", "media", "habits", "business", "money":
 		return m, true
 	default:
 		return "", false
@@ -728,6 +728,23 @@ func (s *Service) enrichCandidate(c candidate, terms []string) (Hit, bool, error
 		if company != "" {
 			subtitle += " · " + company
 		}
+	case "money":
+		var kind, note, currency string
+		var amount float64
+		err := db.QueryRow(`SELECT merchant, notes_md, kind, amount, currency, date FROM finance_transactions WHERE id = ?`, c.entityID).
+			Scan(&liveTitle, &note, &kind, &amount, &currency, &date)
+		if err != nil {
+			return Hit{}, false, ignoreMissing(err)
+		}
+		note = strings.TrimSpace(note)
+		if strings.TrimSpace(liveTitle) == "" {
+			liveTitle = note
+		}
+		if strings.TrimSpace(liveTitle) == "" {
+			liveTitle = "Transaction"
+		}
+		c.body = strings.TrimSpace(note + " " + kind + " " + currency)
+		subtitle = "Money · " + kind + " · " + strconv.FormatFloat(amount, 'f', 2, 64) + " " + currency
 	case internalBusinessInvoice:
 		hit.Module = "business"
 		var status, issueDate, dueDate string

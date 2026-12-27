@@ -40,6 +40,7 @@ type clearSpec struct {
 	attachments     []attachRule
 	allFiles        bool
 	settings        bool
+	settingPrefix   string
 	secrets         []string
 	secretQueries   []string
 	providerRefs    bool
@@ -185,6 +186,18 @@ func clearSpecs() []clearSpec {
 			modules:       []string{"schedule"},
 		},
 		{
+			key:         "money",
+			label:       "Money & budgets",
+			description: "Personal wallets, categories, transactions, transfers, budgets/envelopes, subscriptions and history, flexible plan items and money settings. The currency catalog and exchange rates stay.",
+			tables: []string{
+				"finance_subscription_history", "finance_plan_items", "finance_transfers", "finance_transactions",
+				"finance_subscriptions", "finance_budgets", "finance_categories", "finance_wallets",
+			},
+			settingPrefix: "money_",
+			activity:      []string{"money"},
+			modules:       []string{"money"},
+		},
+		{
 			key:         "business",
 			label:       "Business",
 			description: "Clients, deals, products, invoices, payments, money entries, budgets, recurring bills, subscriptions, subscription price history, time entries and receipts.",
@@ -287,6 +300,10 @@ func clearSpecs() []clearSpec {
 	}
 }
 
+func escapeSettingPrefix(v string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(v)
+}
+
 func specByKey() map[string]clearSpec {
 	out := map[string]clearSpec{}
 	for _, s := range clearSpecs() {
@@ -336,6 +353,13 @@ func (rt *Runtime) ClearCategories() ([]ClearCategory, error) {
 		}
 		if spec.settings {
 			c, err := countRows(db, `SELECT COUNT(*) FROM settings`)
+			if err != nil {
+				return nil, err
+			}
+			n += c
+		}
+		if spec.settingPrefix != "" {
+			c, err := countRows(db, `SELECT COUNT(*) FROM settings WHERE key LIKE ? ESCAPE '\'`, escapeSettingPrefix(spec.settingPrefix)+"%")
 			if err != nil {
 				return nil, err
 			}
@@ -576,6 +600,13 @@ func (rt *Runtime) ClearData(keys []string) (ClearResult, error) {
 			r, err := tx.Exec(`DELETE FROM settings`)
 			if err != nil {
 				return res, fmt.Errorf("clear settings: %w", err)
+			}
+			res.Removed += rowsAffected(r)
+		}
+		if spec.settingPrefix != "" {
+			r, err := tx.Exec(`DELETE FROM settings WHERE key LIKE ? ESCAPE '\'`, escapeSettingPrefix(spec.settingPrefix)+"%")
+			if err != nil {
+				return res, fmt.Errorf("clear module settings: %w", err)
 			}
 			res.Removed += rowsAffected(r)
 		}

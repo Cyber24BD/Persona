@@ -1,7 +1,7 @@
 name: "persona"
 arch: "amd64"
 platform: "linux"
-version: "v0.1.0"
+version: "v0.2.0"
 section: "utils"
 priority: "optional"
 maintainer: "Persona"

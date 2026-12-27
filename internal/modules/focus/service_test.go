@@ -916,8 +916,8 @@ func TestFocusIndexesAndLargeHistoryTickerAndStreak(t *testing.T) {
 }
 
 func TestManyRowsSingleConnectionSafety(t *testing.T) {
-	svc, st, _ := newFocus(t)
-	nowStr := time.Now().UTC().Format(time.RFC3339)
+	svc, st, clock := newFocus(t)
+	nowStr := clock.Now().In(time.Local).Format(time.RFC3339)
 	for i := 0; i < 120; i++ {
 		if _, err := st.DB().Exec(
 			`INSERT INTO focus_sessions(label, state, started_at, ended_at, focus_seconds, created_at, updated_at)

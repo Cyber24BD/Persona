@@ -55,8 +55,8 @@ No UI component library. Shared components are small Svelte files, like KeyRoute
 │  │  Wails services (appservice_*.go)                              │  │
 │  │        │                                                       │  │
 │  │  Module registry ── projects · todos · habits · skills ·       │  │
-│  │                     notes · business · schedule · analysis ·   │  │
-│  │                     backup                                     │  │
+│  │                     notes · business · money · schedule ·      │  │
+│  │                     analysis · backup                           │  │
 │  │        │                                                       │  │
 │  │  ┌─────┴───────┐  ┌──────────┐  ┌─────────────┐  ┌──────────┐  │  │
 │  │  │ Store       │  │ AI Engine│  │ MCP Hub     │  │ Scheduler│  │  │
@@ -117,6 +117,7 @@ Persona/
 │  │  ├─ bookmarks/              # link bookmarks, collections, highlights, metadata/link checks, FTS, import/export
 │  │  ├─ media/                  # watch/read library: books, movies, series, anime, documentary/learning, progress/history, online metadata search
 │  │  ├─ business/               # clients, deals, products, invoices, payments, money, time
+│  │  ├─ money/                  # personal finance: wallets, categories, transactions, transfers, budgets, plans, subscriptions, currencies/rates, analysis, import/export
 │  │  ├─ schedule/               # calendar books, events, rrule, ics subscriptions
 │  │  └─ whiteboards/            # whiteboards, flow nodes, templates, embeds
 │  ├─ capture/                   # natural-language Quick Capture parser + service (todos/events/habits/notes)
@@ -375,6 +376,23 @@ Business module:
 | `subscription_price_history` | id, rule_id FK CASCADE, rule_name snapshot, old_amount, new_amount, old_frequency, new_frequency, changed_at; initial snapshot logged on create/conversion to subscription, rows logged on amount/frequency change only; indexed by (rule_id, id DESC) and changed_at |
 | `time_entries` | id, project_id, task_id, client_id, description, started_at, ended_at, duration_minutes, billable, hourly_rate, invoiced, created_at, updated_at |
 
+Money module (`internal/modules/money`, dedicated personal finance workspace; all tables prefixed `finance_` so they never collide with Business `money_*`):
+
+| Table | Main columns |
+|---|---|
+| `finance_currencies` | code PK, name, symbol, decimals, created_at, updated_at — ~39 seeded common currencies, custom codes 3–6 letters supported |
+| `finance_rates` | id, base_code FK, quote_code FK, rate (>0), source (`manual`/`auto`), fetched_at, updated_at, UNIQUE(base_code, quote_code) — manual overrides win |
+| `finance_wallets` | id, name, kind, currency FK, opening_balance, institution, color, icon, include_in_total, archived, notes, sort_order, timestamps — live balance = opening + income − expenses − outgoing transfers + incoming transfers |
+| `finance_categories` | id, name, kind (`expense`/`income`/`both`), parent_id self-FK CASCADE, color, icon, sort_order, archived, timestamps — nested up to 8 levels, cycle/kind validation, natural-key sync |
+| `finance_budgets` | id, name, amount, currency FK, kind (`expense`/`income`), category_id FK SET NULL, include_children, wallet_id FK SET NULL, period (`once`/`daily`/`weekly`/`monthly`/`yearly`/`custom`), period_days, start_date, end_date, start_time, end_time, rollover, warning_pct, auto_show, color, icon, notes, enabled, local-only `show_fired_key`/`alert_fired_key`, timestamps |
+| `finance_transactions` | id, kind (`income`/`expense`), date, amount, currency FK, base_amount, base_rate, wallet_id FK CASCADE, category_id FK SET NULL, budget_id FK SET NULL, merchant, notes_md, import_hash, timestamps — indexed for date/wallet/category/kind/budget/currency/import dedupe |
+| `finance_transfers` | id, date, from_wallet_id/to_wallet_id FK CASCADE, from_amount, to_amount, fee, from_currency, to_currency, notes, timestamps |
+| `finance_subscriptions` | id, name, amount, currency FK, cycle (`weekly`/`monthly`/`quarterly`/`semiannual`/`yearly`/`custom`), interval_count, custom_days, next_billing_date, start_date, end_date, cancel_by_date, reminder_days, auto_renew, auto_post, notify_before_end, status (`active`/`paused`/`cancelled`/`ended`), wallet_id/category_id FK SET NULL, url, notes, color, icon, local-only `reminder_fired_for`, cancelled_at, timestamps |
+| `finance_subscription_history` | id, subscription_id FK CASCADE, kind (`created`/`price_change`/`status`/`charged`), old/new amount, old/new cycle, message, created_at |
+| `finance_plan_items` | id, date, kind (`income`/`expense`), title, amount, currency FK, wallet_id/category_id/budget_id FK SET NULL, notes, status (`planned`/`done`/`skipped`), posted_transaction_id FK SET NULL, timestamps |
+
+Money behavior: every transaction stores a base-currency snapshot (`base_amount`, `base_rate`) used by all fast aggregates. Changing the reporting currency requires a rate path for every used currency and rebuilds snapshots; saving/deleting rates or auto-sync also refreshes snapshots. Rate resolution is a manual-first shortest-path graph: direct manual, direct auto, inverse, then multi-hop cross paths (e.g. USD → EUR → BDT). Auto sync calls configurable free provider templates (Frankfurter then open.er-api) from the 30-second money scheduler; manual pairs are never overwritten. Budget windows are computed for the current/scheduled/ended period in the budget's own currency with custom display windows (`start_time`/`end_time`, overnight supported), category-subtree and wallet scoping, explicit `budget_id` links or untagged fallback matching, chained rollover up to 24 prior periods (deficit resets carry), under/over status and max 8 active/upcoming auto-show envelopes on Overview. `QuickLogBudgetSpend` posts a real transaction against the envelope in one step, converting from budget to wallet currency when needed, accepting over-budget amounts. `GetPlan(start,days,currency)` (1–180 days) projects every active included wallet converted into the display currency, groups planned items, active subscription renewals and auto-show budget window openings per day, and reports lowest balance/deficit; posting a plan line creates a transaction and is idempotent, deleting that transaction reopens the line. Subscriptions auto-post due active `auto_post` renewals (bounded 24 cycles per run) and emit one cancel/renewal reminder per cycle when reaching the cancel deadline (`cancel_by_date` or `next_billing_date − reminder_days`); reminders stop after cancel/pause. Deep `GetAnalysis` returns daily/weekly/monthly series, previous-period deltas, hierarchical category drill-down, merchants, wallet flows, weekday averages, ≤366-day heatmap, largest expense and insights, cached by Store.DataVersion + filter. JSON export/import supports `replace` (ID-preserving full restore) and duplicate-safe `merge`; CSV import auto-creates missing wallets/categories/subcategories and uses exported `base_amount` fallback, dedupes via import_hash. JSON/CSV export files write to `<dataDir>/exports/`.
+
 Schedule module:
 
 | Table | Main columns |
@@ -493,6 +511,7 @@ User message
 | analysis | `analysis_overview`, `analysis_trends`, `updates_list`, `updates_get` | `updates_generate` | `updates_delete` |
 | search | `search_all` (query, optional module filter/limit; ranked FTS/LIKE workspace results) | — | — |
 | business budgets & bills | `budgets_list/get/status`, `recurring_rules_list/get`, `upcoming_bills_list`, `subscriptions_summary`, `subscription_price_history_list` | `budgets_create/update` (rollover, warningPct), `recurring_rules_create/update` | `budgets_delete`, `recurring_rules_delete` |
+| money (personal finance) | `money_get_settings`, `money_overview`, `money_analysis`, `money_convert_currency`, `money_list_currencies/rates/wallets/categories/transactions/budgets/subscriptions/plan_items`, `money_get_transaction`, `money_budget_statuses`, `money_get_budget_status`, `money_subscription_summary`, `money_subscription_history`, `money_get_plan` | `money_update_settings`, `money_create/update_currency`, `money_save_rate`, `money_sync_rates`, `money_create/update_wallet`, `money_create/update_transfer`, `money_create/update_category`, `money_create/update_transaction`, `money_create/update_budget`, `money_quick_log_budget_spend`, `money_create/update_subscription`, `money_cancel_subscription`, `money_set_subscription_status`, `money_post_subscription_charge`, `money_create/update_plan_item`, `money_post_plan_item`, `money_clear_plan_items` | `money_delete_currency`, `money_delete_rate`, `money_delete_wallet`, `money_delete_transfer`, `money_delete_category`, `money_delete_transaction`, `money_delete_budget`, `money_delete_subscription`, `money_delete_plan_item` |
 | ai automations | `automations_list/get/runs` | `automations_create/update/run_now` | `automations_delete` |
 | focus | `focus_list_sessions`, `focus_get_session`, `focus_active_session`, `focus_today_summary`, `focus_stats`, `focus_get_settings` | `focus_start_session`, `focus_pause_session`, `focus_resume_session`, `focus_complete_session`, `focus_cancel_session`, `focus_update_settings` | — |
 | todos timeline | `project_timeline`, `tasks_list_dependencies`, `tasks_list_blocked` | `tasks_add_dependency`, `tasks_set_dates` | `tasks_remove_dependency` |
@@ -513,7 +532,7 @@ The exact list is finalized per module in M2–M11. Every tool has a one-line de
 
 ### 9.2 Wails services
 
-One Wails service per module plus core services. Each lives in `internal/appservice/` and is re-exported from root `appservice_*.go` files (KeyRoute pattern). Names: `TodayService`, `ProjectsService`, `TodosService`, `HabitsService`, `JournalService`, `GoalsService`, `SkillsService`, `NotesService`, `BusinessService`, `ScheduleService`, `CaptureService`, `AIService`, `MCPService`, `AnalysisService`, `BackupService`, `SyncService`, `SecurityService`, `DesktopService`, `SettingsService`, `SystemService`.
+One Wails service per module plus core services. Each lives in `internal/appservice/` and is re-exported from root `appservice_*.go` files (KeyRoute pattern). Names: `TodayService`, `ProjectsService`, `TodosService`, `HabitsService`, `JournalService`, `GoalsService`, `SkillsService`, `NotesService`, `BusinessService`, `MoneyService`, `ScheduleService`, `CaptureService`, `AIService`, `MCPService`, `AnalysisService`, `BackupService`, `SyncService`, `SecurityService`, `DesktopService`, `SettingsService`, `SystemService`.
 
 Rules:
 
@@ -531,7 +550,7 @@ Rules:
 | `ai:approval-request` | `{requestId, sessionId, tool, kind, summary, diff}` | Write/delete needs a decision |
 | `ai:approval-resolved` | `{requestId, approved}` | Decision made |
 | `ai:done` | `{sessionId, messageId, status}` | Answer finished/stopped/failed |
-| `reminder:fired` | `{module, entityId, title, message, dueDate, dueTime}` | Reminder time reached (todos, habits, schedule, journal, weekly_review, business bills/subscriptions, automation delivery, focus completion/breaks) |
+| `reminder:fired` | `{module, entityId, title, message, dueDate, dueTime}` | Reminder time reached (todos, habits, schedule, journal, weekly_review, business bills/subscriptions, **money subscription cancel/renewal + auto-show budget windows**, automation delivery, focus completion/breaks) |
 | `analysis:weekly-nudge` | `{weekStart, weekEnd, day, time}` | Weekly review nudge claimed for the current week |
 | `automation:changed` | `{action, id?, runId?, status?}` | Automation created/updated/deleted/run/acknowledged (UI refresh) |
 | `automation:result` | `AutomationResult` | Automation run finished (Today banner/banner refresh; manual results toast) |
@@ -561,6 +580,7 @@ A small in-process job runner (ticker + job list, no external dependency):
 | Daily report | 21:00 local | analysis |
 | Weekly report | Sunday 18:00 local | analysis |
 | Business recurring money | every 60 s tick: bill/subscription reminders (once per due occurrence, before posting) then auto-post due money entries with catch-up caps, then budget threshold/over alerts (once per period) | business |
+| Personal money | every 30 s tick: auto-post due personal subscriptions (bounded catch-up), cancel/renewal reminders (once per cycle), auto-show budget window reminders (once per window), and periodic auto exchange-rate sync (6 h, 1 h retry on error) | money |
 | AI automations | every 30 s tick: claim due slot once and run with timeout/step cap; deliver notification/Today/journal | ai |
 | Focus sessions | every 15 s tick: auto-complete due running/paused sessions (capped elapsed), emit completion/break reminders, log Business time and optional habit check-in | focus |
 | Cloud Sync | every 60 s while open (enabled + auto + configured only) | backupsync |

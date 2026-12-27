@@ -21,6 +21,7 @@ import (
 	"persona/internal/modules/habits"
 	"persona/internal/modules/journal"
 	"persona/internal/modules/media"
+	"persona/internal/modules/money"
 	"persona/internal/modules/notes"
 	"persona/internal/modules/planner"
 	"persona/internal/modules/projects"
@@ -34,7 +35,7 @@ import (
 )
 
 // Version is the application version shown in the UI and logs.
-const Version = "0.1.0"
+const Version = "0.2.0"
 
 // DefaultPort is Persona's fixed local server port (MCP endpoint).
 const DefaultPort = 11436
@@ -62,6 +63,7 @@ type Runtime struct {
 	Skills      *skills.Service
 	Schedule    *schedule.Service
 	Business    *business.Service
+	Money       *money.Service
 	Whiteboards *whiteboards.Service
 	Planner     *planner.Service
 	Focus       *focus.Service
@@ -113,6 +115,7 @@ func Start(cfg Config) (*Runtime, error) {
 	scheduleSvc := schedule.NewService(st)
 	scheduleSvc.SetSecretStore(secretsStore)
 	businessSvc := business.NewService(st, paths.DataDir)
+	moneySvc := money.NewService(st)
 	whiteboardsSvc := whiteboards.NewService(st)
 	plannerSvc := planner.NewService(st)
 	focusSvc := focus.NewService(st)
@@ -138,6 +141,7 @@ func Start(cfg Config) (*Runtime, error) {
 	captureSvc := capture.NewService(todosSvc, habitsSvc, notesSvc, scheduleSvc, goalsSvc)
 	toolReg := BuildTools(projectsSvc, todosSvc, habitsSvc, notesSvc, skillsSvc, scheduleSvc, businessSvc, whiteboardsSvc, captureSvc, journalSvc, goalsSvc, aiSvc, plannerSvc)
 	registerSearchTools(toolReg, searchServiceFor(st))
+	registerMoneyTools(toolReg, moneySvc)
 	registerBudgetTools(toolReg, businessSvc)
 	registerFocusTools(toolReg, focusSvc)
 	registerBookmarkTools(toolReg, bookmarksSvc)
@@ -184,6 +188,7 @@ func Start(cfg Config) (*Runtime, error) {
 		skills.NewModule(skillsSvc),
 		schedule.NewModule(scheduleSvc),
 		business.NewModule(businessSvc),
+		money.NewModule(moneySvc),
 		whiteboards.NewModule(whiteboardsSvc),
 		planner.NewModule(plannerSvc),
 		focus.NewModule(focusSvc),
@@ -243,6 +248,7 @@ func Start(cfg Config) (*Runtime, error) {
 		Skills:      skillsSvc,
 		Schedule:    scheduleSvc,
 		Business:    businessSvc,
+		Money:       moneySvc,
 		Whiteboards: whiteboardsSvc,
 		Planner:     plannerSvc,
 		Focus:       focusSvc,

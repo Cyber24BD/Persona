@@ -1,6 +1,16 @@
 package main
 
-import "github.com/wailsapp/wails/v3/pkg/application"
+import (
+	"sync/atomic"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+)
+
+// eventsReady flips on only after application.New has finished creating the
+// custom event processor. Startup schedulers can emit before that point; those
+// early UI events are intentionally dropped instead of panicking on a nil
+// processor.
+var eventsReady atomic.Bool
 
 // ChangedEvent tells the UI that module data changed. Screens reload the
 // modules they show when they receive it.
@@ -21,6 +31,9 @@ type ReminderEvent struct {
 }
 
 func emit(name string, payload any) {
+	if !eventsReady.Load() {
+		return
+	}
 	a := application.Get()
 	if a == nil || a.Event == nil {
 		return

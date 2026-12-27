@@ -66,6 +66,16 @@ func (s *Spec) LocalOnlySet() map[string]bool {
 var tableOrder = []string{
 	"settings",
 	"tags",
+	"finance_currencies",
+	"finance_rates",
+	"finance_wallets",
+	"finance_categories",
+	"finance_budgets",
+	"finance_subscriptions",
+	"finance_subscription_history",
+	"finance_transactions",
+	"finance_transfers",
+	"finance_plan_items",
 	"money_categories",
 	"budgets",
 	"deal_stages",
@@ -220,6 +230,131 @@ func buildSpecs() []*Spec {
 			Name:    "tags",
 			Module:  "",
 			Natural: naturalLower("name"),
+		},
+		{
+			Name:    "finance_currencies",
+			Module:  "money",
+			Natural: naturalLower("code"),
+		},
+		{
+			Name:   "finance_rates",
+			Module: "money",
+			Refs: []RefSpec{
+				{Column: "base_code", Kind: RefForeignKey, Table: "finance_currencies", Required: true},
+				{Column: "quote_code", Kind: RefForeignKey, Table: "finance_currencies", Required: true},
+			},
+			Natural: func(row map[string]any, _ uidResolver) (string, error) {
+				base := strings.ToLower(strings.TrimSpace(strVal(row["base_code"])))
+				quote := strings.ToLower(strings.TrimSpace(strVal(row["quote_code"])))
+				if base == "" || quote == "" {
+					return "", nil
+				}
+				return base + "|" + quote, nil
+			},
+		},
+		{
+			Name:   "finance_wallets",
+			Module: "money",
+			Refs: []RefSpec{
+				{Column: "currency", Kind: RefForeignKey, Table: "finance_currencies", Required: true},
+			},
+			Natural: func(row map[string]any, _ uidResolver) (string, error) {
+				name := strings.ToLower(strings.TrimSpace(strVal(row["name"])))
+				cur := strings.ToLower(strings.TrimSpace(strVal(row["currency"])))
+				if name == "" || cur == "" {
+					return "", nil
+				}
+				return name + "|" + cur, nil
+			},
+		},
+		{
+			Name:   "finance_categories",
+			Module: "money",
+			Refs: []RefSpec{
+				{Column: "parent_id", Kind: RefForeignKey, Table: "finance_categories", Nullable: true},
+			},
+			Natural: func(row map[string]any, resolve uidResolver) (string, error) {
+				name := strings.ToLower(strings.TrimSpace(strVal(row["name"])))
+				if name == "" {
+					return "", nil
+				}
+				kind := strings.ToLower(strings.TrimSpace(strVal(row["kind"])))
+				parentID := intVal(row["parent_id"])
+				parent := "root"
+				if parentID > 0 {
+					uid, err := resolve("finance_categories", parentID)
+					if err != nil {
+						return "", err
+					}
+					if uid == "" {
+						return "", nil
+					}
+					parent = uid
+				}
+				return kind + "|" + name + "|" + parent, nil
+			},
+		},
+		{
+			Name:   "finance_budgets",
+			Module: "money",
+			LocalOnly: []string{
+				"show_fired_key", "alert_fired_key",
+			},
+			InsertDefaults: map[string]any{
+				"show_fired_key": "", "alert_fired_key": "",
+			},
+			Refs: []RefSpec{
+				{Column: "category_id", Kind: RefForeignKey, Table: "finance_categories", Nullable: true},
+				{Column: "wallet_id", Kind: RefForeignKey, Table: "finance_wallets", Nullable: true},
+			},
+		},
+		{
+			Name:   "finance_subscriptions",
+			Module: "money",
+			LocalOnly: []string{
+				"reminder_fired_for",
+			},
+			InsertDefaults: map[string]any{
+				"reminder_fired_for": "",
+			},
+			Refs: []RefSpec{
+				{Column: "wallet_id", Kind: RefForeignKey, Table: "finance_wallets", Nullable: true},
+				{Column: "category_id", Kind: RefForeignKey, Table: "finance_categories", Nullable: true},
+			},
+		},
+		{
+			Name:   "finance_subscription_history",
+			Module: "money",
+			Refs: []RefSpec{
+				{Column: "subscription_id", Kind: RefForeignKey, Table: "finance_subscriptions", Required: true},
+			},
+		},
+		{
+			Name:   "finance_transactions",
+			Module: "money",
+			Refs: []RefSpec{
+				{Column: "wallet_id", Kind: RefForeignKey, Table: "finance_wallets", Required: true},
+				{Column: "category_id", Kind: RefForeignKey, Table: "finance_categories", Nullable: true},
+				{Column: "budget_id", Kind: RefForeignKey, Table: "finance_budgets", Nullable: true},
+			},
+		},
+		{
+			Name:   "finance_transfers",
+			Module: "money",
+			Refs: []RefSpec{
+				{Column: "from_wallet_id", Kind: RefForeignKey, Table: "finance_wallets", Required: true},
+				{Column: "to_wallet_id", Kind: RefForeignKey, Table: "finance_wallets", Required: true},
+			},
+		},
+		{
+			Name:   "finance_plan_items",
+			Module: "money",
+			Refs: []RefSpec{
+				{Column: "wallet_id", Kind: RefForeignKey, Table: "finance_wallets", Nullable: true},
+				{Column: "category_id", Kind: RefForeignKey, Table: "finance_categories", Nullable: true},
+				{Column: "budget_id", Kind: RefForeignKey, Table: "finance_budgets", Nullable: true},
+				{Column: "posted_transaction_id", Kind: RefForeignKey, Table: "finance_transactions", Nullable: true},
+			},
 		},
 		{
 			Name:    "money_categories",

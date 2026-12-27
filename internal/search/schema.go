@@ -104,6 +104,10 @@ var sourceDefs = []sourceDef{
 		table: "invoices", module: internalBusinessInvoice, titleCol: "number",
 		bodyCols: []string{"notes_md"}, updatedCol: "updated_at",
 	},
+	{
+		table: "finance_transactions", module: "money", titleCol: "merchant",
+		bodyCols: []string{"notes_md", "kind", "date", "currency"}, updatedCol: "updated_at",
+	},
 }
 
 func sqlString(v string) string {
