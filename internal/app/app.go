@@ -35,7 +35,7 @@ import (
 )
 
 // Version is the application version shown in the UI and logs.
-const Version = "0.3.6"
+const Version = "0.3.7"
 
 // DefaultPort is Persona's fixed local server port (MCP endpoint).
 const DefaultPort = 11436

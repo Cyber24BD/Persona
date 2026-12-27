@@ -7,6 +7,7 @@ import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.database.Cursor;
@@ -127,6 +128,12 @@ public class MainActivity extends AppCompatActivity {
     private static final long PICKER_CACHE_MAX_AGE_MS = 24L * 60 * 60 * 1000;
     private static final int MAX_PICKED_FILE_NAME_CHARS = 120;
 
+    // Native copy of app UI preferences: keeps status/navigation bars and the
+    // root background matched to Persona's own light/dark theme (not the phone's).
+    private static final String NATIVE_PREFS = "persona_native";
+    private static final String PREF_APP_DARK = "app_dark";
+    private static final String PREF_WEB_CACHE_VERSION = "web_cache_version_code";
+
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private WebView webView;
@@ -179,11 +186,16 @@ public class MainActivity extends AppCompatActivity {
         // behind the transparent system bars and pad the root container for the
         // status bar, navigation bar, display cutout and IME so the WebView
         // content (including the mobile bottom navigation) is never obscured.
+        // Persona's app theme is independent of the phone's dark mode (default
+        // light), so never let the system's night resources paint the status
+        // bar area black: apply the saved app theme right away, and let the
+        // frontend keep it in sync through the bridge.
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        SharedPreferences prefs = getSharedPreferences(NATIVE_PREFS, MODE_PRIVATE);
+        applyNativeTheme(prefs.getBoolean(PREF_APP_DARK, false));
         final View root = findViewById(R.id.main_container);
-        root.setBackgroundColor(ContextCompat.getColor(this, R.color.wails_background));
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, windowInsets) -> {
             Insets bars = windowInsets.getInsets(
                     WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
@@ -216,6 +228,7 @@ public class MainActivity extends AppCompatActivity {
 
         // Set up WebView
         setupWebView();
+        clearWebCacheAfterUpdate();
 
         // Load the application
         loadApplication();
@@ -232,6 +245,54 @@ public class MainActivity extends AppCompatActivity {
                 dispatchBackToUi();
             }
         });
+    }
+
+    /**
+     * Apply Persona's app theme to the native system bars and root backdrop.
+     * Called at startup with the saved preference and whenever the frontend
+     * toggles light/dark, so the phone's own dark mode can never turn the
+     * status bar area black while the app UI is light (or the reverse).
+     */
+    private void applyNativeTheme(boolean dark) {
+        try {
+            int bg = Color.parseColor(dark ? "#111214" : "#F6F5F1");
+            WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+            getWindow().setStatusBarColor(Color.TRANSPARENT);
+            getWindow().setNavigationBarColor(Color.TRANSPARENT);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                getWindow().setStatusBarContrastEnforced(false);
+                getWindow().setNavigationBarContrastEnforced(false);
+            }
+            WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
+                    .setAppearanceLightStatusBars(!dark);
+            WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
+                    .setAppearanceLightNavigationBars(!dark);
+            View root = findViewById(R.id.main_container);
+            if (root != null) root.setBackgroundColor(bg);
+            getWindow().getDecorView().setBackgroundColor(bg);
+            if (webView != null) webView.setBackgroundColor(bg);
+        } catch (Exception e) {
+            if (DEBUG) Log.w(TAG, "Failed to apply native theme");
+        }
+    }
+
+    /**
+     * After an APK update, drop the WebView HTTP cache once so remote covers,
+     * favicons and embedded images are fetched fresh instead of showing the
+     * previous version's cached pictures. Local app data/localStorage stays.
+     */
+    private void clearWebCacheAfterUpdate() {
+        try {
+            SharedPreferences prefs = getSharedPreferences(NATIVE_PREFS, MODE_PRIVATE);
+            long previous = prefs.getLong(PREF_WEB_CACHE_VERSION, 0L);
+            long current = BuildConfig.VERSION_CODE;
+            if (previous != 0L && previous != current && webView != null) {
+                webView.clearCache(true);
+            }
+            prefs.edit().putLong(PREF_WEB_CACHE_VERSION, current).apply();
+        } catch (Exception e) {
+            if (DEBUG) Log.w(TAG, "Cache cleanup skipped");
+        }
     }
 
     private void dispatchBackToUi() {
@@ -801,6 +862,11 @@ public class MainActivity extends AppCompatActivity {
                     return;
                 }
                 parsedPayload = action;
+            } else if ("personaTheme".equals(parsedType)) {
+                if (raw.length() > 128) {
+                    return;
+                }
+                parsedPayload = envelope.optBoolean("dark", false) ? "dark" : "light";
             } else if ("runtime".equals(parsedType)) {
                 parsedId = envelope.optString("id", "");
                 parsedPayload = envelope.optString("payload", "");
@@ -830,6 +896,17 @@ public class MainActivity extends AppCompatActivity {
         final JavaScriptReplyProxy reply = replyProxy;
         if ("personaVoice".equals(type)) {
             mainHandler.post(() -> handleVoiceAction(payload));
+            return;
+        }
+        if ("personaTheme".equals(type)) {
+            final boolean dark = "dark".equals(payload);
+            mainHandler.post(() -> {
+                getSharedPreferences(NATIVE_PREFS, MODE_PRIVATE)
+                        .edit()
+                        .putBoolean(PREF_APP_DARK, dark)
+                        .apply();
+                applyNativeTheme(dark);
+            });
             return;
         }
         if (bridgeExecutor == null || bridgeExecutor.isShutdown()) {
@@ -979,6 +1056,9 @@ public class MainActivity extends AppCompatActivity {
                 "    supported: true,",
                 "    start: function () { post({ type: 'personaVoice', action: 'start' }); },",
                 "    cancel: function () { post({ type: 'personaVoice', action: 'cancel' }); }",
+                "  };",
+                "  window.personaTheme = {",
+                "    set: function (isDark) { post({ type: 'personaTheme', dark: !!isDark }); }",
                 "  };",
                 "})();");
     }

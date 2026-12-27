@@ -431,6 +431,11 @@ The shared Svelte UI uses `frontend/src/app.css` and `App.svelte` responsive bre
 - Debug APK built through `androidtool`/Gradle, installed and launched on `emulator-5554`.
 - Mobile UI: Today card layout, bottom navigation, "More" slide-over drawer, Backup & Data and
   Cloud Sync panels at phone width; edge-to-edge status/navigation bars and IME resizing.
+- Native system bars and root backdrop follow Persona's own light/dark app theme (synced through
+  `window.personaTheme` + saved native prefs) instead of the phone's dark mode, so the status bar
+  area never turns black over the light UI; Android 12+ splash uses the cream paper backdrop and
+  the current launcher icon; WebView HTTP cache is cleared once when `versionCode` changes so
+  updated builds don't show old cached images (localStorage/app data are preserved).
 - App sandbox data directory and backup folder (`files/Persona/backups`); "Backup now" produces
   a valid zip; restoring it creates a safety backup in the same folder and reloads the app.
 - Quick-add task persisted across `am force-stop` and relaunch.

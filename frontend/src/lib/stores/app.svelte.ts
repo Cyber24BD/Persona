@@ -124,6 +124,14 @@ class AppState {
     } catch {
       // ignore storage failures
     }
+    // Keep Android status/navigation bars and the root backdrop matched to the
+    // app's own theme (independent of the phone's system dark mode).
+    try {
+      const nativeTheme = (window as unknown as { personaTheme?: { set?: (dark: boolean) => void } }).personaTheme;
+      nativeTheme?.set?.(isDark);
+    } catch {
+      // ignore on non-Android hosts
+    }
   }
 
   toggleTheme() {

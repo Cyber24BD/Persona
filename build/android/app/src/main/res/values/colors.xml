@@ -3,6 +3,10 @@
     <color name="wails_blue">#4F46E5</color>
     <color name="wails_blue_dark">#4338CA</color>
     <color name="wails_background">#F6F5F1</color>
+    <!-- Launch/splash backdrop is always the Persona light paper tone so the
+         starting window and status-bar area never flash black when the phone
+         itself is in dark mode (the app syncs its real theme at runtime). -->
+    <color name="persona_launch_background">#F6F5F1</color>
     <color name="white">#FFFFFFFF</color>
     <color name="black">#FF000000</color>
 
